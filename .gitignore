@@ -212,12 +212,10 @@ __pycache__/
 /scripts/install-taskbarbuttons.sh
 /scripts/install-themes.sh
 /scripts/install-translations.py
-/scripts/stage-install.py
 /scripts/theme/panel-frames.py
 /scripts/theme/popup-frame.svg.in
 /scripts/theme/popup-frames.py
 /scripts/theme/tasks-frames.py
-/scripts/windows-11-kde-theme
 /debian/.debhelper/
 /debian/debhelper-build-stamp
 /debian/files

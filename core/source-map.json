@@ -846,12 +846,10 @@
     "scripts/install-taskbarbuttons.sh",
     "scripts/install-themes.sh",
     "scripts/install-translations.py",
-    "scripts/stage-install.py",
     "scripts/theme/panel-frames.py",
     "scripts/theme/popup-frame.svg.in",
     "scripts/theme/popup-frames.py",
-    "scripts/theme/tasks-frames.py",
-    "scripts/windows-11-kde-theme"
+    "scripts/theme/tasks-frames.py"
   ],
   "linked_files": [
     "scripts/app-appearance.py",
@@ -884,6 +882,7 @@
     "scripts/prepare-native-assets.sh",
     "scripts/qt-plugin-dir.sh",
     "scripts/set-wallpaper.sh",
+    "scripts/stage-install.py",
     "scripts/theme/accent-algorithms.py",
     "scripts/theme/accent-control.py",
     "scripts/theme/accent-renderers.py",
@@ -900,6 +899,7 @@
     "scripts/verify-integration-bundle.py",
     "scripts/verify-nixos-runtime.py",
     "scripts/verify-owner-bundle.py",
+    "scripts/windows-11-kde-theme",
     "scripts/windows-shortcuts.py"
   ]
 }

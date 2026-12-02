@@ -211,13 +211,13 @@ mv -f -- "$WORK_OUT" "$FINAL_OUT"
 echo "$FINAL_OUT" >> "$MANIFEST"
 
 if [[ "$INTEGRATION" -eq 0 ]]; then
-    SRC_TARBALL="$DIST_DIR/windows-11-kde-theme-${FULL_VER}.tar.gz"
+    SRC_TARBALL="$DIST_DIR/windows-11-kde-theme-${FULL_VER}.tar"
     python3 -I "$SCRIPT_DIR/build-source-tarball.py" --check
     python3 -I "$SCRIPT_DIR/build-source-tarball.py" --output "$SRC_TARBALL"
     echo "$SRC_TARBALL" >> "$MANIFEST"
 fi
 
-for stale in "$DIST_DIR"/*.zip "$DIST_DIR"/*.tar.gz; do
+for stale in "$DIST_DIR"/*.zip "$DIST_DIR"/*.tar "$DIST_DIR"/*.tar.gz; do
     [[ -e "$stale" ]] || continue
     if ! grep -qxF "$stale" "$MANIFEST"; then
         warn "Removing stale artifact: $(basename "$stale")"

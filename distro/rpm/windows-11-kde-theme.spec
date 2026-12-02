@@ -2,11 +2,11 @@
 
 Name:           windows-11-kde-theme
 Version:        1.2.5
-Release:        1%{?dist}
+Release:        1%{?dist}%{?suse_version:%{!?dist:.suse}}
 Summary:        Complete Windows 11 26H2 global theme and shell suite for KDE Plasma 6
 License:        GPL-3.0-or-later AND GPL-2.0-or-later AND MIT AND OFL-1.1 AND LicenseRef-Microsoft-Windows-EULA
 URL:            https://github.com/YohakuSama/Windows-11-KDE-Theme
-Source0:        %{url}/releases/download/v%{version}/%{name}-%{version}.tar.gz
+Source0:        %{url}/releases/download/v%{version}/%{name}-%{version}.tar
 
 BuildRequires:  cmake >= 3.24
 BuildRequires:  gcc-c++
@@ -87,10 +87,10 @@ Requires:       bash
 Requires:       hicolor-icon-theme
 Requires:       kf6-kirigami
 Requires:       kvantum-manager
+Requires:       kvantum-qt6
 Requires:       kwin6 >= 6.6.0
 Requires:       libQt6Core5Compat6
 Requires:       libQt6Svg6
-Requires:       libqt6-kvantum
 Requires:       plasma6-desktop
 Requires:       plasma6-workspace
 Requires:       python3

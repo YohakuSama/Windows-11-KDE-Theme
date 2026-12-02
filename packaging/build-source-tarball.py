@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import gzip
 import hashlib
 import importlib.util
 import io
@@ -91,45 +90,49 @@ def write_deterministic_tarball(root: Path, version: str, out_stream) -> str:
     class HashingWriter:
         def __init__(self, target):
             self._target = target
+            self._pos = 0
 
         def write(self, data: bytes) -> int:
             hasher.update(data)
+            self._pos += len(data)
             if self._target is not None:
                 return self._target.write(data)
             return len(data)
+
+        def tell(self) -> int:
+            return self._pos
 
         def flush(self) -> None:
             if self._target is not None:
                 self._target.flush()
 
     sink = HashingWriter(out_stream)
-    with gzip.GzipFile(filename="", mode="wb", fileobj=sink, compresslevel=9, mtime=0) as gz:
-        with tarfile.open(mode="w:", fileobj=gz, format=tarfile.PAX_FORMAT) as tf:
-            for rel in paths:
-                full = root / rel
-                st = full.lstat()
-                info = tarfile.TarInfo(name=f"{prefix}/{rel}")
-                info.uid = 0
-                info.gid = 0
-                info.uname = "root"
-                info.gname = "root"
-                info.mtime = FIXED_MTIME
-                info.pax_headers = {}
+    with tarfile.open(mode="w:", fileobj=sink, format=tarfile.PAX_FORMAT) as tf:
+        for rel in paths:
+            full = root / rel
+            st = full.lstat()
+            info = tarfile.TarInfo(name=f"{prefix}/{rel}")
+            info.uid = 0
+            info.gid = 0
+            info.uname = "root"
+            info.gname = "root"
+            info.mtime = FIXED_MTIME
+            info.pax_headers = {}
 
-                if stat.S_ISLNK(st.st_mode):
-                    info.type = tarfile.SYMTYPE
-                    info.mode = 0o777
-                    info.size = 0
-                    info.linkname = os.readlink(full)
-                    tf.addfile(info)
-                elif stat.S_ISREG(st.st_mode):
-                    data = full.read_bytes()
-                    info.type = tarfile.REGTYPE
-                    info.mode = 0o755 if (st.st_mode & stat.S_IXUSR) else 0o644
-                    info.size = len(data)
-                    tf.addfile(info, io.BytesIO(data))
-                else:
-                    raise RuntimeError(f"Unsupported tracked file type in source tarball: {rel}")
+            if stat.S_ISLNK(st.st_mode):
+                info.type = tarfile.SYMTYPE
+                info.mode = 0o777
+                info.size = 0
+                info.linkname = os.readlink(full)
+                tf.addfile(info)
+            elif stat.S_ISREG(st.st_mode):
+                data = full.read_bytes()
+                info.type = tarfile.REGTYPE
+                info.mode = 0o755 if (st.st_mode & stat.S_IXUSR) else 0o644
+                info.size = len(data)
+                tf.addfile(info, io.BytesIO(data))
+            else:
+                raise RuntimeError(f"Unsupported tracked file type in source tarball: {rel}")
     sink.flush()
     return hasher.hexdigest()
 
@@ -284,7 +287,7 @@ def check_distro_files(root: Path) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", default=str(REPO_ROOT))
-    parser.add_argument("--output", default="", help="Output path (default: dist/windows-11-kde-theme-<version>.tar.gz)")
+    parser.add_argument("--output", default="", help="Output path (default: dist/windows-11-kde-theme-<version>.tar)")
     parser.add_argument("--print-sha256", action="store_true")
     parser.add_argument("--sync-distro", action="store_true")
     parser.add_argument("--check", action="store_true")
@@ -311,9 +314,9 @@ def main(argv: list[str] | None = None) -> int:
         print(compute_tarball_sha256(root, version))
         return 0
 
-    out_path = Path(args.output).resolve() if args.output else (root / "dist" / f"{DISTRO_MAP.PACKAGE_NAME}-{version}.tar.gz")
+    out_path = Path(args.output).resolve() if args.output else (root / "dist" / f"{DISTRO_MAP.PACKAGE_NAME}-{version}.tar")
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = out_path.with_suffix(".tar.gz.tmp")
+    tmp_path = out_path.with_suffix(".tar.tmp")
     with tmp_path.open("wb") as fp:
         digest = write_deterministic_tarball(root, version, fp)
     os.replace(tmp_path, out_path)

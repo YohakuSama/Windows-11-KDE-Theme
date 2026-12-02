@@ -62,7 +62,7 @@ pkgbase = windows-11-kde-theme
 	optdepends = spectacle: Win+Shift+S Snipping Tool screenshot integration
 	provides = windows-11-kde-theme
 	conflicts = windows-modern-kde-theme
-	source = windows-11-kde-theme-1.2.5.tar.gz::https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/download/v1.2.5/windows-11-kde-theme-1.2.5.tar.gz
-	sha256sums = a9c936719a0578323d5dc389991ac907c8ca2e12e5047fb7b0acc2479be438db
+	source = windows-11-kde-theme-1.2.5.tar::https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/download/v1.2.5/windows-11-kde-theme-1.2.5.tar
+	sha256sums = c8d9addee1f930df5fe069b646da1e4f2da37c3e1511772bef614feb5109d5ef
 
 pkgname = windows-11-kde-theme

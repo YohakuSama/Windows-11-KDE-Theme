@@ -61,8 +61,7 @@ Depends:
  python3-gi,
  python3-pil,
  qml6-module-org-kde-kirigami | kf6-kirigami,
- qml6-module-qt5compat-graphicaleffects | qt6-5compat,
- qt6-style-kvantum | kvantum
+ qml6-module-qt5compat-graphicaleffects | qt6-5compat
 Recommends:
  bluedevil,
  haruna,
@@ -70,7 +69,8 @@ Recommends:
  kwrite,
  plasma-nm,
  plasma-pa,
- powerdevil
+ powerdevil,
+ qt6-style-kvantum | kvantum
 Conflicts:
  windows-modern-kde-theme
 Description: Complete Windows 11 26H2 global theme and shell suite for KDE Plasma 6

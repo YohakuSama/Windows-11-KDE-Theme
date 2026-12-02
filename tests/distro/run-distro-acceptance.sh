@@ -12,6 +12,7 @@ set -euo pipefail
 
 TARGET="${1:?Specify target: arch|fedora|opensuse|debian|ubuntu|neon|generic}"
 PLUGINS_OUT="${2:-}"
+PACKAGES_OUT="${3:-}"
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 WORK_DIR="$(mktemp -d /tmp/wm-acceptance.XXXXXX)"
 trap 'rm -rf -- "$WORK_DIR"' EXIT
@@ -32,7 +33,7 @@ if ! id -u wmuser >/dev/null 2>&1; then
     useradd -m -s /bin/bash wmuser
 fi
 
-TARBALL="$WORK_DIR/windows-11-kde-theme-${VERSION}.tar.gz"
+TARBALL="$WORK_DIR/windows-11-kde-theme-${VERSION}.tar"
 python3 -I "$REPO_ROOT/scripts/build-source-tarball.py" --check
 python3 -I "$REPO_ROOT/scripts/build-source-tarball.py" --output "$TARBALL"
 
@@ -205,6 +206,11 @@ case "$TARGET" in
         rpmbuild --define "_topdir $RPMTOP" -bb "$RPMTOP/SPECS/windows-11-kde-theme.spec"
         RPM_V1="$(find "$RPMTOP/RPMS" -name "windows-11-kde-theme-${VERSION}-1*.rpm" -print -quit)"
         test -n "$RPM_V1" && test -s "$RPM_V1"
+        if [ -n "$PACKAGES_OUT" ]; then
+            mkdir -p "$PACKAGES_OUT"
+            cp -f "$RPM_V1" "$PACKAGES_OUT/"
+            (cd "$PACKAGES_OUT" && sha256sum "$(basename "$RPM_V1")" > SHA256SUMS)
+        fi
         SAVED_PLUGS="$WORK_DIR/saved-plugins"
         mkdir -p "$SAVED_PLUGS"
         cp -f "$RPMTOP/BUILD/windows-11-kde-theme-${VERSION}/wm-rpm-build/plugins/"*.so "$SAVED_PLUGS/"
@@ -227,7 +233,7 @@ case "$TARGET" in
         python3 -I "$REPO_ROOT/scripts/stage-install.py" verify --root / --prefix /usr --qt-plugin-dir /usr/lib64/qt6/plugins --check-links
 
         rpm_upgrade() {
-            sed -i 's/^Release:        1%{?dist}$/Release:        2%{?dist}/' "$RPMTOP/SPECS/windows-11-kde-theme.spec"
+            sed -i 's/^Release:        1/Release:        2/' "$RPMTOP/SPECS/windows-11-kde-theme.spec"
             WM_PREBUILT_PLUGINS_DIR="$SAVED_PLUGS" rpmbuild --define "_topdir $RPMTOP" -bb "$RPMTOP/SPECS/windows-11-kde-theme.spec"
             local rpm_v2
             rpm_v2="$(find "$RPMTOP/RPMS" -name "windows-11-kde-theme-${VERSION}-2*.rpm" -print -quit)"
@@ -252,13 +258,19 @@ case "$TARGET" in
     debian|ubuntu|neon)
         DEB_SRC="$WORK_DIR/debbuild/windows-11-kde-theme-${VERSION}"
         mkdir -p "$WORK_DIR/debbuild"
-        tar -xzf "$TARBALL" -C "$WORK_DIR/debbuild"
-        cp -f "$TARBALL" "$WORK_DIR/debbuild/windows-11-kde-theme_${VERSION}.orig.tar.gz"
+        tar -xf "$TARBALL" -C "$WORK_DIR/debbuild"
+        cp -f "$TARBALL" "$WORK_DIR/debbuild/windows-11-kde-theme_${VERSION}.orig.tar"
 
         echo "==> [Check 1] Building native DEB via dpkg-buildpackage (${TARGET})"
         (cd "$DEB_SRC" && dpkg-buildpackage -us -uc -b)
         DEB_V1="$(find "$WORK_DIR/debbuild" -maxdepth 1 -name "windows-11-kde-theme_${VERSION}-1_*.deb" -print -quit)"
         test -n "$DEB_V1" && test -s "$DEB_V1"
+        if [ -n "$PACKAGES_OUT" ]; then
+            mkdir -p "$PACKAGES_OUT"
+            DEB_OUT_NAME="windows-11-kde-theme_${VERSION}-1+${TARGET}_$(dpkg --print-architecture).deb"
+            cp -f "$DEB_V1" "$PACKAGES_OUT/$DEB_OUT_NAME"
+            (cd "$PACKAGES_OUT" && sha256sum "$DEB_OUT_NAME" > SHA256SUMS)
+        fi
 
         MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH)"
         DEB_EXTRACT="$WORK_DIR/deb-extract"

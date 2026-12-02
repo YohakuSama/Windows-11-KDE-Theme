@@ -117,7 +117,7 @@ jobs:
           LC_ALL=C.UTF-8 QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1.5 tests/run-qml-tests.sh
           git checkout -- . && git clean -fd
       - name: Full Fedora RPM build, install, upgrade, conflict, lifecycle & uninstall acceptance
-        run: bash tests/distro/run-distro-acceptance.sh fedora "$RUNNER_TEMP/plugins"
+        run: bash tests/distro/run-distro-acceptance.sh fedora "$RUNNER_TEMP/plugins" "$RUNNER_TEMP/packages"
       - name: Generic compatible-distro installer acceptance (on Fedora 45)
         if: matrix.fedora == '45'
         run: bash tests/distro/run-distro-acceptance.sh generic
@@ -125,6 +125,10 @@ jobs:
         with:
           name: plugins-fedora${{ matrix.fedora }}
           path: ${{ runner.temp }}/plugins/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-pkg-fedora${{ matrix.fedora }}
+          path: ${{ runner.temp }}/packages/
 
   build-arch:
     name: Arch Linux (AUR PKGBUILD + makepkg)
@@ -169,11 +173,15 @@ jobs:
             rpm-build shadow util-linux dbus-1 gzip tar findutils awk sed grep \
             "${deps[@]}"
       - name: Full openSUSE RPM build, install, upgrade, conflict, lifecycle & uninstall acceptance
-        run: bash tests/distro/run-distro-acceptance.sh opensuse "$RUNNER_TEMP/plugins"
+        run: bash tests/distro/run-distro-acceptance.sh opensuse "$RUNNER_TEMP/plugins" "$RUNNER_TEMP/packages"
       - uses: actions/upload-artifact@v4
         with:
           name: plugins-opensuse
           path: ${{ runner.temp }}/plugins/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-pkg-opensuse
+          path: ${{ runner.temp }}/packages/
 
   build-deb:
     name: DEB (${{ matrix.label }})
@@ -213,7 +221,7 @@ jobs:
             debian/control
           if [ "${{ matrix.target }}" = "neon" ]; then
             apt-get install -y --no-install-recommends \
-              plasma-desktop plasma-workspace kwin-wayland qt6-style-kvantum \
+              plasma-desktop plasma-workspace kwin-wayland \
               kf6-kirigami qt6-5compat python3-pil python3-fonttools python3-gi hicolor-icon-theme
           else
             apt-get install -y --no-install-recommends \
@@ -222,11 +230,15 @@ jobs:
               python3-pil python3-fonttools python3-gi hicolor-icon-theme
           fi
       - name: Full DEB build, install, upgrade, conflict, lifecycle & uninstall acceptance
-        run: bash tests/distro/run-distro-acceptance.sh "${{ matrix.target }}" "$RUNNER_TEMP/plugins"
+        run: bash tests/distro/run-distro-acceptance.sh "${{ matrix.target }}" "$RUNNER_TEMP/plugins" "$RUNNER_TEMP/packages"
       - uses: actions/upload-artifact@v4
         with:
           name: plugins-${{ matrix.target }}
           path: ${{ runner.temp }}/plugins/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-pkg-${{ matrix.target }}
+          path: ${{ runner.temp }}/packages/
 
   integration-bundle:
     name: Package integration bundle
@@ -259,7 +271,7 @@ jobs:
           if-no-files-found: error
 
   release-plugins:
-    name: Attach prebuilt plugins to the release
+    name: Attach prebuilt plugins & native packages to the release
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [build-fedora, build-arch, build-opensuse, build-deb]
     runs-on: ubuntu-latest
@@ -270,13 +282,18 @@ jobs:
         with:
           pattern: plugins-*
           path: plugins
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-pkg-*
+          path: native-pkgs
       - name: Merge checksums and upload
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir out
-          cat plugins/*/SHA256SUMS > out/SHA256SUMS
+          cat plugins/*/SHA256SUMS native-pkgs/*/SHA256SUMS > out/SHA256SUMS
           cp plugins/*/*.tar.gz out/
+          cp native-pkgs/*/*.rpm native-pkgs/*/*.deb out/
           for _ in $(seq 30); do
             gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1 && break
             sleep 20

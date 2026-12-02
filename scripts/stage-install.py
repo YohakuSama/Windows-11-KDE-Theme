@@ -1,0 +1,1 @@
+../packaging/stage-install.py

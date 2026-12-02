@@ -158,7 +158,9 @@ def ensure_materialized_root(src_root: Path, build_dir: Path) -> Path:
 
     skip_top = {".git", "dist", "26H2", "wm-build", "__pycache__", "native-assets"}
     for child in src_root.iterdir():
-        if child.name in skip_top or child.resolve() == build_dir or build_dir.is_relative_to(child.resolve()):
+        if child.name in skip_top or (
+            not child.is_symlink() and (child.resolve() == build_dir or build_dir.is_relative_to(child.resolve()))
+        ):
             continue
         dst = mat_root / child.name
         if child.is_symlink():
