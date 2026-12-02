@@ -22,7 +22,9 @@ if [ -z "$native" ]; then
 fi
 
 verify() {
-    python3 -I "$script_dir/check-native-wallpaper.py" "$native" "$1" "$2"
+    # resolve_wallpaper_dir is captured with command substitution; keep
+    # verification diagnostics off stdout so only the resolved path is returned.
+    python3 -I "$script_dir/check-native-wallpaper.py" "$native" "$1" "$2" >&2
 }
 
 ensure_native() {
