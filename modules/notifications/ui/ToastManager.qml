@@ -128,6 +128,10 @@ Item {
         showAddedDuringInhibition: false
         ignoreBlacklistDuringInhibition: false
         sortMode: NotificationManager.Notifications.SortByTypeAndUrgency
+        // Keep the oldest eligible notifications at the head of the capped
+        // model. This makes the three visible toast slots a FIFO queue instead
+        // of evicting earlier notifications whenever a burst arrives.
+        sortOrder: Qt.AscendingOrder
         groupMode: NotificationManager.Notifications.GroupDisabled
         window: toastHost.anchorItem ? toastHost.anchorItem.Window.window : null
         blacklistedDesktopEntries: toastHost.settings.popupBlacklistedApplications
