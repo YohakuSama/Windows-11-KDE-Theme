@@ -2304,7 +2304,41 @@ void WindowsModernCornersEffect::prePaintWindow(KWin::RenderView *view,
     KWin::effects->prePaintWindow(view, w, data);
 }
 
+template <typename ResultT, typename Fn>
+inline ResultT dispatchEffectResult(Fn &&fn)
+{
+    if constexpr (std::is_void_v<ResultT>) {
+        (void)fn();
+    } else {
+        return fn();
+    }
+}
+
+template <typename BaseFn>
+inline bool callBaseBoolOrVoid(BaseFn &&fn)
+{
+    if constexpr (std::is_void_v<std::invoke_result_t<BaseFn>>) {
+        fn();
+        return true;
+    } else {
+        return fn();
+    }
+}
+
 WindowsModernCornersEffect::EffectPaintResult WindowsModernCornersEffect::paintWindow(
+    const KWin::RenderTarget &renderTarget,
+    const KWin::RenderViewport &viewport,
+    KWin::EffectWindow *w,
+    int mask,
+    const KWin::Region &deviceRegion,
+    KWin::WindowPaintData &data)
+{
+    return dispatchEffectResult<EffectPaintResult>([&] {
+        return paintWindowImpl(renderTarget, viewport, w, mask, deviceRegion, data);
+    });
+}
+
+bool WindowsModernCornersEffect::paintWindowImpl(
     const KWin::RenderTarget &renderTarget,
     const KWin::RenderViewport &viewport,
     KWin::EffectWindow *w,
@@ -2367,11 +2401,7 @@ WindowsModernCornersEffect::EffectPaintResult WindowsModernCornersEffect::paintW
                     if (op < 0.999) {
                         const double t = std::clamp(op, 0.0, 1.0);
                         if (t <= 0.001) {
-                            if constexpr (std::is_void_v<EffectPaintResult>) {
-                                return;
-                            } else {
-                                return true;
-                            }
+                            return true;
                         }
                         oneMinusT = 1.0 - t;
                         data.setOpacity(1.0);
@@ -2379,11 +2409,7 @@ WindowsModernCornersEffect::EffectPaintResult WindowsModernCornersEffect::paintW
                         const double curShift = std::hypot(dx, dy);
                         oneMinusT = std::clamp(curShift / origSpan, 0.0, 1.0);
                         if (oneMinusT >= 0.999) {
-                            if constexpr (std::is_void_v<EffectPaintResult>) {
-                                return;
-                            } else {
-                                return true;
-                            }
+                            return true;
                         }
                     }
                     const double desiredDx = signX * fullTravel * oneMinusT;
@@ -2393,11 +2419,9 @@ WindowsModernCornersEffect::EffectPaintResult WindowsModernCornersEffect::paintW
             }
         }
     }
-    if constexpr (std::is_void_v<EffectPaintResult>) {
-        KWin::OffscreenEffect::paintWindow(renderTarget, viewport, w, mask, deviceRegion, data);
-    } else {
+    return callBaseBoolOrVoid([&] {
         return KWin::OffscreenEffect::paintWindow(renderTarget, viewport, w, mask, deviceRegion, data);
-    }
+    });
 }
 
 std::vector<KWin::RectF> WindowsModernCornersEffect::extractAcrylicCardsLocal(
@@ -2895,13 +2919,23 @@ WindowsModernCornersEffect::OffscreenDrawResult WindowsModernCornersEffect::draw
     const KWin::Region &deviceRegion,
     KWin::WindowPaintData &data)
 {
+    return dispatchEffectResult<OffscreenDrawResult>([&] {
+        return drawWindowImpl(renderTarget, viewport, w, mask, deviceRegion, data);
+    });
+}
+
+bool WindowsModernCornersEffect::drawWindowImpl(
+    const KWin::RenderTarget &renderTarget,
+    const KWin::RenderViewport &viewport,
+    KWin::EffectWindow *w,
+    int mask,
+    const KWin::Region &deviceRegion,
+    KWin::WindowPaintData &data)
+{
     if (!m_shaders || !m_shaders->isValid() || !w) {
-        if constexpr (std::is_void_v<OffscreenDrawResult>) {
-            KWin::OffscreenEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
-            return;
-        } else {
+        return callBaseBoolOrVoid([&] {
             return KWin::OffscreenEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
-        }
+        });
     }
 
     const double scale = viewport.scale();
@@ -2920,11 +2954,7 @@ WindowsModernCornersEffect::OffscreenDrawResult WindowsModernCornersEffect::draw
         if (pit != m_popups.end()) {
             if (pit->supersededByNewMenu) {
                 pit->lastPaintedOpacity = 0.0f;
-                if constexpr (std::is_void_v<OffscreenDrawResult>) {
-                    return;
-                } else {
-                    return true;
-                }
+                return true;
             }
             pit->lastPaintedOpacity = effOpacity;
             if (pit->hasAnalyticalShadow) {
@@ -2955,12 +2985,9 @@ WindowsModernCornersEffect::OffscreenDrawResult WindowsModernCornersEffect::draw
         }
 
         renderAcrylicBackdrop(renderTarget, viewport, w, mask, deviceRegion, data);
-        if constexpr (std::is_void_v<OffscreenDrawResult>) {
-            KWin::OffscreenEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
-            return;
-        } else {
+        return callBaseBoolOrVoid([&] {
             return KWin::OffscreenEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
-        }
+        });
     }
     it->lastPaintedOpacity = effOpacity;
 
@@ -3038,18 +3065,14 @@ WindowsModernCornersEffect::OffscreenDrawResult WindowsModernCornersEffect::draw
         glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     }
 
-    if constexpr (std::is_void_v<OffscreenDrawResult>) {
-        KWin::OffscreenEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
-        if (!blendWasEnabled) {
-            glDisable(GL_BLEND);
-        }
-    } else {
-        const bool ok = KWin::OffscreenEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
-        if (!blendWasEnabled) {
-            glDisable(GL_BLEND);
-        }
-        return ok;
+    const bool ok = callBaseBoolOrVoid([&] {
+        return KWin::OffscreenEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
+    });
+
+    if (!blendWasEnabled) {
+        glDisable(GL_BLEND);
     }
+    return ok;
 }
 
 } // namespace WindowsModern

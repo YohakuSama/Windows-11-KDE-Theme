@@ -101,8 +101,8 @@ public:
         KWin::WindowPaintData &>;
 
     using OffscreenDrawResult = std::invoke_result_t<
-        decltype(&KWin::OffscreenEffect::drawWindow),
-        KWin::OffscreenEffect *,
+        decltype(&KWin::Effect::drawWindow),
+        KWin::Effect *,
         const KWin::RenderTarget &,
         const KWin::RenderViewport &,
         KWin::EffectWindow *,
@@ -144,6 +144,18 @@ private Q_SLOTS:
     void handleWindowGeometryChanged(KWin::EffectWindow *w);
 
 private:
+    bool paintWindowImpl(const KWin::RenderTarget &renderTarget,
+                         const KWin::RenderViewport &viewport,
+                         KWin::EffectWindow *w,
+                         int mask,
+                         const KWin::Region &deviceRegion,
+                         KWin::WindowPaintData &data);
+    bool drawWindowImpl(const KWin::RenderTarget &renderTarget,
+                        const KWin::RenderViewport &viewport,
+                        KWin::EffectWindow *w,
+                        int mask,
+                        const KWin::Region &deviceRegion,
+                        KWin::WindowPaintData &data);
     void reloadAppearanceTokens();
     void ensureWallpaperTexture();
     void rebuildTaskbarOverviewImage();
