@@ -26,7 +26,21 @@
 
 ### NixOS
 
-#### Option A — Declarative Nix Flake (`flake.nix`)
+#### Option A — Nix Profile (no system configuration changes)
+
+Use the current NixOS nixpkgs revision so that the native Plasma, KWin and Qt plugins match the running desktop. Run in Bash:
+
+```bash
+revision="$(nixos-version --json | sed -n 's/.*"nixpkgsRevision"[[:space:]]*:[[:space:]]*"\([0-9a-f]\{40\}\)".*/\1/p')"
+test -n "$revision" &&
+  nix profile install --override-input nixpkgs "github:NixOS/nixpkgs/$revision" \
+    'github:YohakuSama/Windows-11-KDE-Theme#windows-11-kde-theme' &&
+  windows-11-kde-theme apply
+```
+
+Log out and back in after activation to load the matching KWin and Qt plugins. After a NixOS update, rebuild the profile package against the new system revision before refreshing the theme. Restore the original desktop with `windows-11-kde-theme restore` before running `nix profile remove windows-11-kde-theme`.
+
+#### Option B — Declarative Nix Flake (`flake.nix`)
 
 Add `github:YohakuSama/Windows-11-KDE-Theme` to your `flake.nix` inputs and import `nixosModules.windows-modern` (or `homeModules.windows-modern`):
 
@@ -48,7 +62,7 @@ Standalone package build:
 nix build .#windows-11-kde-theme
 ```
 
-#### Option B — Interactive / Reversible NixOS Installer
+#### Option C — Interactive / Reversible NixOS Installer
 
 ```bash
 # Interactive menu (1: Clean backup & install, 2: Upgrade, 3: Clean uninstall)
@@ -63,6 +77,7 @@ bash install.sh uninstall
 
 ```bash
 # Build and install native package via standard makepkg workflow
+python3 scripts/build-source-tarball.py --sync-distro
 python3 scripts/build-source-tarball.py --output distro/arch/windows-11-kde-theme-1.2.5.tar
 (cd distro/arch && makepkg -si)
 
@@ -149,6 +164,8 @@ bash uninstall.sh --restore
 
 ## 2. User Desktop Configuration Lifecycle (`windows-11-kde-theme`)
 
+The complete package includes both modes. After activation, select Windows 11 Light or Windows 11 Dark under System Settings → Colors to synchronize the appearance without resetting the taskbar.
+
 Run all commands below as your **normal desktop user** (never with `sudo`):
 
 ```bash
@@ -159,7 +176,7 @@ windows-11-kde-theme apply --dark        # or: --light (add --no-layout-reset to
 # (never overwrites your original pre-Windows-11 backup)
 windows-11-kde-theme upgrade
 
-# Switch between Light and Dark modes without resetting taskbar pins or layout
+# Optional terminal equivalent of System Settings → Colors → Windows 11 Light / Windows 11 Dark
 windows-11-kde-theme mode light
 windows-11-kde-theme mode dark
 

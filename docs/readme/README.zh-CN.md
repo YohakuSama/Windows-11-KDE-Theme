@@ -48,8 +48,8 @@ NixOS · Arch Linux · Fedora (44+) · openSUSE Tumbleweed · Debian (`forky`/`s
 
 从[最新发布页](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest)下载对应发行版软件包或本地构建安装（统一包含深色与浅色模式）：
 
-- **NixOS：** `flake.nix`（`nixosModules.windows-modern` / `nix build .#windows-11-kde-theme`）或 `./install.sh`
-- **Arch Linux：** `cd distro/arch && makepkg -si`
+- **NixOS：** [Nix Profile / Flake / 安装脚本](REFERENCE.md#nixos)
+- **Arch Linux：** [原生软件包构建](REFERENCE.md#arch-linux-aur--makepkg)
 - **Fedora：** `sudo dnf install ./windows-11-kde-theme-*.fc*.rpm`
 - **openSUSE：** `sudo zypper install ./windows-11-kde-theme-*.suse.*.rpm`
 - **Debian / Ubuntu / KDE neon：** `sudo apt install ./windows-11-kde-theme_*.deb`
@@ -58,10 +58,11 @@ NixOS · Arch Linux · Fedora (44+) · openSUSE Tumbleweed · Debian (`forky`/`s
 
 ```bash
 windows-11-kde-theme apply --dark     # 或 --light（首次激活自动备份原始配置）
-windows-11-kde-theme mode light       # light | dark 无损切换深浅色
 windows-11-kde-theme upgrade          # 软件包更新后同步用户层配置（保留原始备份）
 windows-11-kde-theme restore          # 卸载前恢复原始 KDE 桌面（卸载后可运行 ~/.local/share/windows-modern/recovery/restore-desktop.sh）
 ```
+
+深浅色切换：系统设置 → 颜色 → Windows 11 Light / Windows 11 Dark。完整软件包包含两种模式。各发行版原生软件包以 Release 中实际提供的文件为准。
 
 ### 通用安装脚本（其他兼容发行版）
 

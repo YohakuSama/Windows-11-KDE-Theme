@@ -57,16 +57,11 @@ in
     ];
 
     environment.systemPackages = [
-      wmPkgs.cli
-      wmPkgs.theme
-      wmPkgs.icontasks
-      wmPkgs.systemtray
-      wmPkgs.contextmenu
-      wmPkgs.kvantum
-      wmPkgs.translations
+      (wmPkgs.mkSuite {
+        privatePackages = privatePkg;
+        includeRoundedCorners = cfg.roundedCorners.enable;
+      })
     ]
-    ++ lib.optional cfg.roundedCorners.enable wmPkgs.roundedcorners
-    ++ privatePkg
     ++ konsoleLauncher
     ++ dolphinLauncher;
 

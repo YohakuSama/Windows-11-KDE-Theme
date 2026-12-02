@@ -20,6 +20,8 @@ CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
 WM_USER_DIR="$DATA_HOME/windows-modern"
 WM_RECOVERY_DIR="$WM_USER_DIR/recovery"
 WM_STATE_FILE="$WM_USER_DIR/state.json"
+NIX_SESSION_LINK="$WM_USER_DIR/nix-package"
+NIX_SESSION_SCRIPT="$CONFIG_HOME/plasma-workspace/env/90-windows-modern-nix.sh"
 export WM_BACKUPS="${WM_BACKUPS:-$WM_USER_DIR/backups}"
 
 BOLD="\033[1m"; GREEN="\033[32m"; YELLOW="\033[33m"; RED="\033[31m"; CYAN="\033[36m"; RESET="\033[0m"
@@ -38,7 +40,10 @@ discover_runtime() {
     if [ -n "${WM_RUNTIME_SHARE:-}" ] && [ -d "${WM_RUNTIME_SHARE}/windows-modern" ]; then
         SHARE_ROOT="$WM_RUNTIME_SHARE"
         SCRIPTS_DIR="$SHARE_ROOT/windows-modern/scripts"
-        INSTALL_SCOPE="system"
+        case "$SHARE_ROOT" in
+            /nix/store/*|/run/current-system/*) INSTALL_SCOPE="nix" ;;
+            *) INSTALL_SCOPE="system" ;;
+        esac
     else
         local prefix_share
         prefix_share="$(cd "$SELF_DIR/.." 2>/dev/null && pwd)/share"
@@ -100,6 +105,106 @@ require_installed_share() {
         err "Install the 'windows-11-kde-theme' package first (or use '$SELF_NAME restore' to recover a backup)."
         exit 1
     fi
+}
+
+# The Nix suite is immutable; only the package's verified custom plugin
+# directory is added to the desktop environment. Restore removes our exact
+# path entries rather than replacing the user's entire session environment.
+load_nix_session_helper() {
+    local helper="$1"
+    WM_NIX_SESSION_FUNCTIONS_ONLY=1
+    # shellcheck disable=SC1090
+    source "$helper"
+    unset WM_NIX_SESSION_FUNCTIONS_ONLY
+}
+
+preflight_nix_session() {
+    [ -f "$SHARE_ROOT/windows-modern/nix-runtime" ] || return 0
+    if [ -e "${XDG_STATE_HOME:-$HOME/.local/state}/windows-modern-nixos-test/owned-state" ]; then
+        err "Restore the active install-nixos.sh installation first."
+        return 1
+    fi
+    if { [ -e "$NIX_SESSION_SCRIPT" ] || [ -L "$NIX_SESSION_SCRIPT" ]; } &&
+       { [ -L "$NIX_SESSION_SCRIPT" ] || ! grep -Fqx '# Windows Modern Nix session environment (managed)' "$NIX_SESSION_SCRIPT"; }; then
+        err "Existing unmanaged session script: $NIX_SESSION_SCRIPT"
+        return 1
+    fi
+    if [ -e "$NIX_SESSION_LINK" ] && [ ! -L "$NIX_SESSION_LINK" ]; then
+        err "Existing unmanaged Nix runtime directory: $NIX_SESSION_LINK"
+        return 1
+    fi
+    load_nix_session_helper "$SHARE_ROOT/windows-modern/session-env.sh"
+    if ! wm_nix_compatible "$SHARE_ROOT"; then
+        err "Theme package Plasma/KWin does not match the current NixOS system. Rebuild the package with the running system's nixpkgs revision."
+        return 1
+    fi
+    local pid core service
+    core="$(sed -n 's/^qt_core=//p' "$SHARE_ROOT/windows-modern/nix-runtime")"
+    core="$(readlink -f "$core")"
+    for service in org.kde.plasmashell org.kde.KWin; do
+        pid="$(busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus GetConnectionUnixProcessID s "$service" 2>/dev/null | awk '{print $2}')" || return 1
+        if [ -z "$pid" ] || [ "$pid" = 0 ] || [ ! -r "/proc/$pid/maps" ] ||
+           [ -z "$core" ] || ! grep -Fq " $core" "/proc/$pid/maps"; then
+            err "Running $service Qt does not match the theme package. Log out and back in after a system update."
+            return 1
+        fi
+    done
+}
+
+sync_nix_session_environment() {
+    local action="$1"
+    # Use the user manager's own environment, not the calling terminal's
+    # possibly different search paths. Parse only these values, never eval.
+    (
+        local manager key value
+        manager="$(systemctl --user show-environment)" || exit 1
+        for key in QT_PLUGIN_PATH XDG_DATA_DIRS; do
+            value="$(printf '%s\n' "$manager" | python3 -c 'import shlex,sys
+key=sys.argv[1]+"="
+for line in sys.stdin:
+    if line.startswith(key):
+        value=line.rstrip("\n").split("=",1)[1]
+        words=shlex.split(value)
+        print(words[0] if len(words)==1 else value)
+        break' "$key")" || exit 1
+            printf -v "$key" '%s' "$value"
+            export "$key"
+        done
+        wm_nix_session_environment "$action"
+        for key in QT_PLUGIN_PATH XDG_DATA_DIRS; do
+            if [ -n "${!key:-}" ]; then
+                systemctl --user set-environment "$key=${!key}" || exit 1
+            else
+                systemctl --user unset-environment "$key" || exit 1
+            fi
+        done
+    ) || return 1
+    wm_nix_session_environment "$action"
+}
+
+stage_nix_session() {
+    [ -f "$SHARE_ROOT/windows-modern/nix-runtime" ] || return 0
+    load_nix_session_helper "$SHARE_ROOT/windows-modern/session-env.sh"
+    mkdir -p "$WM_USER_DIR" "$(dirname "$NIX_SESSION_SCRIPT")"
+    ln -sfn "$SHARE_ROOT" "$NIX_SESSION_LINK"
+    install -m644 "$SHARE_ROOT/windows-modern/session-env.sh" "$NIX_SESSION_SCRIPT"
+    if [ -d "$NIX_SESSION_LINK/fonts/windows-modern-26h2" ]; then
+        mkdir -p "$DATA_HOME/fonts"
+        ln -sfn "$NIX_SESSION_LINK/fonts/windows-modern-26h2" "$DATA_HOME/fonts/windows-modern-26h2"
+    fi
+    sync_nix_session_environment apply
+}
+
+remove_nix_session() {
+    [ -f "$NIX_SESSION_SCRIPT" ] && [ ! -L "$NIX_SESSION_SCRIPT" ] &&
+        grep -Fqx '# Windows Modern Nix session environment (managed)' "$NIX_SESSION_SCRIPT" || return 0
+    load_nix_session_helper "$NIX_SESSION_SCRIPT"
+    sync_nix_session_environment remove
+    if [ "$(readlink "$DATA_HOME/fonts/windows-modern-26h2" 2>/dev/null || true)" = "$NIX_SESSION_LINK/fonts/windows-modern-26h2" ]; then
+        rm -f "$DATA_HOME/fonts/windows-modern-26h2"
+    fi
+    [ ! -L "$NIX_SESSION_LINK" ] || rm -f "$NIX_SESSION_LINK"
+    rm -f "$NIX_SESSION_SCRIPT"
 }
 
 load_backup_lib() {
@@ -596,7 +701,7 @@ apply_mode_settings() {
         scheme="WindowsModernDark"
         style="kvantum-dark"
         icons="windows-modern"
-        kvtheme="Windows-modernDark"
+        kvtheme="Windows-modern"
         sound_theme="windows-modern"
     fi
 
@@ -732,10 +837,10 @@ current_mode() {
     if command -v kreadconfig6 >/dev/null 2>&1; then
         local cs
         cs="$(kreadconfig6 --file kdeglobals --group General --key ColorScheme 2>/dev/null || true)"
-        if [ "$cs" = "WindowsModernLight" ]; then
-            echo "light"
-            return 0
-        fi
+        case "$cs" in
+            WindowsModernLight) echo "light"; return 0 ;;
+            WindowsModernDark) echo "dark"; return 0 ;;
+        esac
     fi
     if [ -f "$WM_STATE_FILE" ]; then
         local m
@@ -783,6 +888,7 @@ remove_user_theme_overlays() {
 cmd_apply() {
     require_non_root apply "$@"
     require_installed_share
+    preflight_nix_session
     load_backup_lib
 
     local mode="" reset_layout=1
@@ -812,6 +918,7 @@ cmd_apply() {
 
     stop_plasmashell_safe
     migrate_legacy_to_system
+    stage_nix_session
     stage_mutable_appearance_copies
     apply_kde_core_config "$mode" "$reset_layout"
     write_user_state true "$mode"
@@ -820,13 +927,15 @@ cmd_apply() {
     start_plasmashell_safe
 
     info "Windows 11 KDE Theme (${mode}) is active."
-    step "Switch mode anytime:      windows-11-kde-theme mode light|dark"
+    step "Switch mode: KDE System Settings > Colors > Windows 11 Light or Dark"
+    [ "$INSTALL_SCOPE" != nix ] || step "Log out and back in to load the matching KWin and Qt plugins."
     step "Restore original desktop: windows-11-kde-theme restore"
 }
 
 cmd_upgrade() {
     require_non_root upgrade "$@"
     require_installed_share
+    preflight_nix_session
     load_backup_lib
 
     local orig_before mode
@@ -840,14 +949,18 @@ cmd_upgrade() {
         step "Original pre-theme backup preserved untouched: $orig_before"
     fi
 
+    stop_plasmashell_safe
     migrate_legacy_to_system
+    stage_nix_session
     stage_mutable_appearance_copies
     apply_kde_core_config "$mode" 0
     write_user_state true "$mode"
     purge_user_caches
     reconfigure_kwin_safe
 
+    start_plasmashell_safe
     info "User configuration synchronized with package v${WM_PACKAGE_VERSION}."
+    [ "$INSTALL_SCOPE" != nix ] || step "Log out and back in to reload native Qt and KWin plugins."
 }
 
 cmd_mode() {
@@ -893,6 +1006,7 @@ cmd_deactivate() {
 
     stop_plasmashell_safe
     remove_user_theme_overlays
+    remove_nix_session
     migrate_panel_applet_ids to-stock
 
     if command -v kwriteconfig6 >/dev/null 2>&1; then
@@ -939,6 +1053,7 @@ cmd_restore() {
     info "Restoring saved KDE Plasma configuration..."
     stop_plasmashell_safe
     remove_user_theme_overlays
+    remove_nix_session
     restore_backup_snapshot "$target_id"
     write_user_state false "dark"
     purge_user_caches
@@ -1021,6 +1136,12 @@ EOF
 }
 
 discover_runtime
+# Recovery may be invoked directly after removing the profile package.
+# Resolve the existing runtime before restore removes the session link.
+if [ -x "$NIX_SESSION_LINK/windows-modern/runtime-bin/python3" ]; then
+    recovery_runtime="$(readlink -f "$NIX_SESSION_LINK/windows-modern/runtime-bin")"
+    export PATH="$recovery_runtime:$PATH"
+fi
 
 # When invoked via ~/.local/share/windows-modern/recovery/restore-desktop.sh with no args, default to restore.
 cmd="${1:-}"

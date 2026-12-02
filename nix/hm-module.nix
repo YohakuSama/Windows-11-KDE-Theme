@@ -59,7 +59,7 @@ let
   iconThemeName = if cfg.flavor == "light" then "windows-modern-light" else "windows-modern";
   widgetStyleName = if cfg.flavor == "light" then "kvantum" else "kvantum-dark";
   auroraeThemeName = "__aurorae__svg__windows-modern-${cfg.flavor}-aurorae";
-  kvantumThemeVariant = if cfg.flavor == "light" then "Windows-modern" else "Windows-modernDark";
+  kvantumThemeVariant = "Windows-modern";
   cursorThemeName = "Windows-Modern-26H2";
   soundThemeName =
     if cfg.flavor == "light" then "windows-modern-light" else "windows-modern";
@@ -79,16 +79,11 @@ in
     ];
 
     home.packages = [
-      wmPkgs.cli
-      wmPkgs.theme
-      wmPkgs.icontasks
-      wmPkgs.systemtray
-      wmPkgs.contextmenu
-      wmPkgs.kvantum
-      wmPkgs.translations
+      (wmPkgs.mkSuite {
+        privatePackages = privatePkg;
+        includeRoundedCorners = cfg.roundedCorners.enable;
+      })
     ]
-    ++ lib.optional cfg.roundedCorners.enable wmPkgs.roundedcorners
-    ++ privatePkg
     ++ konsoleLauncher
     ++ dolphinLauncher;
 

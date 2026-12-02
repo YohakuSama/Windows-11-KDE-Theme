@@ -166,7 +166,7 @@ let
     pname = "windows-modern-theme";
     version = themeVersion;
     src = materializedSrc;
-    nativeBuildInputs = [ pythonEnv ];
+    nativeBuildInputs = [ pythonEnv pkgs.makeWrapper ];
     dontBuild = true;
     installPhase = ''
       runHook preInstall
@@ -213,6 +213,10 @@ let
       cp -rL scripts "$out/share/windows-modern/scripts"
       cp -rL color-schemes "$out/share/windows-modern/color-schemes"
       cp -rL config "$out/share/windows-modern/config"
+      mkdir -p "$out/share/windows-modern/runtime-bin"
+      makeWrapper "${pythonEnv}/bin/python3" "$out/share/windows-modern/runtime-bin/python3" \
+        --prefix GI_TYPELIB_PATH : "${lib.getLib pkgs.glib}/lib/girepository-1.0:${pkgs.gobject-introspection}/lib/girepository-1.0"
+      install -Dm644 nix/session-env.sh "$out/share/windows-modern/session-env.sh"
       runHook postInstall
     '';
   };
@@ -338,19 +342,51 @@ let
     paths = [ icontasks systemtray contextmenu roundedcorners ];
   };
 
-  windows-11-kde-theme = pkgs.symlinkJoin {
-    name = "windows-11-kde-theme-${themeVersion}";
-    paths = (lib.optional hasBundledAssets (buildPrivateAssets { source = bundledAssets; })) ++ [
-      cli
-      theme
-      icontasks
-      systemtray
-      contextmenu
-      roundedcorners
-      kvantum
-      translations
-    ];
-  };
+  # A single complete package for profile installs and declarative modules.
+  # The first path owns the merged, verified Windows icon trees.
+  mkSuite = { privatePackages, includeRoundedCorners ? true }:
+    pkgs.symlinkJoin {
+      name = "windows-11-kde-theme-${themeVersion}";
+      nativeBuildInputs = [ pkgs.makeWrapper ];
+      paths = privatePackages ++ [
+        cli theme icontasks systemtray contextmenu kvantum translations
+      ] ++ lib.optional includeRoundedCorners roundedcorners;
+      postBuild = ''
+        wm="$out/share/windows-modern"
+        # Limit the session search path to our plugins and the matching Kvantum
+        # style; never export Qt's platform plugins or its dependency closure.
+        plugins="$wm/qt-plugins"
+        for relative in \
+          plasma/applets/org.kde.windowsmodern.icontasks.so \
+          plasma/applets/org.kde.windowsmodern.systemtray.so \
+          plasma/containmentactions/org.kde.windowsmodern.contextmenu.so \
+          ${lib.optionalString includeRoundedCorners "kwin/effects/plugins/kwin_effect_windowsmodern_corners.so"}; do
+          [ -n "$relative" ] || continue
+          test -s "$out/${qtPluginPrefix}/$relative"
+          mkdir -p "$plugins/$(dirname "$relative")"
+          ln -s "$(readlink -f "$out/${qtPluginPrefix}/$relative")" "$plugins/$relative"
+        done
+        mkdir -p "$plugins/styles"
+        for style in "${kvantum}/${qtPluginPrefix}/styles/"*kvantum*.so; do
+          [ -f "$style" ] || continue
+          ln -s "$style" "$plugins/styles/$(basename "$style")"
+        done
+        printf '%s\n' \
+          'plasmashell=${k.plasma-workspace}/bin/plasmashell' \
+          'kwin_wayland=${k.kwin}/bin/kwin_wayland' \
+          'qt_core=${lib.getLib k.qtbase}/lib/libQt6Core.so.6' > "$wm/nix-runtime"
+        rm "$out/bin/windows-11-kde-theme"
+        makeWrapper "${cli}/bin/windows-11-kde-theme" "$out/bin/windows-11-kde-theme" \
+          --set WM_RUNTIME_SHARE "$out/share" \
+          --prefix PATH : "$wm/runtime-bin"
+      '';
+    };
+
+  windows-11-kde-theme =
+    assert lib.assertMsg hasBundledAssets "The full Windows 11 theme requires bundled native-assets.";
+    mkSuite {
+      privatePackages = [ (buildPrivateAssets { source = bundledAssets; }) ];
+    };
 
   suite = windows-11-kde-theme;
 in
@@ -370,6 +406,7 @@ in
     plymouth
     windows-11-kde-theme
     suite
+    mkSuite
     buildPrivateAssets;
   default = windows-11-kde-theme;
 }

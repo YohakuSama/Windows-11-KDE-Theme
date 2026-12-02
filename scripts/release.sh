@@ -141,8 +141,10 @@ icons, cursors, system sounds, and Snap Layouts.
 
 ### Install
 
-Extract \`Windows-11-KDE-Theme-${VERSION}.zip\` and run \`./install.sh\` as your
-desktop user (supports NixOS, Arch Linux, Fedora, Ubuntu, Debian, and openSUSE).
+Install the complete theme using the native package for your distribution when available,
+or follow the installation guide for Nix Profile, Flake, local package builds, and the ZIP installer.
+After activation, switch modes in System Settings → Colors → Windows 11 Light / Windows 11 Dark.
+Both modes are included in one package.
 
 ### Changes
 

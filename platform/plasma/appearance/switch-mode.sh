@@ -70,10 +70,24 @@ fi
 if [ "$1" = --migrate ] && [ "$active" != "$legacy_light" ]; then
     exit 0
 fi
-if [ "$1" = --status-json ]; then
-    python="${XDG_STATE_HOME:-$HOME/.local/state}/windows-modern-nixos-test/runtime/bin/python3"
+accent_python() {
+    local python="${XDG_STATE_HOME:-$HOME/.local/state}/windows-modern-nixos-test/runtime/bin/python3" directory
+    local -a dirs
+    if [ ! -x "$python" ]; then
+        IFS=: read -r -a dirs <<< "${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+        for directory in "$data" "${dirs[@]}"; do
+            [ -n "$directory" ] || continue
+            python="$directory/windows-modern/runtime-bin/python3"
+            [ -x "$python" ] && break
+        done
+    fi
     [ -x "$python" ] || python="$(command -v python3 || true)"
-    [ -x "$python" ] || fail "Python 3 is unavailable for appearance status."
+    [ -x "$python" ] || { echo "Python 3 is unavailable for accent synchronization." >&2; return 1; }
+    printf '%s\n' "$python"
+}
+
+if [ "$1" = --status-json ]; then
+    python="$(accent_python)" || exit 1
     exec "$python" -I -B "$(dirname -- "${BASH_SOURCE[0]}")/accent-control.py" --status-json
 fi
 if [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "$XDG_RUNTIME_DIR" ]; then
@@ -119,14 +133,6 @@ if [ "$1" = --migrate ]; then
     exit 0
 fi
 
-accent_python() {
-    local python="${XDG_STATE_HOME:-$HOME/.local/state}/windows-modern-nixos-test/runtime/bin/python3"
-    if [ ! -x "$python" ]; then
-        python="$(command -v python3 || true)"
-    fi
-    [ -x "$python" ] || { echo "Python 3 is unavailable for accent synchronization." >&2; return 1; }
-    printf '%s\n' "$python"
-}
 
 # In native mode, KDE's effective selection palette is authoritative.
 # Do not change native accent settings or externally managed artwork.
@@ -267,6 +273,21 @@ sync_appearance() {
     publish_kvantum_reload
 }
 
+# KDE's Colors KCM has already selected the new scheme. Reuse the same
+# locked transaction as the explicit mode command, without resetting layout
+# or overriding a non-Windows color scheme or custom Plasma desktop style.
+previous_gui_scheme=""
+if [ "$1" = --sync-accent ] && [ "$active" = "$theme_id" ]; then
+    case "$(read_key kdeglobals General ColorScheme):$(read_key plasmarc Theme name)" in
+        WindowsModernLight:Windows-modern-dark)
+            previous_gui_scheme=WindowsModernDark
+            set -- light ;;
+        WindowsModernDark:Windows-modern-light)
+            previous_gui_scheme=WindowsModernLight
+            set -- dark ;;
+    esac
+fi
+
 case "$1" in
     --sync-accent)
         [ "$active" = "$theme_id" ] || exit 0
@@ -382,6 +403,9 @@ fi
 # Record only the settings owned by this switch, never copy or replace the
 # whole live kdeglobals/kwinrc. Reapply the previous scheme on failure.
 old_scheme="$(read_key kdeglobals General ColorScheme)"
+# On a KCM-initiated switch the old renderer is still active, but KDE has
+# already written the destination scheme. Roll back to the matching old one.
+[ -z "$previous_gui_scheme" ] || old_scheme="$previous_gui_scheme"
 old_plasma="$(read_key plasmarc Theme name)"
 files=(kdeglobals kdeglobals kcmicons Kvantum/kvantum.kvconfig kwinrc kwinrc)
 groups=(KDE Icons Icons General org.kde.kdecoration2 org.kde.kdecoration2)
@@ -420,7 +444,10 @@ notify_appearance() {
     busctl --user call org.kde.KWin /KWin org.kde.KWin reconfigure >/dev/null
 }
 apply_mode() {
-    plasma-apply-colorscheme "$scheme" || return 1
+    # The Colors KCM has applied the selected palette already.
+    if [ -z "$previous_gui_scheme" ]; then
+        plasma-apply-colorscheme "$scheme" || return 1
+    fi
     # Stage the saved destination accent before publishing widgetStyle.
     # Automatic mode must wait for the native wallpaper's new image to
     # load instead of sampling the previous mode's image during the switch.

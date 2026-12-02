@@ -282,11 +282,14 @@ jobs:
   release-plugins:
     name: Attach prebuilt plugins & native packages to the release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build-fedora, build-arch, build-opensuse, build-deb]
+    needs: [health-check, build-fedora, build-arch, build-opensuse, build-deb]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           pattern: plugins-*
@@ -303,6 +306,10 @@ jobs:
           cat plugins/*/SHA256SUMS native-pkgs/*/SHA256SUMS > out/SHA256SUMS
           cp plugins/*/*.tar.gz out/
           cp native-pkgs/*/*.rpm native-pkgs/*/*.deb out/
+          python3 -I scripts/build-source-tarball.py --check
+          source="windows-11-kde-theme-${GITHUB_REF_NAME#v}.tar"
+          python3 -I scripts/build-source-tarball.py --output "out/$source"
+          (cd out && sha256sum "$source" >> SHA256SUMS)
           for _ in $(seq 30); do
             gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1 && break
             sleep 20
