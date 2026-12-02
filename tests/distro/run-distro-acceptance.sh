@@ -183,8 +183,12 @@ case "$TARGET" in
         python3 -I "$REPO_ROOT/scripts/stage-install.py" verify --root / --prefix /usr --qt-plugin-dir /usr/lib/qt6/plugins --check-links
 
         arch_upgrade() {
+            local arch_saved="$WORK_DIR/arch-saved-plugins"
+            mkdir -p "$arch_saved"
+            cp -f "$BUILD_HOME/src/wm-build/plugins/"*.so "$arch_saved/"
+            chown -R wmbuild:wmbuild "$arch_saved"
             sed -i 's/^pkgrel=1$/pkgrel=2/' "$BUILD_HOME/PKGBUILD"
-            su - wmbuild -c "cd '$BUILD_HOME' && WM_PREBUILT_PLUGINS_DIR='$BUILD_HOME/src/wm-build/plugins' makepkg -f --noconfirm"
+            su - wmbuild -c "cd '$BUILD_HOME' && WM_PREBUILT_PLUGINS_DIR='$arch_saved' makepkg -f --noconfirm"
             local pkg_v2
             pkg_v2="$(find "$BUILD_HOME" -maxdepth 1 -name "windows-11-kde-theme-${VERSION}-2-*.pkg.tar*" -print -quit)"
             test -n "$pkg_v2" && test -s "$pkg_v2"

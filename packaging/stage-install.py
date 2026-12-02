@@ -224,7 +224,8 @@ def build_single_plugin(
         candidate = prebuilt_dir / spec["so_name"]
         if candidate.is_file() and candidate.stat().st_size > 0:
             _info(f"Reusing prebuilt plugin for {component}: {candidate}")
-            shutil.copy2(candidate, staged_so)
+            if candidate.resolve() != staged_so.resolve():
+                shutil.copy2(candidate, staged_so)
             staged_so.chmod(0o755)
             if check_links:
                 verify_plugin_links(staged_so)

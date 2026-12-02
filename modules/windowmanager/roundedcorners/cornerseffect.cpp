@@ -2304,12 +2304,13 @@ void WindowsModernCornersEffect::prePaintWindow(KWin::RenderView *view,
     KWin::effects->prePaintWindow(view, w, data);
 }
 
-bool WindowsModernCornersEffect::paintWindow(const KWin::RenderTarget &renderTarget,
-                                             const KWin::RenderViewport &viewport,
-                                             KWin::EffectWindow *w,
-                                             int mask,
-                                             const KWin::Region &deviceRegion,
-                                             KWin::WindowPaintData &data)
+WindowsModernCornersEffect::EffectPaintResult WindowsModernCornersEffect::paintWindow(
+    const KWin::RenderTarget &renderTarget,
+    const KWin::RenderViewport &viewport,
+    KWin::EffectWindow *w,
+    int mask,
+    const KWin::Region &deviceRegion,
+    KWin::WindowPaintData &data)
 {
     if (w && (!KWin::effects || !KWin::effects->hasActiveFullScreenEffect())) {
         if (!w->isDeleted()) {
@@ -2366,7 +2367,11 @@ bool WindowsModernCornersEffect::paintWindow(const KWin::RenderTarget &renderTar
                     if (op < 0.999) {
                         const double t = std::clamp(op, 0.0, 1.0);
                         if (t <= 0.001) {
-                            return true;
+                            if constexpr (std::is_void_v<EffectPaintResult>) {
+                                return;
+                            } else {
+                                return true;
+                            }
                         }
                         oneMinusT = 1.0 - t;
                         data.setOpacity(1.0);
@@ -2374,7 +2379,11 @@ bool WindowsModernCornersEffect::paintWindow(const KWin::RenderTarget &renderTar
                         const double curShift = std::hypot(dx, dy);
                         oneMinusT = std::clamp(curShift / origSpan, 0.0, 1.0);
                         if (oneMinusT >= 0.999) {
-                            return true;
+                            if constexpr (std::is_void_v<EffectPaintResult>) {
+                                return;
+                            } else {
+                                return true;
+                            }
                         }
                     }
                     const double desiredDx = signX * fullTravel * oneMinusT;
@@ -2384,7 +2393,11 @@ bool WindowsModernCornersEffect::paintWindow(const KWin::RenderTarget &renderTar
             }
         }
     }
-    return KWin::OffscreenEffect::paintWindow(renderTarget, viewport, w, mask, deviceRegion, data);
+    if constexpr (std::is_void_v<EffectPaintResult>) {
+        KWin::OffscreenEffect::paintWindow(renderTarget, viewport, w, mask, deviceRegion, data);
+    } else {
+        return KWin::OffscreenEffect::paintWindow(renderTarget, viewport, w, mask, deviceRegion, data);
+    }
 }
 
 std::vector<KWin::RectF> WindowsModernCornersEffect::extractAcrylicCardsLocal(
@@ -2808,7 +2821,7 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
 
     const bool snapSinglePopupCard = m_popups.contains(w) && cardsLocal.size() == 1;
     const KWin::RectF snappedPopupFrame = snapSinglePopupCard
-        ? KWin::snapToPixels(fg, scale)
+        ? KWin::RectF(KWin::snapToPixels(fg, scale))
         : KWin::RectF();
 
     for (const KWin::RectF &cardLocal : cardsLocal) {
@@ -2874,15 +2887,21 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
     }
 }
 
-bool WindowsModernCornersEffect::drawWindow(const KWin::RenderTarget &renderTarget,
-                                            const KWin::RenderViewport &viewport,
-                                            KWin::EffectWindow *w,
-                                            int mask,
-                                            const KWin::Region &deviceRegion,
-                                            KWin::WindowPaintData &data)
+WindowsModernCornersEffect::OffscreenDrawResult WindowsModernCornersEffect::drawWindow(
+    const KWin::RenderTarget &renderTarget,
+    const KWin::RenderViewport &viewport,
+    KWin::EffectWindow *w,
+    int mask,
+    const KWin::Region &deviceRegion,
+    KWin::WindowPaintData &data)
 {
     if (!m_shaders || !m_shaders->isValid() || !w) {
-        return KWin::OffscreenEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
+        if constexpr (std::is_void_v<OffscreenDrawResult>) {
+            KWin::OffscreenEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
+            return;
+        } else {
+            return KWin::OffscreenEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
+        }
     }
 
     const double scale = viewport.scale();
@@ -2901,7 +2920,11 @@ bool WindowsModernCornersEffect::drawWindow(const KWin::RenderTarget &renderTarg
         if (pit != m_popups.end()) {
             if (pit->supersededByNewMenu) {
                 pit->lastPaintedOpacity = 0.0f;
-                return true;
+                if constexpr (std::is_void_v<OffscreenDrawResult>) {
+                    return;
+                } else {
+                    return true;
+                }
             }
             pit->lastPaintedOpacity = effOpacity;
             if (pit->hasAnalyticalShadow) {
@@ -2932,7 +2955,12 @@ bool WindowsModernCornersEffect::drawWindow(const KWin::RenderTarget &renderTarg
         }
 
         renderAcrylicBackdrop(renderTarget, viewport, w, mask, deviceRegion, data);
-        return KWin::OffscreenEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
+        if constexpr (std::is_void_v<OffscreenDrawResult>) {
+            KWin::OffscreenEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
+            return;
+        } else {
+            return KWin::OffscreenEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
+        }
     }
     it->lastPaintedOpacity = effOpacity;
 
@@ -3010,12 +3038,18 @@ bool WindowsModernCornersEffect::drawWindow(const KWin::RenderTarget &renderTarg
         glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     }
 
-    const bool ok = KWin::OffscreenEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
-
-    if (!blendWasEnabled) {
-        glDisable(GL_BLEND);
+    if constexpr (std::is_void_v<OffscreenDrawResult>) {
+        KWin::OffscreenEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
+        if (!blendWasEnabled) {
+            glDisable(GL_BLEND);
+        }
+    } else {
+        const bool ok = KWin::OffscreenEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
+        if (!blendWasEnabled) {
+            glDisable(GL_BLEND);
+        }
+        return ok;
     }
-    return ok;
 }
 
 } // namespace WindowsModern

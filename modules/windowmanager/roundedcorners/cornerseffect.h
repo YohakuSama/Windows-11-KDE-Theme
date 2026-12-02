@@ -30,6 +30,7 @@
 #include <chrono>
 #include <cstdint>
 #include <memory>
+#include <type_traits>
 #include <vector>
 
 class QQuickItem;
@@ -89,6 +90,26 @@ class WindowsModernCornersEffect : public KWin::OffscreenEffect
     Q_OBJECT
 
 public:
+    using EffectPaintResult = std::invoke_result_t<
+        decltype(&KWin::Effect::paintWindow),
+        KWin::Effect *,
+        const KWin::RenderTarget &,
+        const KWin::RenderViewport &,
+        KWin::EffectWindow *,
+        int,
+        const KWin::Region &,
+        KWin::WindowPaintData &>;
+
+    using OffscreenDrawResult = std::invoke_result_t<
+        decltype(&KWin::OffscreenEffect::drawWindow),
+        KWin::OffscreenEffect *,
+        const KWin::RenderTarget &,
+        const KWin::RenderViewport &,
+        KWin::EffectWindow *,
+        int,
+        const KWin::Region &,
+        KWin::WindowPaintData &>;
+
     explicit WindowsModernCornersEffect();
     ~WindowsModernCornersEffect() override;
 
@@ -102,18 +123,18 @@ public:
     void prePaintScreen(KWin::ScreenPrePaintData &data) override;
     void postPaintScreen() override;
     void prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *w, KWin::WindowPrePaintData &data) override;
-    bool paintWindow(const KWin::RenderTarget &renderTarget,
-                     const KWin::RenderViewport &viewport,
-                     KWin::EffectWindow *w,
-                     int mask,
-                     const KWin::Region &deviceRegion,
-                     KWin::WindowPaintData &data) override;
-    bool drawWindow(const KWin::RenderTarget &renderTarget,
-                    const KWin::RenderViewport &viewport,
-                    KWin::EffectWindow *w,
-                    int mask,
-                    const KWin::Region &deviceRegion,
-                    KWin::WindowPaintData &data) override;
+    EffectPaintResult paintWindow(const KWin::RenderTarget &renderTarget,
+                                  const KWin::RenderViewport &viewport,
+                                  KWin::EffectWindow *w,
+                                  int mask,
+                                  const KWin::Region &deviceRegion,
+                                  KWin::WindowPaintData &data) override;
+    OffscreenDrawResult drawWindow(const KWin::RenderTarget &renderTarget,
+                                   const KWin::RenderViewport &viewport,
+                                   KWin::EffectWindow *w,
+                                   int mask,
+                                   const KWin::Region &deviceRegion,
+                                   KWin::WindowPaintData &data) override;
 
 private Q_SLOTS:
     void handleWindowAdded(KWin::EffectWindow *w);

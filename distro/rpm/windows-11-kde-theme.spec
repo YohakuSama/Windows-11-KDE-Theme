@@ -12,7 +12,6 @@ BuildRequires:  cmake >= 3.24
 BuildRequires:  gcc-c++
 BuildRequires:  icoutils
 BuildRequires:  python3
-BuildRequires:  cmake(ECM) >= 6.0.0
 BuildRequires:  cmake(Qt6Core)
 BuildRequires:  cmake(Qt6DBus)
 BuildRequires:  cmake(Qt6Gui)
@@ -47,6 +46,7 @@ BuildRequires:  pkgconfig(vulkan)
 BuildRequires:  pkgconfig(wayland-server)
 
 %if 0%{?fedora}
+BuildRequires:  extra-cmake-modules
 BuildRequires:  gettext
 BuildRequires:  librsvg2-tools
 BuildRequires:  ninja-build
@@ -80,6 +80,7 @@ Recommends:     spectacle
 
 %if 0%{?suse_version}
 BuildRequires:  gettext-tools
+BuildRequires:  kf6-extra-cmake-modules
 BuildRequires:  ninja
 BuildRequires:  python3-Pillow
 BuildRequires:  python3-fonttools

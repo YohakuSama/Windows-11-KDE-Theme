@@ -168,7 +168,7 @@ jobs:
     container: opensuse/tumbleweed:latest
     steps:
       - name: Install git & Python
-        run: zypper --non-interactive --gpg-auto-import-keys install git-core python3
+        run: zypper --non-interactive --gpg-auto-import-keys install git python3
       - uses: actions/checkout@v4
       - name: Install openSUSE RPM build & KDE Plasma 6 dependencies
         run: |
@@ -177,7 +177,7 @@ jobs:
           test "${#deps[@]}" -gt 10
           zypper --non-interactive remove busybox-gawk busybox-sed busybox-grep 2>/dev/null || true
           zypper --non-interactive install --no-recommends --force-resolution \
-            rpm-build shadow util-linux dbus-1 gzip tar findutils gawk sed grep \
+            rpm-build git shadow util-linux dbus-1 gzip tar findutils gawk sed grep \
             "${deps[@]}"
       - name: Full openSUSE RPM build, install, upgrade, conflict, lifecycle & uninstall acceptance
         run: bash tests/distro/run-distro-acceptance.sh opensuse "$RUNNER_TEMP/plugins" "$RUNNER_TEMP/packages"
