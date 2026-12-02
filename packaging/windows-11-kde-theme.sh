@@ -159,13 +159,20 @@ purge_user_caches() {
 stage_recovery_bundle() {
     [ -n "$SCRIPTS_DIR" ] || return 0
     mkdir -p "$WM_RECOVERY_DIR"
-    cp -f "$SELF_PATH" "$WM_RECOVERY_DIR/restore-desktop.sh"
-    chmod 0755 "$WM_RECOVERY_DIR/restore-desktop.sh"
-    local helper
+    local dst_restore="$WM_RECOVERY_DIR/restore-desktop.sh"
+    if [ "$(realpath "$SELF_PATH" 2>/dev/null || echo "$SELF_PATH")" != "$(realpath "$dst_restore" 2>/dev/null || echo "$dst_restore")" ]; then
+        cp -f "$SELF_PATH" "$dst_restore"
+    fi
+    chmod 0755 "$dst_restore"
+    local helper src_h dst_h
     for helper in config-backup.sh windows-shortcuts.py desktop-contextmenu.py app-appearance.py; do
-        if [ -f "$SCRIPTS_DIR/$helper" ]; then
-            cp -fL "$SCRIPTS_DIR/$helper" "$WM_RECOVERY_DIR/$helper"
-            chmod 0755 "$WM_RECOVERY_DIR/$helper"
+        src_h="$SCRIPTS_DIR/$helper"
+        dst_h="$WM_RECOVERY_DIR/$helper"
+        if [ -f "$src_h" ]; then
+            if [ "$(realpath "$src_h" 2>/dev/null || echo "$src_h")" != "$(realpath "$dst_h" 2>/dev/null || echo "$dst_h")" ]; then
+                cp -fL "$src_h" "$dst_h"
+            fi
+            chmod 0755 "$dst_h"
         fi
     done
 }
@@ -519,16 +526,23 @@ apply_transparency_offline() {
         for kv in "$CONFIG_HOME/Kvantum/Windows-modern/"*.kvconfig; do
             [ -f "$kv" ] && sed -i -E 's/^(blurring|popup_blurring|blur_translucent)=.*/\1=true/' "$kv"
         done
-        local variant dt role sub
+        local variant dt role sub src_svg dst_svg
         for variant in dark light; do
             dt="$DATA_HOME/plasma/desktoptheme/Windows-modern-$variant"
+            [ -d "$dt" ] || continue
             for role in dialogs/background.svg widgets/panel-background.svg; do
-                if [ -f "$SHARE_ROOT/plasma/desktoptheme/Windows-modern-$variant/$role" ] && [ -d "$dt" ]; then
-                    cp -fL "$SHARE_ROOT/plasma/desktoptheme/Windows-modern-$variant/$role" "$dt/$role"
-                fi
-                if [ -f "$SHARE_ROOT/plasma/desktoptheme/Windows-modern-$variant/translucent/$role" ] && [ -d "$dt/translucent" ]; then
-                    cp -fL "$SHARE_ROOT/plasma/desktoptheme/Windows-modern-$variant/translucent/$role" "$dt/translucent/$role"
-                fi
+                for sub in "" translucent/; do
+                    dst_svg="$dt/$sub$role"
+                    if [ "$SHARE_ROOT" != "$DATA_HOME" ]; then
+                        src_svg="$SHARE_ROOT/plasma/desktoptheme/Windows-modern-$variant/$sub$role"
+                    else
+                        src_svg="$dt/.orig-translucent/$sub$role"
+                    fi
+                    if [ -f "$src_svg" ] && [ -d "$(dirname "$dst_svg")" ] &&
+                       [ "$(realpath "$src_svg" 2>/dev/null || echo "$src_svg")" != "$(realpath "$dst_svg" 2>/dev/null || echo "$dst_svg")" ]; then
+                        cp -fL "$src_svg" "$dst_svg"
+                    fi
+                done
             done
         done
     else
@@ -548,6 +562,10 @@ apply_transparency_offline() {
             for role in dialogs/background.svg widgets/panel-background.svg; do
                 for sub in "" translucent/; do
                     if [ -f "$dt/solid/$role" ] && [ -f "$dt/$sub$role" ]; then
+                        if [ "$SHARE_ROOT" = "$DATA_HOME" ] && [ ! -f "$dt/.orig-translucent/$sub$role" ]; then
+                            mkdir -p "$(dirname "$dt/.orig-translucent/$sub$role")"
+                            cp -fL "$dt/$sub$role" "$dt/.orig-translucent/$sub$role"
+                        fi
                         cp -f "$dt/solid/$role" "$dt/$sub$role"
                     fi
                 done

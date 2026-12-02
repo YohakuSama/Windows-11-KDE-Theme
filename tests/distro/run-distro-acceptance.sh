@@ -332,12 +332,15 @@ case "$TARGET" in
         ;;
 
     generic)
-        echo "==> [Generic Installer] Testing rootless ./install.sh & ./uninstall.sh in disposable user session"
-        GEN_TREE="/home/wmuser/theme-src"
+        echo "==> [Generic Installer] Testing rootless user-mode staging, CLI lifecycle & ./uninstall.sh in disposable user session"
+        if ! id -u wmgen >/dev/null 2>&1; then
+            useradd -m -s /bin/bash wmgen
+        fi
+        GEN_TREE="/home/wmgen/theme-src"
         cp -a "$REPO_ROOT" "$GEN_TREE"
-        chown -R wmuser:wmuser "$GEN_TREE"
+        chown -R wmgen:wmgen "$GEN_TREE"
 
-        su - wmuser -s /bin/bash <<WMEOF
+        su - wmgen -s /bin/bash <<WMEOF
 set -euo pipefail
 mkdir -p ~/.config /tmp/wmgen-run
 chmod 700 /tmp/wmgen-run
@@ -353,6 +356,10 @@ python3 -I scripts/stage-install.py stage --source-dir "$GEN_TREE" --build-dir /
 grep -q "ColorScheme=WindowsModernDark" ~/.config/kdeglobals
 ~/.local/bin/windows-11-kde-theme mode light
 grep -q "ColorScheme=WindowsModernLight" ~/.config/kdeglobals
+~/.local/bin/windows-11-kde-theme transparency off
+test -f ~/.local/share/windows-modern/transparency-off
+~/.local/bin/windows-11-kde-theme transparency on
+test ! -e ~/.local/share/windows-modern/transparency-off
 bash ./uninstall.sh all
 bash ./uninstall.sh --restore
 grep -q "ColorScheme=GenericOriginalScheme" ~/.config/kdeglobals
@@ -360,7 +367,7 @@ test ! -e ~/.local/bin/windows-11-kde-theme
 test ! -e ~/.local/share/windows-modern/scripts
 test ! -e ~/.local/share/plasma/shells/org.kde.plasma.desktop
 WMEOF
-        echo "  ✓ Generic installer build, user staging, mode switch, uninstall & restore verified"
+        echo "  ✓ Generic installer build, user staging, mode/transparency switch, uninstall & restore verified"
         ;;
 
     *)

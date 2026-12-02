@@ -339,6 +339,80 @@ class StagingAndLifecycleTests(unittest.TestCase):
             self.assertNotIn("WindowsModern", restored_globals)
             self.assertIn("cursorTheme=Adwaita", (cfg / "kcminputrc").read_text(encoding="utf-8"))
 
+    def test_user_mode_staging_and_lifecycle_without_self_copy(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="wm-usermode-test-") as tmp:
+            user_home = Path(tmp) / "home"
+            user_home.mkdir(parents=True)
+            cfg = user_home / ".config"
+            data = user_home / ".local/share"
+            cfg.mkdir(parents=True)
+            (cfg / "kdeglobals").write_text("[General]\nColorScheme=UserOriginalScheme\n", encoding="utf-8")
+
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-I",
+                    str(ROOT / "scripts/stage-install.py"),
+                    "stage",
+                    "--source-dir",
+                    str(ROOT),
+                    "--build-dir",
+                    str(self.build_dir),
+                    "--destdir",
+                    str(user_home),
+                    "--mode",
+                    "user",
+                    "--hash-corners-so",
+                ],
+                check=True,
+            )
+
+            cli = user_home / ".local/bin/windows-11-kde-theme"
+            self.assertTrue(cli.is_file())
+            bin_dir = Path(tmp) / "mock-bin"
+            bin_dir.mkdir()
+            _write_fake_kde_tools(bin_dir)
+            stock_shell = Path(tmp) / "stock-shell/org.kde.plasma.desktop"
+            (stock_shell / "contents/lockscreen").mkdir(parents=True)
+            (stock_shell / "contents/logout").mkdir(parents=True)
+            (stock_shell / "metadata.json").write_text('{"KPlugin":{"Id":"org.kde.plasma.desktop"}}\n', encoding="utf-8")
+            (stock_shell / "contents/lockscreen/qmldir").write_text("module lock\n", encoding="utf-8")
+
+            runtime_dir = user_home / "run"
+            runtime_dir.mkdir(mode=0o700)
+            env = {
+                **os.environ,
+                "HOME": str(user_home),
+                "XDG_CONFIG_HOME": str(cfg),
+                "XDG_DATA_HOME": str(data),
+                "XDG_CACHE_HOME": str(user_home / ".cache"),
+                "XDG_STATE_HOME": str(user_home / ".local/state"),
+                "XDG_RUNTIME_DIR": str(runtime_dir),
+                "WM_SYSTEM_SHELL": str(stock_shell),
+                "PATH": f"{bin_dir}:{os.environ.get('PATH', '')}",
+            }
+            env.pop("DISPLAY", None)
+            env.pop("WAYLAND_DISPLAY", None)
+            env.pop("DBUS_SESSION_BUS_ADDRESS", None)
+
+            orig_bg = (data / "plasma/desktoptheme/Windows-modern-dark/dialogs/background.svg").read_bytes()
+            solid_bg = (data / "plasma/desktoptheme/Windows-modern-dark/solid/dialogs/background.svg").read_bytes()
+
+            subprocess.run(["bash", str(cli), "apply", "--dark"], env=env, check=True)
+            self.assertIn("ColorScheme=WindowsModernDark", (cfg / "kdeglobals").read_text(encoding="utf-8"))
+
+            subprocess.run(["bash", str(cli), "transparency", "off"], env=env, check=True)
+            self.assertEqual(
+                (data / "plasma/desktoptheme/Windows-modern-dark/dialogs/background.svg").read_bytes(),
+                solid_bg,
+            )
+
+            subprocess.run(["bash", str(cli), "transparency", "on"], env=env, check=True)
+            self.assertEqual(
+                (data / "plasma/desktoptheme/Windows-modern-dark/dialogs/background.svg").read_bytes(),
+                orig_bg,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

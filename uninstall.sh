@@ -427,9 +427,14 @@ uninstall_component() {
             rm_path "${XDG_CONFIG_HOME:-$HOME/.config}/environment.d/90-windows-modern-plugins.conf"
             rm_path "${XDG_CONFIG_HOME:-$HOME/.config}/environment.d/25-windows-modern-typography.conf"
             rm_path "${XDG_CONFIG_HOME:-$HOME/.config}/fontconfig/conf.d/25-windows-modern-typography.conf"
+            rm_path "${XDG_DATA_HOME:-$HOME/.local/share}/Kvantum/Windows-modern"*
+            rm_path "${XDG_DATA_HOME:-$HOME/.local/share}/Kvantum/windows-modern"*
+            rm_path "${XDG_DATA_HOME:-$HOME/.local/share}"/locale/*/LC_MESSAGES/*windowsmodern*.mo
             rm_path "${XDG_DATA_HOME:-$HOME/.local/share}/fonts/windows-modern-26h2"
             rm_path "${XDG_DATA_HOME:-$HOME/.local/share}/windows-modern/scripts"
             rm_path "${XDG_DATA_HOME:-$HOME/.local/share}/windows-modern/native-assets"
+            rm_path "${XDG_DATA_HOME:-$HOME/.local/share}/windows-modern/shell-assets"
+            rm_path "${XDG_DATA_HOME:-$HOME/.local/share}/windows-modern/cursors"
             rm_path "${XDG_DATA_HOME:-$HOME/.local/share}/windows-modern/config"
             rm_path "${XDG_DATA_HOME:-$HOME/.local/share}/windows-modern/VERSION"
             rm_path "$HOME/.local/bin/windows-11-kde-theme"
