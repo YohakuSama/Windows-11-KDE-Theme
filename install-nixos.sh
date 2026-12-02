@@ -3,6 +3,10 @@
 # Reversible, full desktop test install on NixOS. No nixos-rebuild, sudo or
 # modifications to configuration.nix / Home Manager / the running system profile.
 set -Eeuo pipefail
+# The caller may be a Qt-wrapped terminal. Do not leak its dependency plugin
+# tree into installer helper processes; each Nix wrapper supplies its own path.
+# Plasma receives the isolated theme plugin directory through its service env.
+unset QT_PLUGIN_PATH
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/windows-modern-nixos-test"
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
@@ -772,7 +776,23 @@ export GI_TYPELIB_PATH
 "$PYTHON" -c 'from gi.repository import Gio, GLib; import PIL, fontTools'
 "$PYTHON" "$ROOT/scripts/check-startmenu-keys.py"
 prefix="$(cat "$PROFILE/wm-qt-plugin-prefix")"
-plugin="$PROFILE/$prefix"
+# The runtime is a symlinkJoin of Plasma, Qt and every plugin dependency.
+# Expose only our four custom plugins through QT_PLUGIN_PATH so Qt does not
+# discover competing QPA/style plugins from unrelated dependency closures.
+plugin="$BUILD_DIR/custom-qt-plugins"
+mkdir -p "$plugin/plasma/applets" "$plugin/plasma/containmentactions" "$plugin/kwin/effects/plugins"
+for relative_plugin in \
+    plasma/applets/org.kde.windowsmodern.systemtray.so \
+    plasma/applets/org.kde.windowsmodern.icontasks.so \
+    plasma/containmentactions/org.kde.windowsmodern.contextmenu.so \
+    kwin/effects/plugins/kwin_effect_windowsmodern_corners.so; do
+    source_plugin="$PROFILE/$prefix/$relative_plugin"
+    [ -s "$source_plugin" ] || {
+        printf '测试运行时缺少插件：%s\n' "$relative_plugin" >&2
+        exit 1
+    }
+    ln -s "$source_plugin" "$plugin/$relative_plugin"
+done
 kvantum_reload="$(cat "$PROFILE/wm-kvantum-reload")"
 case "$kvantum_reload" in
     live-reload:1.1.9) printf 'Kvantum 测试运行时：1.1.9 实时重载补丁\n' ;;
