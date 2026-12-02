@@ -18,6 +18,10 @@ concurrency:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   acceptance-gate:
     name: Confirm controlled CI execution
@@ -91,14 +95,15 @@ jobs:
         fedora: ["44", "45"]
     container: fedora:${{ matrix.fedora }}
     steps:
-      - name: Install git
-        run: dnf install -y --setopt=install_weak_deps=False git-core
+      - name: Install git & Python
+        run: dnf install -y --setopt=install_weak_deps=False git-core python3
       - uses: actions/checkout@v4
       - name: Trust workspace
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Install Fedora RPM build & KDE Plasma 6 dependencies
         run: |
           mapfile -t deps < <(python3 -I scripts/distro-map.py print-deps --family fedora --section all)
+          test "${#deps[@]}" -gt 10
           dnf install -y --setopt=install_weak_deps=False \
             rpm-build findutils shadow-utils util-linux dbus-daemon procps-ng \
             kf6-kcmutils-devel plasma-nm plasma-pa powerdevil bluedevil \
@@ -169,8 +174,10 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           mapfile -t deps < <(python3 -I scripts/distro-map.py print-deps --family opensuse --section all)
-          zypper --non-interactive install --no-recommends \
-            rpm-build shadow util-linux dbus-1 gzip tar findutils awk sed grep \
+          test "${#deps[@]}" -gt 10
+          zypper --non-interactive remove busybox-gawk busybox-sed busybox-grep 2>/dev/null || true
+          zypper --non-interactive install --no-recommends --force-resolution \
+            rpm-build shadow util-linux dbus-1 gzip tar findutils gawk sed grep \
             "${deps[@]}"
       - name: Full openSUSE RPM build, install, upgrade, conflict, lifecycle & uninstall acceptance
         run: bash tests/distro/run-distro-acceptance.sh opensuse "$RUNNER_TEMP/plugins" "$RUNNER_TEMP/packages"
@@ -221,11 +228,11 @@ jobs:
             debian/control
           if [ "${{ matrix.target }}" = "neon" ]; then
             apt-get install -y --no-install-recommends \
-              plasma-desktop plasma-workspace kwin-wayland \
+              plasma-desktop plasma-workspace kwin-wayland kf6-kconfig \
               kf6-kirigami qt6-5compat python3-pil python3-fonttools python3-gi hicolor-icon-theme
           else
             apt-get install -y --no-install-recommends \
-              plasma-desktop plasma-workspace kwin-wayland qt6-style-kvantum \
+              plasma-desktop plasma-workspace kwin-wayland libkf6config-bin qt6-style-kvantum \
               qml6-module-org-kde-kirigami qml6-module-qt5compat-graphicaleffects \
               python3-pil python3-fonttools python3-gi hicolor-icon-theme
           fi
@@ -254,6 +261,8 @@ jobs:
         with:
           pattern: plugins-*
           path: ${{ runner.temp }}/integration-plugins
+      - name: Install bundle verification dependencies
+        run: sudo apt-get update && sudo apt-get install -y python3-pil python3-fonttools
       - name: Package exact commit
         run: |
           mkdir -p "$RUNNER_TEMP/bundle-plugins"

@@ -172,6 +172,7 @@ case "$TARGET" in
         extract_built_plugins_archive "$BUILD_HOME/src/wm-build/plugins"
 
         echo "==> [Check 2 & 3] Fresh install, reinstall & KDE package ownership check"
+        sed -i '/^NoExtract/d' /etc/pacman.conf 2>/dev/null || true
         pacman -U --noconfirm "$PKG_V1"
         pacman -U --noconfirm "$PKG_V1"
         pacman -Qo /usr/bin/windows-11-kde-theme | grep -q "windows-11-kde-theme"
@@ -217,6 +218,7 @@ case "$TARGET" in
         extract_built_plugins_archive "$SAVED_PLUGS"
 
         echo "==> [Check 2 & 3] Fresh install, reinstall & KDE package ownership check"
+        rm -f /etc/rpm/macros.image-language-conf 2>/dev/null || true
         if [ "$TARGET" = "fedora" ]; then
             dnf install -y --setopt=install_weak_deps=False "$RPM_V1"
             dnf reinstall -y --setopt=install_weak_deps=False "$RPM_V1"
@@ -275,6 +277,10 @@ case "$TARGET" in
         MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH)"
         DEB_EXTRACT="$WORK_DIR/deb-extract"
         dpkg-deb -x "$DEB_V1" "$DEB_EXTRACT"
+        python3 -I "$REPO_ROOT/scripts/stage-install.py" verify \
+            --root "$DEB_EXTRACT" \
+            --prefix /usr \
+            --qt-plugin-dir "/usr/lib/${MULTIARCH}/qt6/plugins"
         SAVED_PLUGS="$WORK_DIR/deb-plugs"
         mkdir -p "$SAVED_PLUGS"
         cp -f "$DEB_EXTRACT/usr/lib/$MULTIARCH/qt6/plugins/plasma/applets/"*.so "$SAVED_PLUGS/"
@@ -283,6 +289,7 @@ case "$TARGET" in
         extract_built_plugins_archive "$SAVED_PLUGS"
 
         echo "==> [Check 2 & 3] Fresh install, reinstall & KDE package ownership check"
+        rm -f /etc/dpkg/dpkg.cfg.d/excludes /etc/dpkg/dpkg.cfg.d/docker* 2>/dev/null || true
         DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$DEB_V1"
         DEBIAN_FRONTEND=noninteractive apt-get install -y --reinstall --no-install-recommends "$DEB_V1"
         dpkg -S /usr/bin/windows-11-kde-theme | grep -q "^windows-11-kde-theme:"
@@ -333,9 +340,11 @@ python3 -I scripts/stage-install.py stage --source-dir "$GEN_TREE" --build-dir /
 grep -q "ColorScheme=WindowsModernDark" ~/.config/kdeglobals
 ~/.local/bin/windows-11-kde-theme mode light
 grep -q "ColorScheme=WindowsModernLight" ~/.config/kdeglobals
-yes | bash ./uninstall.sh all
+bash ./uninstall.sh all
+bash ./uninstall.sh --restore
 grep -q "ColorScheme=GenericOriginalScheme" ~/.config/kdeglobals
 test ! -e ~/.local/bin/windows-11-kde-theme
+test ! -e ~/.local/share/windows-modern/scripts
 test ! -e ~/.local/share/plasma/shells/org.kde.plasma.desktop
 WMEOF
         echo "  ✓ Generic installer build, user staging, mode switch, uninstall & restore verified"

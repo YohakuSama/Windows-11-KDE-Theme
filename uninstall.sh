@@ -133,6 +133,8 @@ uninstall_component() {
             if [ -f "$HOME/.local/share/windows-modern/backup/cursor-26h2.ours" ]; then
                 rm_path "$ICONS_DIR/Windows-Modern-26H2"
                 rm -f "$HOME/.local/share/windows-modern/backup/cursor-26h2.ours"
+            elif [[ "$ICONS_DIR" == "$HOME"/* ]]; then
+                rm_path "$ICONS_DIR/Windows-Modern-26H2"
             fi
             # Aurorae packages are lowercase in the current repo
             rm_path "$AURORAE_DIR/windows-modern"*-aurorae
@@ -335,6 +337,7 @@ uninstall_component() {
                       org.kde.windowsmodern.snaplayouts; do
                 kwriteconfig6 --file kwinrc --group Plugins --key "${id}Enabled" --delete
                 kpackagetool6 --type KWin/Script --remove "$id" &>/dev/null || true
+                rm_path "${XDG_DATA_HOME:-$HOME/.local/share}/kwin/scripts/$id"
             done
             kwriteconfig6 --file kwinrc --group Plugins --key minimizeallEnabled --delete
             kwin_reconfigure
@@ -423,6 +426,12 @@ uninstall_component() {
             rm_path "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-workspace/env/windows-modern-plugins.sh"
             rm_path "${XDG_CONFIG_HOME:-$HOME/.config}/environment.d/90-windows-modern-plugins.conf"
             rm_path "${XDG_CONFIG_HOME:-$HOME/.config}/environment.d/25-windows-modern-typography.conf"
+            rm_path "${XDG_CONFIG_HOME:-$HOME/.config}/fontconfig/conf.d/25-windows-modern-typography.conf"
+            rm_path "${XDG_DATA_HOME:-$HOME/.local/share}/fonts/windows-modern-26h2"
+            rm_path "${XDG_DATA_HOME:-$HOME/.local/share}/windows-modern/scripts"
+            rm_path "${XDG_DATA_HOME:-$HOME/.local/share}/windows-modern/native-assets"
+            rm_path "${XDG_DATA_HOME:-$HOME/.local/share}/windows-modern/config"
+            rm_path "${XDG_DATA_HOME:-$HOME/.local/share}/windows-modern/VERSION"
             rm_path "$HOME/.local/bin/windows-11-kde-theme"
             reset_kwin_borders
             offer_original_settings

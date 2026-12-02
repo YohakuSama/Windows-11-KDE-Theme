@@ -42,6 +42,9 @@ BuildRequires:  cmake(KSysGuard)
 BuildRequires:  cmake(LibNotificationManager)
 BuildRequires:  cmake(KWin) >= 6.6.0
 BuildRequires:  pkgconfig(epoxy)
+BuildRequires:  pkgconfig(libdrm)
+BuildRequires:  pkgconfig(vulkan)
+BuildRequires:  pkgconfig(wayland-server)
 
 %if 0%{?fedora}
 BuildRequires:  gettext
@@ -54,6 +57,7 @@ BuildRequires:  qt6-qttools-devel
 
 Requires:       bash
 Requires:       hicolor-icon-theme
+Requires:       kf6-kconfig
 Requires:       kf6-kirigami
 Requires:       kvantum
 Requires:       kwin >= 6.6.0
@@ -85,6 +89,7 @@ BuildRequires:  rsvg-convert
 
 Requires:       bash
 Requires:       hicolor-icon-theme
+Requires:       kf6-kconfig
 Requires:       kf6-kirigami
 Requires:       kvantum-manager
 Requires:       kvantum-qt6

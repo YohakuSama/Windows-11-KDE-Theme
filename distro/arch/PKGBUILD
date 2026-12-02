@@ -34,6 +34,7 @@ depends=(
   'kwin'
   'kwindowsystem'
   'kxmlgui'
+  'libdrm'
   'libepoxy'
   'libksysguard'
   'libplasma'
@@ -49,6 +50,8 @@ depends=(
   'qt6-base'
   'qt6-declarative'
   'qt6-svg'
+  'vulkan-icd-loader'
+  'wayland'
 )
 makedepends=(
   'cmake'
@@ -59,7 +62,9 @@ makedepends=(
   'kcmutils'
   'librsvg'
   'ninja'
+  'pkgconf'
   'qt6-tools'
+  'vulkan-headers'
 )
 optdepends=(
   'bluedevil: Bluetooth Quick Settings flyout integration'
@@ -73,7 +78,7 @@ optdepends=(
 provides=('windows-11-kde-theme')
 conflicts=('windows-modern-kde-theme')
 source=("${pkgname}-${pkgver}.tar::${url}/releases/download/v${pkgver}/${pkgname}-${pkgver}.tar")
-sha256sums=('c8d9addee1f930df5fe069b646da1e4f2da37c3e1511772bef614feb5109d5ef')
+sha256sums=('e7e7ea254499a5b4d2f32256b550186fa70d05d07caf3a70afa463031b9da034')
 
 build() {
   cd "${srcdir}/${pkgname}-${pkgver}"
