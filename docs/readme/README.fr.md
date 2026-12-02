@@ -48,8 +48,8 @@ NixOS · Arch Linux · Fedora (44+) · openSUSE Tumbleweed · Debian (`forky`/`s
 
 Installez le paquet unifié `windows-11-kde-theme` (modes clair et sombre inclus) depuis la [dernière version](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest) ou depuis les sources :
 
-- **NixOS :** `flake.nix` (`nixosModules.windows-modern` / `nix build .#windows-11-kde-theme`) ou `./install.sh`
-- **Arch Linux :** `cd distro/arch && makepkg -si`
+- **NixOS :** [Nix Profile / Flake / installateur](REFERENCE.md#nixos)
+- **Arch Linux :** [Construction du paquet natif](REFERENCE.md#arch-linux-aur--makepkg)
 - **Fedora :** `sudo dnf install ./windows-11-kde-theme-*.fc*.rpm`
 - **openSUSE :** `sudo zypper install ./windows-11-kde-theme-*.suse.*.rpm`
 - **Debian / Ubuntu / KDE neon :** `sudo apt install ./windows-11-kde-theme_*.deb`
@@ -58,10 +58,11 @@ Activez ensuite le thème, changez de mode ou restaurez votre bureau KDE d’ori
 
 ```bash
 windows-11-kde-theme apply --dark     # ou --light (sauvegarde la config initiale)
-windows-11-kde-theme mode light       # light | dark
 windows-11-kde-theme upgrade          # synchroniser après mise à jour du paquet
 windows-11-kde-theme restore          # restaurer la configuration KDE d’origine
 ```
+
+Changez de mode dans la Configuration du système → Couleurs → Windows 11 Light / Windows 11 Dark. Les deux modes sont inclus dans le paquet complet. Les paquets natifs sont disponibles au téléchargement dès la publication des fichiers correspondants dans la version.
 
 ### Installateur générique (autres distributions compatibles)
 

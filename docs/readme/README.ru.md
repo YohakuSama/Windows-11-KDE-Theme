@@ -46,10 +46,10 @@ NixOS · Arch Linux · Fedora (44+) · openSUSE Tumbleweed · Debian (`forky`/`s
 
 ### Нативные пакеты (`windows-11-kde-theme`)
 
-Установите единый пакет `windows-11-kde-theme` (включает светлую и тёмную темы) из [последнего релиза](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest) или соберите из исходников:
+Установите единый пакет `windows-11-kde-theme` (включает светлый и тёмный режимы) из [последнего релиза](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest) или соберите из исходников:
 
-- **NixOS:** `flake.nix` (`nixosModules.windows-modern` / `nix build .#windows-11-kde-theme`) или `./install.sh`
-- **Arch Linux:** `cd distro/arch && makepkg -si`
+- **NixOS:** [Nix Profile / Flake / установщик](REFERENCE.md#nixos)
+- **Arch Linux:** [Сборка нативного пакета](REFERENCE.md#arch-linux-aur--makepkg)
 - **Fedora:** `sudo dnf install ./windows-11-kde-theme-*.fc*.rpm`
 - **openSUSE:** `sudo zypper install ./windows-11-kde-theme-*.suse.*.rpm`
 - **Debian / Ubuntu / KDE neon:** `sudo apt install ./windows-11-kde-theme_*.deb`
@@ -58,10 +58,11 @@ NixOS · Arch Linux · Fedora (44+) · openSUSE Tumbleweed · Debian (`forky`/`s
 
 ```bash
 windows-11-kde-theme apply --dark     # или --light (сохраняет резервную копию)
-windows-11-kde-theme mode light       # light | dark
 windows-11-kde-theme upgrade          # обновление пользовательских файлов после апгрейда пакета
 windows-11-kde-theme restore          # восстановление исходного рабочего стола KDE
 ```
+
+Переключайте режимы в параметрах системы → Цвета → Windows 11 Light / Windows 11 Dark. Оба режима входят в полный пакет. Нативные пакеты доступны для скачивания после публикации соответствующих файлов релиза.
 
 ### Универсальный установщик (другие совместимые дистрибутивы)
 

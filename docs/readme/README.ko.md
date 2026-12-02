@@ -48,8 +48,8 @@ NixOS · Arch Linux · Fedora (44+) · openSUSE Tumbleweed · Debian (`forky`/`s
 
 [최신 릴리스](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest) 또는 소스에서 통합 패키지 `windows-11-kde-theme`(라이트 및 다크 모드 포함)를 설치합니다.
 
-- **NixOS:** `flake.nix` (`nixosModules.windows-modern` / `nix build .#windows-11-kde-theme`) 또는 `./install.sh`
-- **Arch Linux:** `cd distro/arch && makepkg -si`
+- **NixOS:** [Nix Profile / Flake / 설치 프로그램](REFERENCE.md#nixos)
+- **Arch Linux:** [네이티브 패키지 빌드](REFERENCE.md#arch-linux-aur--makepkg)
 - **Fedora:** `sudo dnf install ./windows-11-kde-theme-*.fc*.rpm`
 - **openSUSE:** `sudo zypper install ./windows-11-kde-theme-*.suse.*.rpm`
 - **Debian / Ubuntu / KDE neon:** `sudo apt install ./windows-11-kde-theme_*.deb`
@@ -58,10 +58,11 @@ NixOS · Arch Linux · Fedora (44+) · openSUSE Tumbleweed · Debian (`forky`/`s
 
 ```bash
 windows-11-kde-theme apply --dark     # 또는 --light (기존 설정 자동 백업)
-windows-11-kde-theme mode light       # light | dark
 windows-11-kde-theme upgrade          # 패키지 업데이트 후 사용자 오버레이 동기화
 windows-11-kde-theme restore          # 원래 KDE 데스크톱 설정 복원
 ```
+
+시스템 설정 → 색상 → Windows 11 Light / Windows 11 Dark에서 모드를 전환합니다. 두 모드는 모두 전체 패키지에 포함됩니다. 네이티브 패키지는 해당 릴리스 파일이 게시되면 다운로드할 수 있습니다.
 
 ### 범용 설치 스크립트 (기타 호환 배포판)
 
