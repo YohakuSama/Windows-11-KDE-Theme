@@ -1,0 +1,33 @@
+#!/usr/bin/make -f
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+DEB_HOST_MULTIARCH ?= $(shell dpkg-architecture -qDEB_HOST_MULTIARCH)
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	@true
+
+override_dh_auto_build:
+	python3 -I scripts/stage-install.py build \
+		--source-dir $(CURDIR) \
+		--build-dir $(CURDIR)/debian/wm-build \
+		$(if $(WM_PREBUILT_PLUGINS_DIR),--prebuilt-dir $(WM_PREBUILT_PLUGINS_DIR),)
+
+override_dh_auto_install:
+	python3 -I scripts/stage-install.py stage \
+		--source-dir $(CURDIR) \
+		--build-dir $(CURDIR)/debian/wm-build \
+		--destdir $(CURDIR)/debian/windows-11-kde-theme \
+		--prefix /usr \
+		--qt-plugin-dir /usr/lib/$(DEB_HOST_MULTIARCH)/qt6/plugins
+
+override_dh_auto_test:
+	@true
+
+override_dh_shlibdeps:
+	dh_shlibdeps --dpkg-shlibdeps-params=--ignore-missing-info
+
+override_dh_clean:
+	rm -rf $(CURDIR)/debian/wm-build
+	dh_clean

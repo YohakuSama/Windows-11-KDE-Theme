@@ -23,6 +23,10 @@ for candidate in qmltestrunner6 /usr/lib64/qt6/bin/qmltestrunner /usr/lib/qt6/bi
 done
 [ -n "$RUNNER" ] || { echo "qmltestrunner (Qt 6) not found." >&2; exit 1; }
 
+QML_TEST_HOME="$(mktemp -d)"
+trap 'rm -rf -- "$QML_TEST_HOME"' EXIT
+mkdir -p "$QML_TEST_HOME/config" "$QML_TEST_HOME/data" "$QML_TEST_HOME/cache"
+
 failed=0
 for suite in "$HERE"/*/; do
     compgen -G "$suite/tst_*.qml" >/dev/null || continue
@@ -40,7 +44,9 @@ for suite in "$HERE"/*/; do
     args=(-input "$suite")
     [ -d "$suite/mock" ] && args=(-import "$suite/mock" "${args[@]}")
     echo "── $name"
-    if ! QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-offscreen}" QT_FORCE_STDERR_LOGGING=1 "$RUNNER" "${args[@]}"; then
+    if ! HOME="$QML_TEST_HOME" XDG_CONFIG_HOME="$QML_TEST_HOME/config" \
+         XDG_DATA_HOME="$QML_TEST_HOME/data" XDG_CACHE_HOME="$QML_TEST_HOME/cache" \
+         QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-offscreen}" QT_FORCE_STDERR_LOGGING=1 "$RUNNER" "${args[@]}"; then
         failed=1
     fi
 done

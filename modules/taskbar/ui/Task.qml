@@ -15,7 +15,7 @@ import org.kde.ksvg as KSvg
 import org.kde.plasma.extras as PlasmaExtras
 import org.kde.plasma.components as PlasmaComponents3
 import org.kde.kirigami as Kirigami
-import plasma.applet.org.kde.plasma.icontasks as TaskManagerApplet
+import plasma.applet.org.kde.windowsmodern.icontasks as TaskManagerApplet
 import "code/JumpListPolicy.js" as JumpListPolicy
 import "controlMetrics.js" as ControlMetrics
 import "taskbarGeometry.js" as TaskbarGeometry
@@ -265,7 +265,7 @@ FloatingToolTipArea {
 
     onSmartLauncherEnabledChanged: {
         if (smartLauncherEnabled && !smartLauncherItem) {
-            const component = Qt.createComponent("plasma.applet.org.kde.plasma.icontasks", "SmartLauncherItem");
+            const component = Qt.createComponent("plasma.applet.org.kde.windowsmodern.icontasks", "SmartLauncherItem");
             const smartLauncher = component.createObject(task);
             component.destroy();
 

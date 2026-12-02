@@ -1,0 +1,15 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
+    cat <<'EOF'
+==> Windows 11 KDE Theme system files removed.
+    Package removal does not alter per-user $HOME settings as root.
+    If you did not run 'windows-11-kde-theme restore' before uninstalling,
+    restore your pre-Windows-11 desktop as your normal user via:
+      ~/.local/share/windows-modern/recovery/restore-desktop.sh
+EOF
+fi
+
+#DEBHELPER#
+exit 0

@@ -7,7 +7,7 @@
 import QtQuick
 import QtQuick.Layouts
 
-import plasma.applet.org.kde.plasma.icontasks as TaskManagerApplet
+import plasma.applet.org.kde.windowsmodern.icontasks as TaskManagerApplet
 
 GridLayout {
     property bool animating: false

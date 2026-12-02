@@ -57,6 +57,7 @@ in
     ];
 
     environment.systemPackages = [
+      wmPkgs.cli
       wmPkgs.theme
       wmPkgs.icontasks
       wmPkgs.systemtray

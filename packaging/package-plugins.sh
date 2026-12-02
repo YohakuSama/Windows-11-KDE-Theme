@@ -21,20 +21,22 @@ revision="$(source_revision)" || { err "Cannot identify the exact plugin source 
 stage="$(mktemp -d)"
 trap 'rm -rf -- "$stage"' EXIT
 printf '%s\n' "$revision" > "$stage/SOURCE-REVISION"
-for pair in "systemtray:org.kde.windowsmodern.systemtray" "icontasks:org.kde.plasma.icontasks"; do
+for pair in "systemtray:org.kde.windowsmodern.systemtray" "icontasks:org.kde.windowsmodern.icontasks"; do
     dir="${pair%%:*}"; id="${pair#*:}"
     so="$BUILD_ROOT/$dir/lib/plasma/applets/$id.so"
-    [ -s "$so" ] || { err "Missing $so (run scripts/ci-build.sh first)."; exit 1; }
+    [ -s "$so" ] || so="$(find "$BUILD_ROOT/$dir" -path "*plasma/applets/$id.so" -print -quit 2>/dev/null || true)"
+    [ -n "$so" ] && [ -s "$so" ] || { err "Missing $id.so (run scripts/ci-build.sh first)."; exit 1; }
     cp "$so" "$stage/$id.so"
 done
 menu="$BUILD_ROOT/contextmenu/lib/plasma/containmentactions/org.kde.windowsmodern.contextmenu.so"
-[ -s "$menu" ] || { err "Missing $menu (run scripts/ci-build.sh first)."; exit 1; }
+[ -s "$menu" ] || menu="$(find "$BUILD_ROOT/contextmenu" -path '*plasma/containmentactions/org.kde.windowsmodern.contextmenu.so' -print -quit 2>/dev/null || true)"
+[ -n "$menu" ] && [ -s "$menu" ] || { err "Missing org.kde.windowsmodern.contextmenu.so (run scripts/ci-build.sh first)."; exit 1; }
 cp "$menu" "$stage/org.kde.windowsmodern.contextmenu.so"
 corners="$(find "$BUILD_ROOT/roundedcorners" -name 'kwin_effect_windowsmodern_corners.so' -print -quit 2>/dev/null || true)"
 [ -n "$corners" ] && [ -s "$corners" ] || { err "Missing kwin_effect_windowsmodern_corners.so (run scripts/ci-build.sh first)."; exit 1; }
 cp "$corners" "$stage/kwin_effect_windowsmodern_corners.so"
 mkdir -p "$OUT"
 file="windows-modern-plugins-${key}.tar.gz"
-tar -czf "$OUT/$file" -C "$stage" SOURCE-REVISION org.kde.windowsmodern.systemtray.so org.kde.plasma.icontasks.so org.kde.windowsmodern.contextmenu.so kwin_effect_windowsmodern_corners.so
+tar -czf "$OUT/$file" -C "$stage" SOURCE-REVISION org.kde.windowsmodern.systemtray.so org.kde.windowsmodern.icontasks.so org.kde.windowsmodern.contextmenu.so kwin_effect_windowsmodern_corners.so
 (cd "$OUT" && sha256sum "$file" >> SHA256SUMS)
 info "Packed $OUT/$file"

@@ -1,0 +1,39 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: windows-11-kde-theme
+Upstream-Contact: Yohaku <https://github.com/YohakuSama/Windows-11-KDE-Theme>
+Source: https://github.com/YohakuSama/Windows-11-KDE-Theme
+
+Files: *
+Copyright: 2024-2026 Yohaku and Windows Modern contributors
+License: GPL-3.0-or-later
+
+Files: modules/taskbar/* platform/plasma/taskbar/* platform/plasma/systemtray/*
+Copyright: 2012-2024 KDE Contributors
+           2024-2026 Yohaku and Windows Modern contributors
+License: GPL-2.0-or-later
+
+Files: modules/windowmanager/roundedcorners/*
+Copyright: 2021-2025 Matin Lotfaliei <matinlotfali@gmail.com>
+           2026 Windows Modern contributors
+License: GPL-3.0-or-later
+
+Files: native-assets/core/fonts/Cascadia*
+Copyright: Microsoft Corporation
+License: OFL-1.1
+
+Files: native-assets/*
+Copyright: Microsoft Corporation
+License: LicenseRef-Microsoft-Windows-EULA
+ Bundled runtime assets derived from Windows 11 26H2 (Build 26300.9974);
+ see ATTRIBUTION.md for upstream provenance and license details.
+
+License: GPL-3.0-or-later
+ On Debian systems, the complete text of the GNU General Public License
+ version 3 can be found in "/usr/share/common-licenses/GPL-3".
+
+License: GPL-2.0-or-later
+ On Debian systems, the complete text of the GNU General Public License
+ version 2 can be found in "/usr/share/common-licenses/GPL-2".
+
+License: OFL-1.1
+ SIL Open Font License 1.1; see ATTRIBUTION.md.

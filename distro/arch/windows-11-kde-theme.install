@@ -1,0 +1,33 @@
+post_install() {
+  cat <<'EOF'
+==> Windows 11 KDE Theme installed system-wide.
+    Run as your normal desktop user (never with sudo) to back up your
+    original KDE settings and activate the theme:
+      windows-11-kde-theme apply --dark
+    or:
+      windows-11-kde-theme apply --light
+
+    Switch mode anytime:      windows-11-kde-theme mode light|dark
+    Deactivate to Breeze:     windows-11-kde-theme deactivate
+    Restore original desktop: windows-11-kde-theme restore
+EOF
+}
+
+post_upgrade() {
+  cat <<'EOF'
+==> Windows 11 KDE Theme upgraded.
+    Refresh your user-local dynamic accent/material overlays (preserving
+    your layout and original desktop backup) by running as your user:
+      windows-11-kde-theme upgrade
+EOF
+}
+
+post_remove() {
+  cat <<'EOF'
+==> Windows 11 KDE Theme system files removed.
+    Package removal does not alter per-user $HOME settings as root.
+    If you did not run 'windows-11-kde-theme restore' before uninstalling,
+    restore your pre-Windows-11 desktop as your normal user via:
+      ~/.local/share/windows-modern/recovery/restore-desktop.sh
+EOF
+}

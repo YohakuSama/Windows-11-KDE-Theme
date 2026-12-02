@@ -297,11 +297,17 @@
     "modules/taskview/metadata.json": [
       "plasma/applets/org.kde.windowsmodern.taskview/metadata.json"
     ],
+    "packaging/build-source-tarball.py": [
+      "scripts/build-source-tarball.py"
+    ],
     "packaging/config-backup.sh": [
       "scripts/config-backup.sh"
     ],
     "packaging/cursor-assets.sh": [
       "scripts/cursor-assets.sh"
+    ],
+    "packaging/distro-map.py": [
+      "scripts/distro-map.py"
     ],
     "packaging/fix-dolphin-statusbar.sh": [
       "scripts/fix-dolphin-statusbar.sh"
@@ -393,6 +399,9 @@
     "packaging/set-wallpaper.sh": [
       "scripts/set-wallpaper.sh"
     ],
+    "packaging/stage-install.py": [
+      "scripts/stage-install.py"
+    ],
     "packaging/uninstall-greeter-system.sh": [
       "scripts/uninstall-greeter-system.sh"
     ],
@@ -401,6 +410,9 @@
     ],
     "packaging/verify-owner-bundle.py": [
       "scripts/verify-owner-bundle.py"
+    ],
+    "packaging/windows-11-kde-theme.sh": [
+      "scripts/windows-11-kde-theme"
     ],
     "platform/nixos/tools/check-nixos-assets.py": [
       "scripts/check-nixos-assets.py"
@@ -834,17 +846,21 @@
     "scripts/install-taskbarbuttons.sh",
     "scripts/install-themes.sh",
     "scripts/install-translations.py",
+    "scripts/stage-install.py",
     "scripts/theme/panel-frames.py",
     "scripts/theme/popup-frame.svg.in",
     "scripts/theme/popup-frames.py",
-    "scripts/theme/tasks-frames.py"
+    "scripts/theme/tasks-frames.py",
+    "scripts/windows-11-kde-theme"
   ],
   "linked_files": [
     "scripts/app-appearance.py",
+    "scripts/build-source-tarball.py",
     "scripts/check-nixos-assets.py",
     "scripts/config-backup.sh",
     "scripts/cursor-assets.sh",
     "scripts/desktop-contextmenu.py",
+    "scripts/distro-map.py",
     "scripts/fix-dolphin-statusbar.sh",
     "scripts/greeter-colors.py",
     "scripts/greeter-native-assets.py",

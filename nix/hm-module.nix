@@ -79,6 +79,7 @@ in
     ];
 
     home.packages = [
+      wmPkgs.cli
       wmPkgs.theme
       wmPkgs.icontasks
       wmPkgs.systemtray

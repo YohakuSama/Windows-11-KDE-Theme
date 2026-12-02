@@ -206,7 +206,8 @@ ensure_dir() {
 ensure_user_qt_plugin_env() {
     [ "$UID" -ne 0 ] || return 0
     local env_dir="${XDG_CONFIG_HOME:-$HOME/.config}/plasma-workspace/env"
-    mkdir -p "$env_dir"
+    local sysd_env_dir="${XDG_CONFIG_HOME:-$HOME/.config}/environment.d"
+    mkdir -p "$env_dir" "$sysd_env_dir"
     cat > "$env_dir/windows-modern-plugins.sh" <<'EOF'
 # Managed by Windows 11 Theme for KDE Plasma (removed by ./uninstall.sh)
 for _wm_p in "$HOME/.local/lib/qt6/plugins" "$HOME/.local/lib64/qt6/plugins" "$HOME/.local/lib/qt-6/plugins"; do
@@ -220,6 +221,56 @@ done
 export QT_PLUGIN_PATH
 unset _wm_p
 EOF
+    # shellcheck disable=SC2016
+    printf 'QT_PLUGIN_PATH=%s/.local/lib/qt6/plugins:${QT_PLUGIN_PATH:-}\n' "$HOME" > "$sysd_env_dir/90-windows-modern-plugins.conf"
+    if command -v systemctl &>/dev/null; then
+        systemctl --user set-environment "QT_PLUGIN_PATH=$HOME/.local/lib/qt6/plugins${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}" 2>/dev/null || true
+    fi
+}
+
+# Build (or fetch prebuilt) and stage a native C++ plugin via unified stage-install.py.
+# Usage: install_native_cpp_plugin <component> <plugin_id> <subdir> [--hash-so]
+install_native_cpp_plugin() {
+    local component="$1" plugin_id="$2" subdir="$3" hash_so="${4:-}"
+    prepare_module_sources
+    local tmp_stage
+    tmp_stage="$(mktemp -d)"
+    local built_so="$tmp_stage/$plugin_id.so"
+    if ! fetch_prebuilt_plugin "$plugin_id" "$built_so"; then
+        if ! command -v cmake &>/dev/null; then
+            rm -rf -- "$tmp_stage"
+            err "cmake not found; cannot build $component."
+            return 1
+        fi
+        if ! python3 -I "$SRC_DIR/scripts/stage-install.py" build-plugin "$component" \
+                --source-dir "$SRC_DIR" \
+                --build-dir "$tmp_stage/build" \
+                --output "$built_so"; then
+            rm -rf -- "$tmp_stage"
+            return 1
+        fi
+    fi
+
+    local base_plug_dir dst_dir dst_name="$plugin_id.so"
+    if [ "$UID" -eq 0 ]; then
+        base_plug_dir="$(bash "$SRC_DIR/scripts/qt-plugin-dir.sh" 2>/dev/null || echo /usr/lib64/qt6/plugins)"
+    else
+        base_plug_dir="$HOME/.local/lib/qt6/plugins"
+        if [ -d "$HOME/.local/lib/qt-6/plugins" ] && [ ! -d "$HOME/.local/lib/qt6/plugins" ]; then
+            base_plug_dir="$HOME/.local/lib/qt-6/plugins"
+        fi
+    fi
+    dst_dir="$base_plug_dir/$subdir"
+    mkdir -p "$dst_dir"
+    if [ "$hash_so" = "--hash-so" ]; then
+        local h16
+        h16="$(sha256sum "$built_so" | cut -c1-16)"
+        rm -f "$dst_dir/${plugin_id}"*.so
+        dst_name="${plugin_id}_${h16}.so"
+    fi
+    install -Dm755 "$built_so" "$dst_dir/$dst_name"
+    rm -rf -- "$tmp_stage"
+    ensure_user_qt_plugin_env
 }
 
 # ── Reusable helpers ───────────────────────────────────────────────
@@ -466,8 +517,12 @@ PY
 # selects a different download location, but still requires the exact source revision.
 PREBUILT_REPO_URL="https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/download"
 
-# e.g. fedora45-plasma6.8.2-qt6.11.2-x86_64; empty when unknown.
+# e.g. fedora45-plasma6.8.3-kwin6.8.3-qt6.12.0-x86_64; empty when unknown.
 plugin_platform_key() {
+    if command -v python3 &>/dev/null && [ -f "$SRC_DIR/scripts/distro-map.py" ]; then
+        python3 -I "$SRC_DIR/scripts/distro-map.py" platform-key 2>/dev/null || true
+        return 0
+    fi
     command -v rpm &>/dev/null || return 0
     local id ver plasma qt
     id="$(. /etc/os-release && echo "${ID:-}")"; ver="$(. /etc/os-release && echo "${VERSION_ID:-}")"
@@ -542,7 +597,7 @@ prepare_prebuilt_plugins() {
         warn "Prebuilt plugin source revision differs — building from source instead."
         return 1
     fi
-    for member in org.kde.windowsmodern.systemtray.so org.kde.plasma.icontasks.so org.kde.windowsmodern.contextmenu.so kwin_effect_windowsmodern_corners.so; do
+    for member in org.kde.windowsmodern.systemtray.so org.kde.windowsmodern.icontasks.so org.kde.windowsmodern.contextmenu.so kwin_effect_windowsmodern_corners.so; do
         # Extract to a known regular file, never honor archive paths or links.
         if ! tar -xOzf "$dir/$file" "$member" > "$dir/$member" 2>/dev/null; then
             tar -xOzf "$dir/$file" "./$member" > "$dir/$member" 2>/dev/null || return 1
@@ -565,7 +620,7 @@ prebuilt_available() (
 fetch_prebuilt_plugin() (
     local applet="$1" dest="$2" dir="${WM_PREBUILT_CACHE:-}"
     case "$applet" in
-        org.kde.windowsmodern.systemtray|org.kde.plasma.icontasks|org.kde.windowsmodern.contextmenu|kwin_effect_windowsmodern_corners) ;;
+        org.kde.windowsmodern.systemtray|org.kde.windowsmodern.icontasks|org.kde.windowsmodern.contextmenu|kwin_effect_windowsmodern_corners) ;;
         *) return 1 ;;
     esac
     if [ -z "$dir" ]; then

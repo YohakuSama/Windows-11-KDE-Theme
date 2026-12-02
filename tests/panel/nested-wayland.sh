@@ -18,7 +18,7 @@ fi
 for command in weston kwin_wayland plasmashell kscreen-doctor plasma-apply-lookandfeel kreadconfig6 import dbus-update-activation-environment busctl python3; do
     command -v "$command" >/dev/null || { echo "Missing dependency: $command" >&2; exit 1; }
 done
-for plugin in systemtray/lib/plasma/applets/org.kde.windowsmodern.systemtray.so icontasks/lib/plasma/applets/org.kde.plasma.icontasks.so contextmenu/lib/plasma/containmentactions/org.kde.windowsmodern.contextmenu.so; do
+for plugin in systemtray/lib/plasma/applets/org.kde.windowsmodern.systemtray.so icontasks/lib/plasma/applets/org.kde.windowsmodern.icontasks.so contextmenu/lib/plasma/containmentactions/org.kde.windowsmodern.contextmenu.so; do
     [[ -s "$build/$plugin" ]] || { echo "Missing compiled plugin: $build/$plugin" >&2; exit 1; }
 done
 work=$(mktemp -d)
@@ -97,11 +97,11 @@ for mode in dark light; do
     [[ $(kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage) == "org.kde.windowsmodern.$mode" ]]
     for _ in {1..100}; do
         if grep -Fq "$build/systemtray/lib/plasma/applets/org.kde.windowsmodern.systemtray.so" "/proc/$shell_pid/maps" &&
-           grep -Fq "$build/icontasks/lib/plasma/applets/org.kde.plasma.icontasks.so" "/proc/$shell_pid/maps"; then break; fi
+           grep -Fq "$build/icontasks/lib/plasma/applets/org.kde.windowsmodern.icontasks.so" "/proc/$shell_pid/maps"; then break; fi
         sleep 0.2
     done
     grep -Fq "$build/systemtray/lib/plasma/applets/org.kde.windowsmodern.systemtray.so" "/proc/$shell_pid/maps"
-    grep -Fq "$build/icontasks/lib/plasma/applets/org.kde.plasma.icontasks.so" "/proc/$shell_pid/maps"
+    grep -Fq "$build/icontasks/lib/plasma/applets/org.kde.windowsmodern.icontasks.so" "/proc/$shell_pid/maps"
     for scale in 1 1.25 1.5 2; do
         output=$(kscreen-doctor -j | python3 -c 'import json,sys; print(next(x["id"] for x in json.load(sys.stdin)["outputs"] if x["enabled"]))')
         kscreen-doctor "output.$output.scale.$scale"

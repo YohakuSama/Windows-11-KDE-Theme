@@ -20,16 +20,21 @@ WM_BACKUP_KEEP=5
 
 # Everything the installer or plasma-apply-lookandfeel may write.
 WM_BACKUP_CONFIG=(
-    kdeglobals kdedefaults kwinrc kscreenlockerrc plasmarc plasmashellrc kcmicons
+    kdeglobals kdedefaults kwinrc kscreenlockerrc plasmarc plasmashellrc kcmicons kxkbrc
     plasma-org.kde.plasma.desktop-appletsrc kcminputrc ksplashrc
     kglobalshortcutsrc Kvantum/kvantum.kvconfig Kvantum/Windows-modern gtk-3.0/settings.ini
     gtk-4.0/settings.ini xsettingsd/xsettingsd.conf mimeapps.list
     plasmanotifyrc plasma_workspace.notifyrc spectaclerc dolphinrc konsolerc konsolestaterc
+    fontconfig/conf.d/25-windows-modern-typography.conf
+    environment.d/25-windows-modern-typography.conf
 )
 WM_BACKUP_DATA=(kxmlgui5/dolphin/dolphinui.rc kxmlgui5/konsole/konsoleui.rc
     konsole/WindowsModern.profile konsole/WindowsModern-tabs.css
     windows-modern/backup/app-appearance.json
-    color-schemes/WindowsModernDark.colors color-schemes/WindowsModernLight.colors)
+    color-schemes/WindowsModernDark.colors color-schemes/WindowsModernLight.colors
+    aurorae/themes/windows-modern-dark-aurorae aurorae/themes/windows-modern-light-aurorae
+    plasma/desktoptheme/Windows-modern-dark plasma/desktoptheme/Windows-modern-light
+    plasma/shells/org.kde.plasma.desktop applications/windowsmodern-screenshot.desktop)
 
 _wm_config_home() { echo "${XDG_CONFIG_HOME:-$HOME/.config}"; }
 _wm_data_home() { echo "${XDG_DATA_HOME:-$HOME/.local/share}"; }
@@ -108,7 +113,13 @@ snapshot_configs() {
     fi
 
     local version plasma list_present list_absent
-    version="$(git -C "${SRC_DIR:-.}" describe --tags --always 2>/dev/null || echo unknown)"
+    if [ -n "${WM_PACKAGE_VERSION:-}" ]; then
+        version="$WM_PACKAGE_VERSION"
+    elif [ -f "/usr/share/windows-modern/VERSION" ]; then
+        version="$(tr -d '[:space:]' < /usr/share/windows-modern/VERSION)"
+    else
+        version="$(git -C "${SRC_DIR:-.}" describe --tags --always 2>/dev/null || echo unknown)"
+    fi
     plasma="$(plasmashell --version 2>/dev/null | awk '{print $2}')"
     list_present="$(for f in "${present[@]}"; do _wm_json_string "$f"; echo; done | paste -sd, -)"
     list_absent="$(for f in "${absent[@]}"; do _wm_json_string "$f"; echo; done | paste -sd, -)"
@@ -189,9 +200,14 @@ restore_backup_snapshot() {
        [ -n "$(kreadconfig6 --file kdeglobals --group WindowsModernAccent --key Palette)" ]; then
         local switch
         switch="$(dirname -- "${BASH_SOURCE[0]}")/theme/switch-mode.sh"
-        if ! bash "$switch" --native-accent; then
-            echo "Cannot restore an older snapshot while the Windows accent ramp is active." >&2
-            return 1
+        [ -f "$switch" ] || switch="/usr/share/plasma/look-and-feel/org.kde.windowsmodern.dark/contents/scripts/switch-mode.sh"
+        if [ -f "$switch" ]; then
+            if ! bash "$switch" --native-accent; then
+                echo "Cannot restore an older snapshot while the Windows accent ramp is active." >&2
+                return 1
+            fi
+        elif command -v kwriteconfig6 >/dev/null; then
+            kwriteconfig6 --notify --file kdeglobals --group WindowsModernAccent --key Palette --delete 2>/dev/null || true
         fi
     fi
 

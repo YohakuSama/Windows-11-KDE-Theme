@@ -216,16 +216,23 @@ uninstall_component() {
             uninstalled_msg "$failures_before" "System Tray uninstalled. Restart plasmashell to complete."
             ;;
         icontasks)
-            # The fork reuses the stock plugin ID. Remove our compiled .so and
-            # put the distro's stock KPackage back (dev.sh moved it aside).
-            # Never delete /usr/share/plasma/plasmoids/org.kde.plasma.icontasks
-            # directly: it belongs to the plasma-desktop package.
+            # Never delete /usr/share/plasma/plasmoids/org.kde.plasma.icontasks:
+            # it belongs to the official plasma-desktop package.
+            rm_path "$(detect_systray_so_dir)/org.kde.windowsmodern.icontasks.so"
             rm_path "$(detect_systray_so_dir)/org.kde.plasma.icontasks.so"
             restore_backup "/var/lib/windows-modern/backup/plasmoids/org.kde.plasma.icontasks" \
                            "/usr/share/plasma/plasmoids/org.kde.plasma.icontasks"
+            rm_path "$HOME/.local/share/plasma/plasmoids/org.kde.windowsmodern.icontasks"
             rm_path "$HOME/.local/share/plasma/plasmoids/org.kde.plasma.icontasks"
+            rm_path "$HOME/.local/lib64/qt6/plugins/plasma/applets/org.kde.windowsmodern.icontasks.so"
+            rm_path "$HOME/.local/lib/qt6/plugins/plasma/applets/org.kde.windowsmodern.icontasks.so"
+            rm_path "$HOME/.local/lib/qt-6/plugins/plasma/applets/org.kde.windowsmodern.icontasks.so"
             rm_path "$HOME/.local/lib64/qt6/plugins/plasma/applets/org.kde.plasma.icontasks.so"
             rm_path "$HOME/.local/lib/qt6/plugins/plasma/applets/org.kde.plasma.icontasks.so"
+            if [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc" ]; then
+                sed -i 's/^plugin=org\.kde\.windowsmodern\.icontasks$/plugin=org.kde.plasma.icontasks/' \
+                    "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc" 2>/dev/null || true
+            fi
             uninstalled_msg "$failures_before" "Icon Tasks uninstalled; stock icons-only task manager restored. Restart plasmashell to complete."
             ;;
         contextmenu|desktopmenu)
@@ -414,6 +421,9 @@ uninstall_component() {
                 uninstall_component "$c"
             done
             rm_path "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-workspace/env/windows-modern-plugins.sh"
+            rm_path "${XDG_CONFIG_HOME:-$HOME/.config}/environment.d/90-windows-modern-plugins.conf"
+            rm_path "${XDG_CONFIG_HOME:-$HOME/.config}/environment.d/25-windows-modern-typography.conf"
+            rm_path "$HOME/.local/bin/windows-11-kde-theme"
             reset_kwin_borders
             offer_original_settings
             ;;

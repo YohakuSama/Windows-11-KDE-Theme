@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # ───────────────────────────────────────────────────────────────────
 #  verify.sh — check system tray is installed and working correctly
 #  Exits 1 if any check fails.
@@ -7,7 +7,19 @@ set -euo pipefail
 
 APP_ID="org.kde.windowsmodern.systemtray"
 PLUGIN_DIR="$(bash "$(dirname "$0")/../../../scripts/qt-plugin-dir.sh" || echo /usr/lib64/qt6/plugins)"
-SO_PATH="${PLUGIN_DIR}/plasma/applets/${APP_ID}.so"
+SYS_SO="${PLUGIN_DIR}/plasma/applets/${APP_ID}.so"
+USER_SO=""
+for cand in "$HOME/.local/lib/qt6/plugins/plasma/applets/${APP_ID}.so" \
+            "$HOME/.local/lib64/qt6/plugins/plasma/applets/${APP_ID}.so" \
+            "$HOME/.local/lib/qt-6/plugins/plasma/applets/${APP_ID}.so"; do
+    if [ -f "$cand" ]; then
+        USER_SO="$cand"
+        break
+    fi
+done
+SO_PATH="$SYS_SO"
+[ -f "$SO_PATH" ] || SO_PATH="${USER_SO:-$SYS_SO}"
+
 KPACKAGE_PATH="/usr/share/plasma/plasmoids/${APP_ID}"
 LOCAL_KPACKAGE="$HOME/.local/share/plasma/plasmoids/${APP_ID}"
 LAYOUT_FILE="$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc"
@@ -22,38 +34,40 @@ echo "System Tray — health check"
 echo "=========================="
 echo ""
 
-# 1. .so file
 if [ -f "$SO_PATH" ]; then
     pass ".so installed at $SO_PATH"
 else
-    fail ".so NOT FOUND at $SO_PATH — run ./install.sh systray"
+    fail ".so NOT FOUND at $SYS_SO (or ~/.local/lib/qt6/plugins) — install windows-11-kde-theme or run ./install.sh systray"
 fi
 
-# 2. No KPackage (critical: prevents dark rectangle)
+if [ -f "$SYS_SO" ] && [ -n "$USER_SO" ]; then
+    fail "User-local plugin shadows system package plugin: $USER_SO"
+else
+    pass "No conflicting system/user plugin shadow"
+fi
+
 if [ -d "$KPACKAGE_PATH" ] || [ -d "$LOCAL_KPACKAGE" ]; then
-    fail "KPackage EXISTS — will cause dark rectangle popup"
-    echo "       Remove: sudo rm -rf $KPACKAGE_PATH $LOCAL_KPACKAGE"
+    fail "KPackage EXISTS — will cause dark rectangle popup ($KPACKAGE_PATH / $LOCAL_KPACKAGE)"
 else
     pass "No KPackage (dark rectangle prevented)"
 fi
 
-# 3. Layout config
-if grep -q "plugin=${APP_ID}" "$LAYOUT_FILE" 2>/dev/null; then
-    pass "Panel layout includes ${APP_ID}"
-else
-    fail "${APP_ID} not in panel layout"
+if [ -f "$LAYOUT_FILE" ]; then
+    if grep -q "plugin=${APP_ID}" "$LAYOUT_FILE" 2>/dev/null; then
+        pass "Panel layout includes ${APP_ID}"
+    else
+        fail "${APP_ID} not in panel layout"
+    fi
+    if grep -q "plugin=metadata" "$LAYOUT_FILE" 2>/dev/null; then
+        fail "Corrupted plugin=metadata entry in layout — will cause loading error"
+    else
+        pass "No corrupted plugin=metadata"
+    fi
 fi
 
-if grep -q "plugin=metadata" "$LAYOUT_FILE" 2>/dev/null; then
-    fail "Corrupted plugin=metadata entry in layout — will cause loading error"
-else
-    pass "No corrupted plugin=metadata"
-fi
-
-# 4. Symbols
-if [ -f "$SO_PATH" ]; then
+if [ -f "$SO_PATH" ] && command -v nm &>/dev/null; then
     for sym in SYSTEM_TRAY DBUSMENUQT; do
-        if nm -D "$SO_PATH" 2>/dev/null | grep -c "_Z.*${sym}v" >/dev/null; then
+        if nm -D "$SO_PATH" 2>/dev/null | grep -q "_Z.*${sym}v"; then
             pass "Symbol ${sym} defined"
         else
             fail "Symbol ${sym} UNDEFINED — .so won't load"
@@ -61,7 +75,6 @@ if [ -f "$SO_PATH" ]; then
     done
 fi
 
-# 5. Recent errors (needs a running user session; reports 0 otherwise)
 errors=$(journalctl --user -u plasma-plasmashell.service --since "1 minute ago" --no-pager 2>/dev/null \
     | grep -c "error.*${APP_ID}\|Cannot load.*${APP_ID}\|undefined symbol.*${APP_ID}" || true)
 if [ "${errors:-0}" -eq 0 ]; then
@@ -72,7 +85,7 @@ fi
 
 echo ""
 if [ "$FAILED" -ne 0 ]; then
-    echo "To fix issues: ./install.sh systray  (or: cd plasma/applets/${APP_ID} && ./dev.sh)"
+    echo "To fix issues: windows-11-kde-theme apply  (or ./install.sh systray)"
     exit 1
 fi
 echo "System Tray OK."

@@ -173,12 +173,20 @@ for applet in showdesktop startmenu digitalclock search taskview systemtray icon
 done
 for applet in systemtray icontasks; do
     d="plasma/applets/org.kde.windowsmodern.$applet"
-    if [ -f "$d/CMakeLists.txt" ] && [ -x "$d/dev.sh" ] && [ -x "$d/verify.sh" ]; then
-        pass "$applet C++ sources, dev.sh, verify.sh"
+    if [ -f "$d/CMakeLists.txt" ] && [ -x "$d/verify.sh" ]; then
+        pass "$applet C++ sources and verify.sh"
     else
-        fail "$applet is missing CMakeLists.txt, an executable dev.sh, or verify.sh"
+        fail "$applet is missing CMakeLists.txt or an executable verify.sh"
     fi
 done
+check_file "scripts/distro-map.py"        "Shared distro dependency & ABI map"
+check_file "scripts/stage-install.py"     "Unified multi-distro build & staging engine"
+check_file "scripts/windows-11-kde-theme" "Unified user desktop lifecycle CLI"
+if python3 -I scripts/build-source-tarball.py --check >/dev/null 2>&1; then
+    pass "Native distro package metadata (Arch PKGBUILD/.SRCINFO, RPM spec, Debian control/changelog)"
+else
+    fail "Native distro package metadata out of sync — run: python3 scripts/build-source-tarball.py --sync-distro"
+fi
 
 # ── Metadata ────────────────────────────────────────────────────────
 echo ""

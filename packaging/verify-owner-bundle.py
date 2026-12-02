@@ -13,7 +13,8 @@ from zipfile import ZipFile
 
 DEV_PATHS = (
     "26H2", "tests", ".github", "plans", "AGENTS.md", "CLAUDE.md",
-    "core", "modules", "platform", "packaging", "scripts/materialize-modules.py",
+    "core", "modules", "platform", "packaging", "debian", "distro",
+    "scripts/materialize-modules.py", "scripts/build-source-tarball.py",
     ".editorconfig", ".shellcheckrc", ".gitignore", ".gitattributes", ".gitmodules",
     "CONTRIBUTING.md", "PRODUCT.md", "docs/CONTRIBUTING.md",
     "verify-all.sh", "docs/icon-pack", "docs/screenshots",
@@ -30,11 +31,8 @@ DEV_PATHS = (
     "scripts/package.sh", "scripts/release.sh",
     "scripts/update-plm.sh", "scripts/update-previews.sh",
     "scripts/verify-integration-bundle.py", "scripts/verify-owner-bundle.py",
-    "plasma/applets/org.kde.windowsmodern.icontasks/dev.sh",
     "plasma/applets/org.kde.windowsmodern.icontasks/verify.sh",
     "plasma/applets/org.kde.windowsmodern.icontasks/Messages.sh",
-    "plasma/applets/org.kde.windowsmodern.startmenu/dev.sh",
-    "plasma/applets/org.kde.windowsmodern.systemtray/dev.sh",
     "plasma/applets/org.kde.windowsmodern.systemtray/verify.sh",
 )
 
@@ -258,6 +256,9 @@ def verify(revision, filename):
             "scripts/check-native-wallpaper.py",
             "scripts/check-startmenu-keys.py",
             "scripts/check-applet-load-log.py",
+            "scripts/distro-map.py",
+            "scripts/stage-install.py",
+            "scripts/windows-11-kde-theme",
             "scripts/install-translations.py",
             "scripts/windows-shortcuts.py",
             "scripts/desktop-contextmenu.py",

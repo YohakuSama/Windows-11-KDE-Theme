@@ -1,0 +1,1057 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# ───────────────────────────────────────────────────────────────────
+#  windows-11-kde-theme — Unified user-space configuration & lifecycle CLI
+#
+#  System files (/usr) are managed by the distro's native package manager.
+#  Per-user KDE Plasma settings, writable accent/material overlays, backups,
+#  legacy migration, deactivation, and original desktop restoration are
+#  managed here — always as the normal desktop user, never as root.
+# ───────────────────────────────────────────────────────────────────
+set -euo pipefail
+
+SELF_PATH="$(readlink -f "$0" 2>/dev/null || realpath "$0" 2>/dev/null || echo "$0")"
+SELF_DIR="$(cd "$(dirname "$SELF_PATH")" && pwd)"
+SELF_NAME="$(basename "$0")"
+
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+WM_USER_DIR="$DATA_HOME/windows-modern"
+WM_RECOVERY_DIR="$WM_USER_DIR/recovery"
+WM_STATE_FILE="$WM_USER_DIR/state.json"
+export WM_BACKUPS="${WM_BACKUPS:-$WM_USER_DIR/backups}"
+
+BOLD="\033[1m"; GREEN="\033[32m"; YELLOW="\033[33m"; RED="\033[31m"; CYAN="\033[36m"; RESET="\033[0m"
+if [ ! -t 1 ]; then BOLD=""; GREEN=""; YELLOW=""; RED=""; CYAN=""; RESET=""; fi
+info() { echo -e "${GREEN}==>${RESET} ${BOLD}$*${RESET}"; }
+step() { echo -e "${CYAN}  >>${RESET} $*"; }
+warn() { echo -e "${YELLOW}==>${RESET} $*" >&2; }
+err()  { echo -e "${RED}==>${RESET} $*" >&2; }
+
+SHARE_ROOT=""
+SCRIPTS_DIR=""
+INSTALL_SCOPE="recovery"
+WM_PACKAGE_VERSION="unknown"
+
+discover_runtime() {
+    if [ -n "${WM_RUNTIME_SHARE:-}" ] && [ -d "${WM_RUNTIME_SHARE}/windows-modern" ]; then
+        SHARE_ROOT="$WM_RUNTIME_SHARE"
+        SCRIPTS_DIR="$SHARE_ROOT/windows-modern/scripts"
+        INSTALL_SCOPE="system"
+    else
+        local prefix_share
+        prefix_share="$(cd "$SELF_DIR/.." 2>/dev/null && pwd)/share"
+        if [ -f "$prefix_share/windows-modern/VERSION" ]; then
+            SHARE_ROOT="$prefix_share"
+            SCRIPTS_DIR="$SHARE_ROOT/windows-modern/scripts"
+            case "$SHARE_ROOT" in
+                "$HOME"/*|"$DATA_HOME"*) INSTALL_SCOPE="user" ;;
+                /nix/store/*|/run/current-system/*) INSTALL_SCOPE="nix" ;;
+                *) INSTALL_SCOPE="system" ;;
+            esac
+        elif [ -f "/usr/share/windows-modern/VERSION" ]; then
+            SHARE_ROOT="/usr/share"
+            SCRIPTS_DIR="/usr/share/windows-modern/scripts"
+            INSTALL_SCOPE="system"
+        elif [ -f "/run/current-system/sw/share/windows-modern/scripts/config-backup.sh" ]; then
+            SHARE_ROOT="/run/current-system/sw/share"
+            SCRIPTS_DIR="/run/current-system/sw/share/windows-modern/scripts"
+            INSTALL_SCOPE="nix"
+        elif [ -f "$DATA_HOME/windows-modern/VERSION" ]; then
+            SHARE_ROOT="$DATA_HOME"
+            SCRIPTS_DIR="$DATA_HOME/windows-modern/scripts"
+            INSTALL_SCOPE="user"
+        elif [ -f "$SELF_DIR/config-backup.sh" ] && [ -f "$SELF_DIR/distro-map.py" ]; then
+            # Running directly from repo/ZIP scripts/ directory
+            SHARE_ROOT="$DATA_HOME"
+            SCRIPTS_DIR="$SELF_DIR"
+            INSTALL_SCOPE="repo"
+        elif [ -f "$WM_RECOVERY_DIR/config-backup.sh" ]; then
+            SHARE_ROOT=""
+            SCRIPTS_DIR="$WM_RECOVERY_DIR"
+            INSTALL_SCOPE="recovery"
+        elif [ -f "$SELF_DIR/config-backup.sh" ]; then
+            SHARE_ROOT=""
+            SCRIPTS_DIR="$SELF_DIR"
+            INSTALL_SCOPE="recovery"
+        fi
+    fi
+
+    if [ -n "$SHARE_ROOT" ] && [ -f "$SHARE_ROOT/windows-modern/VERSION" ]; then
+        WM_PACKAGE_VERSION="$(tr -d '[:space:]' < "$SHARE_ROOT/windows-modern/VERSION")"
+    elif [ -n "$SCRIPTS_DIR" ] && [ -f "$SCRIPTS_DIR/distro-map.py" ]; then
+        WM_PACKAGE_VERSION="$(python3 -I "$SCRIPTS_DIR/distro-map.py" version 2>/dev/null || echo "unknown")"
+    fi
+    export WM_PACKAGE_VERSION
+}
+
+require_non_root() {
+    if [ "${EUID:-$(id -u)}" -eq 0 ]; then
+        err "Refusing to modify user desktop configuration as root."
+        err "Run '$SELF_NAME $*' as your normal desktop user (without sudo/pkexec)."
+        exit 1
+    fi
+}
+
+require_installed_share() {
+    if [ -z "$SHARE_ROOT" ] || [ ! -d "$SHARE_ROOT/plasma/look-and-feel/org.kde.windowsmodern.dark" ]; then
+        err "Windows 11 KDE Theme package assets were not found."
+        err "Install the 'windows-11-kde-theme' package first (or use '$SELF_NAME restore' to recover a backup)."
+        exit 1
+    fi
+}
+
+load_backup_lib() {
+    if [ -n "$SCRIPTS_DIR" ] && [ -f "$SCRIPTS_DIR/config-backup.sh" ]; then
+        # shellcheck disable=SC1091
+        source "$SCRIPTS_DIR/config-backup.sh"
+    else
+        err "Backup helper config-backup.sh is unavailable."
+        exit 1
+    fi
+}
+
+kwin_running() {
+    command -v busctl >/dev/null 2>&1 && busctl --user status org.kde.KWin >/dev/null 2>&1
+}
+
+plasmashell_running() {
+    command -v busctl >/dev/null 2>&1 && busctl --user status org.kde.plasmashell >/dev/null 2>&1
+}
+
+kglobalaccel_running() {
+    command -v busctl >/dev/null 2>&1 && busctl --user status org.kde.kglobalaccel >/dev/null 2>&1
+}
+
+stop_plasmashell_safe() {
+    if command -v systemctl >/dev/null 2>&1 && systemctl --user is-active --quiet plasma-plasmashell.service 2>/dev/null; then
+        systemctl --user stop plasma-plasmashell.service 2>/dev/null || true
+    elif command -v kquitapp6 >/dev/null 2>&1 && plasmashell_running; then
+        kquitapp6 plasmashell 2>/dev/null || true
+    fi
+}
+
+start_plasmashell_safe() {
+    if command -v systemctl >/dev/null 2>&1 && systemctl --user cat plasma-plasmashell.service >/dev/null 2>&1; then
+        if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+            systemctl --user start plasma-plasmashell.service 2>/dev/null || true
+        fi
+    fi
+}
+
+reconfigure_kwin_safe() {
+    if kwin_running; then
+        busctl --user call org.kde.KWin /KWin org.kde.KWin reconfigure >/dev/null 2>&1 || true
+    elif command -v dbus-send >/dev/null 2>&1 && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+        dbus-send --session --type=method_call --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1 || true
+    fi
+}
+
+purge_user_caches() {
+    rm -f "$CACHE_HOME"/icon-cache.kcache "$CACHE_HOME"/plasma_theme_*.kcache 2>/dev/null || true
+    rm -rf "$CACHE_HOME/qmlcache" "$CACHE_HOME/QtProject/qmlcache" 2>/dev/null || true
+    if command -v kbuildsycoca6 >/dev/null 2>&1 && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+        kbuildsycoca6 >/dev/null 2>&1 || true
+    fi
+}
+
+stage_recovery_bundle() {
+    [ -n "$SCRIPTS_DIR" ] || return 0
+    mkdir -p "$WM_RECOVERY_DIR"
+    cp -f "$SELF_PATH" "$WM_RECOVERY_DIR/restore-desktop.sh"
+    chmod 0755 "$WM_RECOVERY_DIR/restore-desktop.sh"
+    local helper
+    for helper in config-backup.sh windows-shortcuts.py desktop-contextmenu.py app-appearance.py; do
+        if [ -f "$SCRIPTS_DIR/$helper" ]; then
+            cp -fL "$SCRIPTS_DIR/$helper" "$WM_RECOVERY_DIR/$helper"
+            chmod 0755 "$WM_RECOVERY_DIR/$helper"
+        fi
+    done
+}
+
+write_typography_config() {
+    local fc_dir="$CONFIG_HOME/fontconfig/conf.d"
+    local env_dir="$CONFIG_HOME/environment.d"
+    mkdir -p "$fc_dir" "$env_dir"
+    cat > "$fc_dir/25-windows-modern-typography.conf" <<'FCEOF'
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<fontconfig>
+  <match target="pattern">
+    <test name="weight" compare="not_eq"><const>regular</const></test>
+    <test name="style" compare="eq"><string>Regular</string></test>
+    <edit name="style" mode="delete"/>
+  </match>
+  <match target="pattern">
+    <test name="weight" compare="not_eq"><const>regular</const></test>
+    <test name="style" compare="eq"><string>Normal</string></test>
+    <edit name="style" mode="delete"/>
+  </match>
+  <match target="pattern">
+    <test name="slant" compare="not_eq"><const>roman</const></test>
+    <test name="style" compare="eq"><string>Regular</string></test>
+    <edit name="style" mode="delete"/>
+  </match>
+  <match target="pattern">
+    <test name="family"><string>Segoe UI</string></test>
+    <test name="lang" compare="contains"><string>ja</string></test>
+    <edit name="family" mode="append" binding="same">
+      <string>Yu Gothic UI</string>
+      <string>Noto Sans CJK JP</string>
+    </edit>
+  </match>
+  <match target="pattern">
+    <test name="family"><string>Segoe UI</string></test>
+    <test name="lang" compare="contains"><string>ko</string></test>
+    <edit name="family" mode="append" binding="same">
+      <string>Malgun Gothic</string>
+      <string>Noto Sans CJK KR</string>
+    </edit>
+  </match>
+  <match target="pattern">
+    <test name="family"><string>Segoe UI</string></test>
+    <test name="lang" compare="contains"><string>zh-cn</string></test>
+    <edit name="family" mode="append" binding="same">
+      <string>Microsoft YaHei UI</string>
+      <string>Noto Sans CJK SC</string>
+    </edit>
+  </match>
+  <match target="pattern">
+    <test name="family"><string>Segoe UI</string></test>
+    <test name="lang" compare="contains"><string>zh-tw</string></test>
+    <edit name="family" mode="append" binding="same">
+      <string>Microsoft JhengHei UI</string>
+      <string>Noto Sans CJK TC</string>
+    </edit>
+  </match>
+</fontconfig>
+FCEOF
+    printf 'QT_NO_SYNTHESIZED_BOLD=1\n' > "$env_dir/25-windows-modern-typography.conf"
+    if command -v fc-cache >/dev/null 2>&1; then
+        fc-cache -f >/dev/null 2>&1 || true
+    fi
+}
+
+stage_lockscreen_overlay() {
+    local lock_src="$SHARE_ROOT/plasma/shells/org.kde.windowsmodern.lockscreen/contents/lockscreen"
+    [ -d "$lock_src" ] || return 0
+
+    local sys_shell="${WM_SYSTEM_SHELL:-}"
+    if [ -z "$sys_shell" ]; then
+        IFS=: read -r -a _sdirs <<< "/run/current-system/sw/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+        local d
+        for d in "${_sdirs[@]}"; do
+            [ -n "$d" ] || continue
+            if [ -f "$d/plasma/shells/org.kde.plasma.desktop/metadata.json" ] &&
+               [ -d "$d/plasma/shells/org.kde.plasma.desktop/contents" ]; then
+                sys_shell="$(realpath "$d/plasma/shells/org.kde.plasma.desktop")"
+                break
+            fi
+        done
+    fi
+    if [ -z "$sys_shell" ] || [ ! -d "$sys_shell/contents" ]; then
+        warn "Stock Plasma desktop shell not found; skipping Meta+L lockscreen overlay."
+        return 0
+    fi
+
+    local user_shells="$DATA_HOME/plasma/shells"
+    local overlay="$user_shells/org.kde.plasma.desktop"
+    local staging="$user_shells/.org.kde.plasma.desktop.staging.$$"
+    rm -rf "$staging"
+    mkdir -p "$staging/contents"
+    cp -f "$sys_shell/metadata.json" "$staging/metadata.json"
+
+    local item base
+    for item in "$sys_shell/contents/"*; do
+        [ -e "$item" ] || continue
+        base="$(basename "$item")"
+        case "$base" in
+            lockscreen) continue ;;
+            logout) cp -rL "$item" "$staging/contents/$base" ;;
+            *) ln -s "$item" "$staging/contents/$base" ;;
+        esac
+    done
+    cp -rL "$lock_src" "$staging/contents/lockscreen"
+    chmod -R u+w "$staging/contents/lockscreen"
+    local std_file
+    for std_file in qmldir config.xml; do
+        if [ -f "$sys_shell/contents/lockscreen/$std_file" ] && [ ! -f "$staging/contents/lockscreen/$std_file" ]; then
+            cp -f "$sys_shell/contents/lockscreen/$std_file" "$staging/contents/lockscreen/$std_file"
+        fi
+    done
+
+    rm -rf "$overlay"
+    mv "$staging" "$overlay"
+    if command -v kwriteconfig6 >/dev/null 2>&1; then
+        kwriteconfig6 --file kscreenlockerrc --group Greeter --key Theme --delete 2>/dev/null || true
+    fi
+}
+
+stage_mutable_appearance_copies() {
+    mkdir -p "$CONFIG_HOME/Kvantum" \
+             "$DATA_HOME/color-schemes" \
+             "$DATA_HOME/aurorae/themes" \
+             "$DATA_HOME/plasma/desktoptheme" \
+             "$DATA_HOME/applications" \
+             "$WM_USER_DIR"
+
+    if [ "$SHARE_ROOT" != "$DATA_HOME" ]; then
+        rm -rf "$CONFIG_HOME/Kvantum/Windows-modern"
+        cp -rL "$SHARE_ROOT/Kvantum/Windows-modern" "$CONFIG_HOME/Kvantum/Windows-modern"
+        chmod -R u+w "$CONFIG_HOME/Kvantum/Windows-modern"
+
+        local cs
+        for cs in WindowsModernDark.colors WindowsModernLight.colors; do
+            cp -fL "$SHARE_ROOT/color-schemes/$cs" "$DATA_HOME/color-schemes/$cs"
+            chmod 0644 "$DATA_HOME/color-schemes/$cs"
+        done
+
+        local flavor
+        for flavor in dark light; do
+            rm -rf "$DATA_HOME/aurorae/themes/windows-modern-$flavor-aurorae"
+            cp -rL "$SHARE_ROOT/aurorae/themes/windows-modern-$flavor-aurorae" \
+                   "$DATA_HOME/aurorae/themes/windows-modern-$flavor-aurorae"
+            chmod -R u+w "$DATA_HOME/aurorae/themes/windows-modern-$flavor-aurorae"
+
+            rm -rf "$DATA_HOME/plasma/desktoptheme/Windows-modern-$flavor"
+            cp -rL "$SHARE_ROOT/plasma/desktoptheme/Windows-modern-$flavor" \
+                   "$DATA_HOME/plasma/desktoptheme/Windows-modern-$flavor"
+            chmod -R u+w "$DATA_HOME/plasma/desktoptheme/Windows-modern-$flavor"
+        done
+    fi
+
+    if [ -f "$SHARE_ROOT/windows-modern/config/applications/windowsmodern-screenshot.desktop" ]; then
+        cp -fL "$SHARE_ROOT/windows-modern/config/applications/windowsmodern-screenshot.desktop" \
+               "$DATA_HOME/applications/windowsmodern-screenshot.desktop"
+        chmod 0644 "$DATA_HOME/applications/windowsmodern-screenshot.desktop"
+    fi
+
+    stage_lockscreen_overlay
+    write_typography_config
+    stage_recovery_bundle
+}
+
+migrate_panel_applet_ids() {
+    local direction="${1:-to-modern}"
+    local appletsrc="$CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc"
+    [ -f "$appletsrc" ] || return 0
+
+    if [ "$direction" = "to-modern" ]; then
+        sed -i \
+            -e 's/^plugin=org\.kde\.plasma\.icontasks$/plugin=org.kde.windowsmodern.icontasks/' \
+            -e 's/^plugin=org\.kde\.plasma\.systemtray$/plugin=org.kde.windowsmodern.systemtray/' \
+            -e '/\[Containments\]\[.*\]\[Applets\]/,/\[/s/^plugin=metadata$/plugin=org.kde.windowsmodern.icontasks/' \
+            "$appletsrc"
+    elif [ "$direction" = "to-stock" ]; then
+        sed -i \
+            -e 's/^plugin=org\.kde\.windowsmodern\.icontasks$/plugin=org.kde.plasma.icontasks/' \
+            -e 's/^plugin=org\.kde\.windowsmodern\.systemtray$/plugin=org.kde.plasma.systemtray/' \
+            -e 's/^plugin=org\.kde\.windowsmodern\.digitalclock$/plugin=org.kde.plasma.digitalclock/' \
+            -e 's/^plugin=org\.kde\.windowsmodern\.startmenu$/plugin=org.kde.plasma.kickoff/' \
+            -e 's/^plugin=org\.kde\.windowsmodern\.showdesktop$/org.kde.plasma.showdesktop/' \
+            "$appletsrc"
+        sed -i 's/^org\.kde\.plasma\.showdesktop$/plugin=org.kde.plasma.showdesktop/' "$appletsrc"
+    fi
+}
+
+migrate_legacy_to_system() {
+    # Clean up duplicate ~/.local artifacts from legacy script installs so they never shadow
+    # upgraded native package files under /usr or /run/current-system/sw.
+    if [ "$INSTALL_SCOPE" != "system" ] && [ "$INSTALL_SCOPE" != "nix" ]; then
+        # Even in user mode, remove obsolete stock-ID org.kde.plasma.icontasks shadow artifacts.
+        rm -f "$HOME/.local/lib/qt6/plugins/plasma/applets/org.kde.plasma.icontasks.so" \
+              "$HOME/.local/lib64/qt6/plugins/plasma/applets/org.kde.plasma.icontasks.so" \
+              "$HOME/.local/lib/qt-6/plugins/plasma/applets/org.kde.plasma.icontasks.so" 2>/dev/null || true
+        rm -rf "$DATA_HOME/plasma/plasmoids/org.kde.plasma.icontasks" 2>/dev/null || true
+        return 0
+    fi
+
+    local cleaned=0 p
+    local stale_paths=(
+        "$HOME/.local/lib/qt6/plugins/plasma/applets/org.kde.windowsmodern.icontasks.so"
+        "$HOME/.local/lib64/qt6/plugins/plasma/applets/org.kde.windowsmodern.icontasks.so"
+        "$HOME/.local/lib/qt-6/plugins/plasma/applets/org.kde.windowsmodern.icontasks.so"
+        "$HOME/.local/lib/qt6/plugins/plasma/applets/org.kde.plasma.icontasks.so"
+        "$HOME/.local/lib64/qt6/plugins/plasma/applets/org.kde.plasma.icontasks.so"
+        "$HOME/.local/lib/qt-6/plugins/plasma/applets/org.kde.plasma.icontasks.so"
+        "$HOME/.local/lib/qt6/plugins/plasma/applets/org.kde.windowsmodern.systemtray.so"
+        "$HOME/.local/lib64/qt6/plugins/plasma/applets/org.kde.windowsmodern.systemtray.so"
+        "$HOME/.local/lib/qt-6/plugins/plasma/applets/org.kde.windowsmodern.systemtray.so"
+        "$HOME/.local/lib/qt6/plugins/plasma/containmentactions/org.kde.windowsmodern.contextmenu.so"
+        "$HOME/.local/lib64/qt6/plugins/plasma/containmentactions/org.kde.windowsmodern.contextmenu.so"
+        "$HOME/.local/lib/qt-6/plugins/plasma/containmentactions/org.kde.windowsmodern.contextmenu.so"
+        "$DATA_HOME/plasma/plasmoids/org.kde.plasma.icontasks"
+        "$DATA_HOME/plasma/plasmoids/org.kde.windowsmodern.icontasks"
+        "$DATA_HOME/plasma/plasmoids/org.kde.windowsmodern.systemtray"
+        "$DATA_HOME/plasma/plasmoids/org.kde.windowsmodern.quicksettings"
+        "$DATA_HOME/plasma/plasmoids/org.kde.windowsmodern.digitalclock"
+        "$DATA_HOME/plasma/plasmoids/org.kde.windowsmodern.search"
+        "$DATA_HOME/plasma/plasmoids/org.kde.windowsmodern.showdesktop"
+        "$DATA_HOME/plasma/plasmoids/org.kde.windowsmodern.startmenu"
+        "$DATA_HOME/plasma/plasmoids/org.kde.windowsmodern.taskview"
+        "$DATA_HOME/plasma/look-and-feel/org.kde.windowsmodern.dark"
+        "$DATA_HOME/plasma/look-and-feel/org.kde.windowsmodern.light"
+        "$DATA_HOME/plasma/layout-templates/org.kde.windowsmodern.panel"
+        "$DATA_HOME/kwin/scripts/org.kde.windowsmodern.osd"
+        "$DATA_HOME/kwin/scripts/org.kde.windowsmodern.snapkeys"
+        "$DATA_HOME/kwin/scripts/org.kde.windowsmodern.snaplayouts"
+        "$DATA_HOME/kwin/tabbox/org.kde.windowsmodern.alttab"
+        "$DATA_HOME/icons/windows-modern"
+        "$DATA_HOME/icons/windows-modern-light"
+        "$DATA_HOME/icons/Windows-Modern-26H2"
+        "$DATA_HOME/icons/Bibata-Modern-Ice"
+        "$DATA_HOME/icons/Win10OS-cursors"
+        "$DATA_HOME/sounds/windows-modern"
+        "$DATA_HOME/sounds/windows-modern-light"
+        "$DATA_HOME/fonts/windows-modern-26h2"
+        "$DATA_HOME/fonts/selawik"
+        "$DATA_HOME/wallpapers/Windows-modern"
+        "$DATA_HOME/wallpapers/Windows-modern-lock"
+        "$WM_USER_DIR/native-assets"
+        "$WM_USER_DIR/shell-assets"
+        "$WM_USER_DIR/cursor-assets"
+        "$CONFIG_HOME/environment.d/90-windows-modern-plugins.conf"
+        "$CONFIG_HOME/plasma-workspace/env/windows-modern-plugins.sh"
+        "$CONFIG_HOME/fontconfig/conf.d/60-windows-modern-segoe.conf"
+        "$CONFIG_HOME/fontconfig/conf.d/20-windows-modern-greyscale.conf"
+        "$CONFIG_HOME/kvantum.kvconfig"
+    )
+    for p in "${stale_paths[@]}"; do
+        if [ -e "$p" ] || [ -L "$p" ]; then
+            rm -rf "$p"
+            cleaned=$((cleaned + 1))
+        fi
+    done
+
+    local corners_glob
+    for corners_glob in \
+        "$HOME/.local/lib/qt6/plugins/kwin/effects/plugins"/kwin_effect_windowsmodern_corners*.so \
+        "$HOME/.local/lib64/qt6/plugins/kwin/effects/plugins"/kwin_effect_windowsmodern_corners*.so \
+        "$HOME/.local/lib/qt-6/plugins/kwin/effects/plugins"/kwin_effect_windowsmodern_corners*.so; do
+        if [ -e "$corners_glob" ] || [ -L "$corners_glob" ]; then
+            rm -f "$corners_glob"
+            cleaned=$((cleaned + 1))
+        fi
+    done
+
+    if [ "$cleaned" -gt 0 ]; then
+        step "Migrated $cleaned legacy user-local script artifact(s) to native package paths"
+    fi
+
+    if [ -d "/var/lib/windows-modern/backup/plasmoids/org.kde.plasma.icontasks" ] &&
+       [ ! -d "/usr/share/plasma/plasmoids/org.kde.plasma.icontasks" ]; then
+        warn "Detected legacy stock KPackage backup at /var/lib/windows-modern/backup/plasmoids/org.kde.plasma.icontasks."
+        warn "Restore it once with your package manager (e.g. reinstall plasma-desktop) or move it back as root."
+    fi
+}
+
+ensure_default_panel_config_offline() {
+    local appletsrc="$CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc"
+    if [ -f "$appletsrc" ] && grep -q "org\.kde\.windowsmodern" "$appletsrc" 2>/dev/null; then
+        migrate_panel_applet_ids to-modern
+        return 0
+    fi
+    mkdir -p "$CONFIG_HOME"
+    cat > "$appletsrc" <<'APEOF'
+[ActionPlugins][0]
+RightButton;NoModifier=org.kde.windowsmodern.contextmenu
+
+[Containments][1]
+activityId=default
+formfactor=0
+immutability=1
+lastScreen=0
+location=0
+plugin=org.kde.plasma.folder
+wallpaperplugin=org.kde.image
+
+[Containments][2]
+activityId=
+formfactor=2
+immutability=1
+lastScreen=0
+location=4
+plugin=org.kde.panel
+wallpaperplugin=org.kde.image
+
+[Containments][2][Applets][3]
+immutability=1
+plugin=org.kde.windowsmodern.startmenu
+
+[Containments][2][Applets][4]
+immutability=1
+plugin=org.kde.windowsmodern.search
+
+[Containments][2][Applets][5]
+immutability=1
+plugin=org.kde.windowsmodern.taskview
+
+[Containments][2][Applets][6]
+immutability=1
+plugin=org.kde.windowsmodern.icontasks
+
+[Containments][2][Applets][7]
+immutability=1
+plugin=org.kde.windowsmodern.systemtray
+
+[Containments][2][Applets][8]
+immutability=1
+plugin=org.kde.windowsmodern.digitalclock
+
+[Containments][2][Applets][9]
+immutability=1
+plugin=org.kde.windowsmodern.showdesktop
+APEOF
+}
+
+apply_transparency_offline() {
+    local state="$1"
+    local marker="$WM_USER_DIR/transparency-off"
+    mkdir -p "$WM_USER_DIR" "$CONFIG_HOME"
+    if [ "$state" = "on" ]; then
+        rm -f "$marker"
+        kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled --type bool true
+        kwriteconfig6 --file kwinrc --group Plugins --key contrastEnabled --type bool true
+        kwriteconfig6 --file kwinrc --group Effect-blur --key BlurStrength 15
+        kwriteconfig6 --file kwinrc --group Effect-blur --key NoiseStrength 0
+        local kv
+        for kv in "$CONFIG_HOME/Kvantum/Windows-modern/"*.kvconfig; do
+            [ -f "$kv" ] && sed -i -E 's/^(blurring|popup_blurring|blur_translucent)=.*/\1=true/' "$kv"
+        done
+        local variant dt role sub
+        for variant in dark light; do
+            dt="$DATA_HOME/plasma/desktoptheme/Windows-modern-$variant"
+            for role in dialogs/background.svg widgets/panel-background.svg; do
+                if [ -f "$SHARE_ROOT/plasma/desktoptheme/Windows-modern-$variant/$role" ] && [ -d "$dt" ]; then
+                    cp -fL "$SHARE_ROOT/plasma/desktoptheme/Windows-modern-$variant/$role" "$dt/$role"
+                fi
+                if [ -f "$SHARE_ROOT/plasma/desktoptheme/Windows-modern-$variant/translucent/$role" ] && [ -d "$dt/translucent" ]; then
+                    cp -fL "$SHARE_ROOT/plasma/desktoptheme/Windows-modern-$variant/translucent/$role" "$dt/translucent/$role"
+                fi
+            done
+        done
+    else
+        local prev_blur
+        prev_blur="$(kreadconfig6 --file kwinrc --group Plugins --key blurEnabled --default true)"
+        printf 'blurEnabled=%s\n' "$prev_blur" > "$marker"
+        kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled --type bool false
+        kwriteconfig6 --file kwinrc --group Plugins --key contrastEnabled --type bool false
+        local kv
+        for kv in "$CONFIG_HOME/Kvantum/Windows-modern/"*.kvconfig; do
+            [ -f "$kv" ] && sed -i -E 's/^(blurring|popup_blurring|blur_translucent)=.*/\1=false/' "$kv"
+        done
+        local variant dt role sub
+        for variant in dark light; do
+            dt="$DATA_HOME/plasma/desktoptheme/Windows-modern-$variant"
+            [ -d "$dt" ] || continue
+            for role in dialogs/background.svg widgets/panel-background.svg; do
+                for sub in "" translucent/; do
+                    if [ -f "$dt/solid/$role" ] && [ -f "$dt/$sub$role" ]; then
+                        cp -f "$dt/solid/$role" "$dt/$sub$role"
+                    fi
+                done
+            done
+        done
+    fi
+}
+
+apply_mode_settings() {
+    local mode="$1"
+    local switch_script="$SHARE_ROOT/plasma/look-and-feel/org.kde.windowsmodern.dark/contents/scripts/switch-mode.sh"
+    [ -f "$switch_script" ] || switch_script="$SCRIPTS_DIR/theme/switch-mode.sh"
+
+    if kwin_running && [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "${XDG_RUNTIME_DIR:-}" ] && [ -f "$switch_script" ]; then
+        if bash "$switch_script" "$mode"; then
+            return 0
+        fi
+    fi
+
+    local scheme style icons kvtheme sound_theme
+    if [ "$mode" = "light" ]; then
+        scheme="WindowsModernLight"
+        style="kvantum"
+        icons="windows-modern-light"
+        kvtheme="Windows-modern"
+        sound_theme="windows-modern-light"
+    else
+        scheme="WindowsModernDark"
+        style="kvantum-dark"
+        icons="windows-modern"
+        kvtheme="Windows-modernDark"
+        sound_theme="windows-modern"
+    fi
+
+    mkdir -p "$CONFIG_HOME/Kvantum"
+    kwriteconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage "org.kde.windowsmodern.dark"
+    kwriteconfig6 --file kdeglobals --group General --key ColorScheme "$scheme"
+    kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle "$style"
+    kwriteconfig6 --file kdeglobals --group Icons --key Theme "$icons"
+    kwriteconfig6 --file kcmicons --group Icons --key Theme "$icons"
+    kwriteconfig6 --file kdeglobals --group Sounds --key Theme "$sound_theme"
+    kwriteconfig6 --file plasmarc --group Theme --key name "Windows-modern-$mode"
+    kwriteconfig6 --file Kvantum/kvantum.kvconfig --group General --key theme "$kvtheme"
+    kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library "org.kde.kwin.aurorae"
+    kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme "__aurorae__svg__windows-modern-${mode}-aurorae"
+}
+
+apply_kde_core_config() {
+    local mode="$1" reset_layout="$2"
+
+    kwriteconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage "org.kde.windowsmodern.dark"
+    kwriteconfig6 --file kdeglobals --group General --key font "Segoe UI,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular"
+    kwriteconfig6 --file kdeglobals --group General --key fixed "Cascadia Mono,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular"
+    kwriteconfig6 --file kdeglobals --group General --key menuFont "Segoe UI,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular"
+    kwriteconfig6 --file kdeglobals --group General --key smallestReadableFont "Segoe UI,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular"
+    kwriteconfig6 --file kdeglobals --group General --key toolBarFont "Segoe UI,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular"
+    kwriteconfig6 --file kdeglobals --group WM --key activeFont "Segoe UI,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular"
+    kwriteconfig6 --file kcminputrc --group Mouse --key cursorTheme "Windows-Modern-26H2"
+    kwriteconfig6 --file kcminputrc --group Mouse --key cursorSize 24
+    kwriteconfig6 --file plasmanotifyrc --group Notifications --key PopupPosition "BottomRight"
+    kwriteconfig6 --file plasmanotifyrc --group Notifications --key ShowPopupTimeout --type bool false
+
+    kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key BorderSize "None"
+    kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key BorderSizeAuto --type bool false
+    kwriteconfig6 --file kwinrc --group Plugins --key kwin_effect_windowsmodern_cornersEnabled --type bool true
+    kwriteconfig6 --file kwinrc --group Plugins --key minimizeallEnabled --type bool true
+    local ks
+    for ks in org.kde.windowsmodern.osd org.kde.windowsmodern.snapkeys org.kde.windowsmodern.snaplayouts; do
+        kwriteconfig6 --file kwinrc --group Plugins --key "${ks}Enabled" --type bool true
+    done
+    kwriteconfig6 --file kwinrc --group TabBox --key LayoutName "org.kde.windowsmodern.alttab"
+    kwriteconfig6 --file kwinrc --group TabBox --key MultiScreenMode "1"
+
+    kwriteconfig6 --file plasma_workspace.notifyrc --group Event/startkde --key Action "Sound"
+    kwriteconfig6 --file plasma_workspace.notifyrc --group Event/notification --key Action "Popup|Sound"
+    kwriteconfig6 --file plasma_workspace.notifyrc --group Event/notification --key Sound "message-new-instant"
+
+    kwriteconfig6 --file spectaclerc --group General --key useReleaseToCapture --type bool true
+    kwriteconfig6 --file spectaclerc --group General --key autoSaveImage --type bool true
+    kwriteconfig6 --file spectaclerc --group General --key clipboardGroup "PostScreenshotCopyImage"
+
+    if [ "$INSTALL_SCOPE" = "user" ]; then
+        mkdir -p "$CONFIG_HOME/environment.d"
+        # shellcheck disable=SC2016
+        printf 'QT_PLUGIN_PATH=%s/lib/qt6/plugins:${QT_PLUGIN_PATH:-}\n' "${DATA_HOME%/*}" > "$CONFIG_HOME/environment.d/90-windows-modern-plugins.conf"
+    fi
+
+    if command -v plasma-apply-lookandfeel >/dev/null 2>&1 &&
+       plasmashell_running &&
+       [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+        if [ "$reset_layout" = "1" ]; then
+            plasma-apply-lookandfeel --resetLayout -a org.kde.windowsmodern.dark >/dev/null 2>&1 || true
+        else
+            plasma-apply-lookandfeel -a org.kde.windowsmodern.dark >/dev/null 2>&1 || true
+        fi
+    else
+        if [ "$reset_layout" = "1" ] || [ ! -f "$CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" ]; then
+            rm -f "$CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc"
+            ensure_default_panel_config_offline
+        fi
+    fi
+    migrate_panel_applet_ids to-modern
+
+    if [ -f "$SCRIPTS_DIR/desktop-contextmenu.py" ]; then
+        python3 -I "$SCRIPTS_DIR/desktop-contextmenu.py" \
+            --layout "$CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" \
+            --defaults "$DATA_HOME/plasma/shells/org.kde.plasma.desktop/contents/defaults" >/dev/null 2>&1 || true
+    fi
+    if [ -f "$SCRIPTS_DIR/app-appearance.py" ]; then
+        python3 -I "$SCRIPTS_DIR/app-appearance.py" apply-menu >/dev/null 2>&1 || true
+    fi
+
+    if [ -f "$WM_USER_DIR/transparency-off" ]; then
+        apply_transparency_offline off
+    else
+        apply_transparency_offline on
+    fi
+
+    apply_mode_settings "$mode"
+
+    if [ -f "$SCRIPTS_DIR/set-wallpaper.sh" ]; then
+        WM_NATIVE_ASSETS_DIR="$SHARE_ROOT/windows-modern/native-assets" \
+            bash "$SCRIPTS_DIR/set-wallpaper.sh" >/dev/null 2>&1 || warn "Wallpaper configuration deferred until next Plasma login."
+    fi
+
+    local switch_script="$SHARE_ROOT/plasma/look-and-feel/org.kde.windowsmodern.dark/contents/scripts/switch-mode.sh"
+    [ -f "$switch_script" ] || switch_script="$SCRIPTS_DIR/theme/switch-mode.sh"
+    if kwin_running && [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "${XDG_RUNTIME_DIR:-}" ] && [ -f "$switch_script" ]; then
+        bash "$switch_script" --initialize-accent >/dev/null 2>&1 || true
+    fi
+
+    if kglobalaccel_running && [ -f "$SCRIPTS_DIR/windows-shortcuts.py" ]; then
+        python3 -I "$SCRIPTS_DIR/windows-shortcuts.py" apply --group shortcuts >/dev/null 2>&1 || true
+        python3 -I "$SCRIPTS_DIR/windows-shortcuts.py" apply --group apps >/dev/null 2>&1 || true
+        python3 -I "$SCRIPTS_DIR/windows-shortcuts.py" clipboard-apply >/dev/null 2>&1 || true
+        python3 -I "$SCRIPTS_DIR/windows-shortcuts.py" run-apply >/dev/null 2>&1 || true
+    fi
+}
+
+write_user_state() {
+    local active="$1" mode="$2"
+    local original_id=""
+    original_id="$(wm_backup_original 2>/dev/null || true)"
+    local trans="on"
+    [ -f "$WM_USER_DIR/transparency-off" ] && trans="off"
+    mkdir -p "$WM_USER_DIR"
+    python3 - "$WM_STATE_FILE" "$active" "$mode" "$trans" "$WM_PACKAGE_VERSION" "$INSTALL_SCOPE" "$original_id" <<'PY'
+import datetime, json, pathlib, sys
+path = pathlib.Path(sys.argv[1])
+payload = {
+    "active": sys.argv[2] == "true",
+    "mode": sys.argv[3],
+    "transparency": sys.argv[4],
+    "package_version": sys.argv[5],
+    "install_scope": sys.argv[6],
+    "original_backup_id": sys.argv[7] or None,
+    "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+}
+path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+PY
+}
+
+current_mode() {
+    if command -v kreadconfig6 >/dev/null 2>&1; then
+        local cs
+        cs="$(kreadconfig6 --file kdeglobals --group General --key ColorScheme 2>/dev/null || true)"
+        if [ "$cs" = "WindowsModernLight" ]; then
+            echo "light"
+            return 0
+        fi
+    fi
+    if [ -f "$WM_STATE_FILE" ]; then
+        local m
+        m="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("mode","dark"))' "$WM_STATE_FILE" 2>/dev/null || echo dark)"
+        [ "$m" = "light" ] && { echo "light"; return 0; }
+    fi
+    echo "dark"
+}
+
+remove_user_theme_overlays() {
+    if kglobalaccel_running && [ -n "$SCRIPTS_DIR" ] && [ -f "$SCRIPTS_DIR/windows-shortcuts.py" ]; then
+        python3 -I "$SCRIPTS_DIR/windows-shortcuts.py" restore --group shortcuts >/dev/null 2>&1 || true
+        python3 -I "$SCRIPTS_DIR/windows-shortcuts.py" restore --group apps >/dev/null 2>&1 || true
+        python3 -I "$SCRIPTS_DIR/windows-shortcuts.py" clipboard-release >/dev/null 2>&1 || true
+        python3 -I "$SCRIPTS_DIR/windows-shortcuts.py" run-release >/dev/null 2>&1 || true
+    fi
+    if [ -n "$SCRIPTS_DIR" ] && [ -f "$SCRIPTS_DIR/desktop-contextmenu.py" ] && [ -f "$CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" ]; then
+        python3 -I "$SCRIPTS_DIR/desktop-contextmenu.py" restore \
+            --layout "$CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" >/dev/null 2>&1 || true
+    elif [ -f "$CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" ] && command -v kwriteconfig6 >/dev/null 2>&1; then
+        if [ "$(kreadconfig6 --file "$CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" --group ActionPlugins --group 0 --key 'RightButton;NoModifier' 2>/dev/null || true)" = "org.kde.windowsmodern.contextmenu" ]; then
+            kwriteconfig6 --file "$CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" --group ActionPlugins --group 0 --key "RightButton;NoModifier" "org.kde.contextmenu"
+        fi
+    fi
+    if [ -n "$SCRIPTS_DIR" ] && [ -f "$SCRIPTS_DIR/app-appearance.py" ]; then
+        python3 -I "$SCRIPTS_DIR/app-appearance.py" restore >/dev/null 2>&1 || true
+    fi
+
+    rm -rf "$DATA_HOME/plasma/shells/org.kde.plasma.desktop" \
+           "$DATA_HOME/plasma/shells/org.kde.windowsmodern.lockscreen" \
+           "$CONFIG_HOME/Kvantum/Windows-modern" \
+           "$DATA_HOME/aurorae/themes/windows-modern-dark-aurorae" \
+           "$DATA_HOME/aurorae/themes/windows-modern-light-aurorae" \
+           "$DATA_HOME/plasma/desktoptheme/Windows-modern-dark" \
+           "$DATA_HOME/plasma/desktoptheme/Windows-modern-light" 2>/dev/null || true
+    rm -f "$DATA_HOME/color-schemes/WindowsModernDark.colors" \
+          "$DATA_HOME/color-schemes/WindowsModernLight.colors" \
+          "$DATA_HOME/applications/windowsmodern-screenshot.desktop" \
+          "$CONFIG_HOME/fontconfig/conf.d/25-windows-modern-typography.conf" \
+          "$CONFIG_HOME/environment.d/25-windows-modern-typography.conf" \
+          "$CONFIG_HOME/environment.d/90-windows-modern-plugins.conf" \
+          "$WM_USER_DIR/transparency-off" 2>/dev/null || true
+}
+
+cmd_apply() {
+    require_non_root apply "$@"
+    require_installed_share
+    load_backup_lib
+
+    local mode="" reset_layout=1
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
+            --dark|dark) mode="dark" ;;
+            --light|light) mode="light" ;;
+            --no-layout-reset|--keep-layout) reset_layout=0 ;;
+            --reset-layout) reset_layout=1 ;;
+            *) err "Unknown apply option: $1"; exit 2 ;;
+        esac
+        shift
+    done
+    if [ -z "$mode" ]; then
+        mode="$(current_mode)"
+    fi
+
+    info "Activating Windows 11 KDE Theme v${WM_PACKAGE_VERSION} (${mode} mode)..."
+    local snap_id orig_before
+    orig_before="$(wm_backup_original 2>/dev/null || true)"
+    snap_id="$(snapshot_configs "before windows-11-kde-theme apply")"
+    if [ -z "$orig_before" ]; then
+        step "Original desktop configuration backed up as: $snap_id"
+    else
+        step "Preserving original desktop backup: $orig_before (incremental snapshot: $snap_id)"
+    fi
+
+    stop_plasmashell_safe
+    migrate_legacy_to_system
+    stage_mutable_appearance_copies
+    apply_kde_core_config "$mode" "$reset_layout"
+    write_user_state true "$mode"
+    purge_user_caches
+    reconfigure_kwin_safe
+    start_plasmashell_safe
+
+    info "Windows 11 KDE Theme (${mode}) is active."
+    step "Switch mode anytime:      windows-11-kde-theme mode light|dark"
+    step "Restore original desktop: windows-11-kde-theme restore"
+}
+
+cmd_upgrade() {
+    require_non_root upgrade "$@"
+    require_installed_share
+    load_backup_lib
+
+    local orig_before mode
+    orig_before="$(wm_backup_original 2>/dev/null || true)"
+    mode="$(current_mode)"
+    info "Refreshing user theme state for Windows 11 KDE Theme v${WM_PACKAGE_VERSION} (${mode} mode)..."
+
+    if [ -z "$orig_before" ]; then
+        snapshot_configs "before windows-11-kde-theme upgrade" >/dev/null
+    else
+        step "Original pre-theme backup preserved untouched: $orig_before"
+    fi
+
+    migrate_legacy_to_system
+    stage_mutable_appearance_copies
+    apply_kde_core_config "$mode" 0
+    write_user_state true "$mode"
+    purge_user_caches
+    reconfigure_kwin_safe
+
+    info "User configuration synchronized with package v${WM_PACKAGE_VERSION}."
+}
+
+cmd_mode() {
+    require_non_root mode "$@"
+    require_installed_share
+    local target="${1:-}"
+    case "$target" in
+        dark|light) ;;
+        *) err "Usage: windows-11-kde-theme mode <dark|light>"; exit 2 ;;
+    esac
+    apply_mode_settings "$target"
+    load_backup_lib
+    write_user_state true "$target"
+    reconfigure_kwin_safe
+    info "Switched appearance mode to ${target}."
+}
+
+cmd_transparency() {
+    require_non_root transparency "$@"
+    require_installed_share
+    local state="${1:-}"
+    case "$state" in
+        on|off) ;;
+        *) err "Usage: windows-11-kde-theme transparency <on|off>"; exit 2 ;;
+    esac
+    local switch_script="$SHARE_ROOT/plasma/look-and-feel/org.kde.windowsmodern.dark/contents/scripts/switch-mode.sh"
+    [ -f "$switch_script" ] || switch_script="$SCRIPTS_DIR/theme/switch-mode.sh"
+    if kwin_running && [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "${XDG_RUNTIME_DIR:-}" ] && [ -f "$switch_script" ]; then
+        bash "$switch_script" --transparency "$state"
+    else
+        apply_transparency_offline "$state"
+        reconfigure_kwin_safe
+    fi
+    load_backup_lib
+    write_user_state true "$(current_mode)"
+    info "Transparency effects: ${state}."
+}
+
+cmd_deactivate() {
+    require_non_root deactivate "$@"
+    load_backup_lib
+    info "Deactivating Windows 11 KDE Theme and switching to stock KDE Breeze..."
+
+    stop_plasmashell_safe
+    remove_user_theme_overlays
+    migrate_panel_applet_ids to-stock
+
+    if command -v kwriteconfig6 >/dev/null 2>&1; then
+        kwriteconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage "org.kde.breeze.desktop"
+        kwriteconfig6 --file kdeglobals --group General --key ColorScheme "BreezeLight"
+        kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle "Breeze"
+        kwriteconfig6 --file kdeglobals --group Icons --key Theme "breeze"
+        kwriteconfig6 --file kcmicons --group Icons --key Theme "breeze"
+        kwriteconfig6 --file kdeglobals --group Sounds --key Theme "ocean"
+        kwriteconfig6 --file kdeglobals --group WindowsModernAccent --key Palette --delete 2>/dev/null || true
+        kwriteconfig6 --file plasmarc --group Theme --key name "default"
+        kwriteconfig6 --file kcminputrc --group Mouse --key cursorTheme "breeze_cursors"
+        kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library "org.kde.kwin.decoration"
+        kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme "Breeze"
+        kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key BorderSize "Normal"
+        kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key BorderSizeAuto --type bool true
+        kwriteconfig6 --file kwinrc --group Plugins --key kwin_effect_windowsmodern_cornersEnabled --delete 2>/dev/null || true
+        local ks
+        for ks in org.kde.windowsmodern.osd org.kde.windowsmodern.snapkeys org.kde.windowsmodern.snaplayouts; do
+            kwriteconfig6 --file kwinrc --group Plugins --key "${ks}Enabled" --delete 2>/dev/null || true
+        done
+        kwriteconfig6 --file kwinrc --group TabBox --key LayoutName --delete 2>/dev/null || true
+        kwriteconfig6 --file kwinrc --group TabBox --key MultiScreenMode "0"
+        kwriteconfig6 --file kscreenlockerrc --group Greeter --key Theme --delete 2>/dev/null || true
+        local key
+        for key in Image PreviewImage; do
+            kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper \
+                --group org.kde.image --group General --key "$key" --delete 2>/dev/null || true
+        done
+    fi
+
+    write_user_state false "$(current_mode)"
+    purge_user_caches
+    reconfigure_kwin_safe
+    start_plasmashell_safe
+
+    info "Windows 11 KDE Theme deactivated (saved backups remain available via '$SELF_NAME restore')."
+}
+
+cmd_restore() {
+    require_non_root restore "$@"
+    load_backup_lib
+    local target_id="${1:-}"
+    info "Restoring saved KDE Plasma configuration..."
+    stop_plasmashell_safe
+    remove_user_theme_overlays
+    restore_backup_snapshot "$target_id"
+    write_user_state false "dark"
+    purge_user_caches
+    reconfigure_kwin_safe
+    start_plasmashell_safe
+    info "Original KDE Plasma desktop configuration restored."
+}
+
+cmd_status() {
+    local json_mode=0
+    [ "${1:-}" = "--json" ] && json_mode=1
+
+    local qt_plug=""
+    if [ -n "$SCRIPTS_DIR" ] && [ -f "$SCRIPTS_DIR/distro-map.py" ]; then
+        qt_plug="$(python3 -I "$SCRIPTS_DIR/distro-map.py" qt-plugin-dir --mode "$([ "$INSTALL_SCOPE" = "user" ] && echo user || echo system)" 2>/dev/null || true)"
+    fi
+    local orig_id=""
+    if [ "${EUID:-$(id -u)}" -ne 0 ] && [ -n "$SCRIPTS_DIR" ] && [ -f "$SCRIPTS_DIR/config-backup.sh" ]; then
+        # shellcheck disable=SC1091
+        source "$SCRIPTS_DIR/config-backup.sh"
+        orig_id="$(wm_backup_original 2>/dev/null || true)"
+    fi
+    local active_lnf=""
+    if [ "${EUID:-$(id -u)}" -ne 0 ] && command -v kreadconfig6 >/dev/null 2>&1; then
+        active_lnf="$(kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage 2>/dev/null || true)"
+    fi
+    local is_active="false"
+    [ "$active_lnf" = "org.kde.windowsmodern.dark" ] && is_active="true"
+    local mode_now="dark"
+    [ "${EUID:-$(id -u)}" -ne 0 ] && mode_now="$(current_mode)"
+    local trans_now="on"
+    [ -f "$WM_USER_DIR/transparency-off" ] && trans_now="off"
+
+    if [ "$json_mode" -eq 1 ]; then
+        python3 - "$WM_PACKAGE_VERSION" "$INSTALL_SCOPE" "${SHARE_ROOT:-}" "$qt_plug" "$is_active" "$mode_now" "$trans_now" "$orig_id" <<'PY'
+import json, sys
+print(json.dumps({
+    "package": "windows-11-kde-theme",
+    "version": sys.argv[1],
+    "install_scope": sys.argv[2],
+    "share_root": sys.argv[3] or None,
+    "qt_plugin_dir": sys.argv[4] or None,
+    "active": sys.argv[5] == "true",
+    "mode": sys.argv[6],
+    "transparency": sys.argv[7],
+    "original_backup_id": sys.argv[8] or None,
+}, indent=2))
+PY
+        return 0
+    fi
+
+    echo "Package:         windows-11-kde-theme (${WM_PACKAGE_VERSION})"
+    echo "Install scope:   ${INSTALL_SCOPE}${SHARE_ROOT:+ ($SHARE_ROOT)}"
+    [ -n "$qt_plug" ] && echo "Qt6 plugin dir:  ${qt_plug}"
+    if [ "${EUID:-$(id -u)}" -ne 0 ]; then
+        echo "Theme active:    ${is_active}"
+        echo "Appearance mode: ${mode_now}"
+        echo "Transparency:    ${trans_now}"
+        echo "Original backup: ${orig_id:-none}"
+    fi
+}
+
+usage() {
+    cat <<EOF
+Usage: $SELF_NAME <command> [options]
+
+Commands:
+  apply [--dark|--light] [--no-layout-reset]   Back up original config and activate Windows 11 theme
+  upgrade                                      Refresh user overlays after a package upgrade (keeps layout & backup)
+  mode <dark|light>                            Switch between Windows 11 Dark and Light modes
+  transparency <on|off>                        Enable or disable GPU Mica/Acrylic transparency effects
+  deactivate                                   Switch desktop settings back to stock KDE Breeze
+  restore [BACKUP_ID]                          Restore original pre-Windows-11 desktop configuration
+  backups                                      List saved desktop configuration snapshots
+  migrate-legacy                               Clean up stale ~/.local artifacts from legacy script installs
+  status [--json]                              Show installed package version, plugin path, and user state
+  --version                                    Print package version
+  --help                                       Show this help
+EOF
+}
+
+discover_runtime
+
+# When invoked via ~/.local/share/windows-modern/recovery/restore-desktop.sh with no args, default to restore.
+cmd="${1:-}"
+if [ -z "$cmd" ] && [ "$SELF_NAME" = "restore-desktop.sh" ]; then
+    cmd="restore"
+else
+    [ "$#" -gt 0 ] && shift || true
+fi
+
+case "$cmd" in
+    apply|activate)
+        cmd_apply "$@"
+        ;;
+    upgrade)
+        cmd_upgrade "$@"
+        ;;
+    mode)
+        cmd_mode "$@"
+        ;;
+    transparency)
+        cmd_transparency "$@"
+        ;;
+    deactivate)
+        cmd_deactivate "$@"
+        ;;
+    restore|--restore)
+        cmd_restore "$@"
+        ;;
+    backups|--list-backups)
+        require_non_root backups "$@"
+        load_backup_lib
+        list_backups
+        ;;
+    migrate-legacy)
+        require_non_root migrate-legacy "$@"
+        migrate_legacy_to_system
+        ;;
+    status)
+        cmd_status "$@"
+        ;;
+    --version|-V|version)
+        echo "$WM_PACKAGE_VERSION"
+        ;;
+    --help|-h|help|"")
+        usage
+        ;;
+    *)
+        err "Unknown command: $cmd"
+        usage >&2
+        exit 2
+        ;;
+esac

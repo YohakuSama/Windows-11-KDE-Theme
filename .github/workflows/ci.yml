@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       manual_test_completed:
-        description: Confirm manual desktop acceptance on the testing branch
+        description: Confirm controlled testing/acceptance execution
         required: true
         type: boolean
         default: false
@@ -20,25 +20,23 @@ permissions:
 
 jobs:
   acceptance-gate:
-    name: Confirm manual desktop acceptance
+    name: Confirm controlled CI execution
     runs-on: ubuntu-latest
     steps:
-      - name: Require acceptance confirmation for manually started CI
+      - name: Require explicit confirmation for manually started CI
         if: github.event_name == 'workflow_dispatch' && inputs.manual_test_completed != true
         run: |
-          echo "::error::Manual desktop acceptance must be completed before CI is authorized."
+          echo "::error::Explicit confirmation (manual_test_completed=true) is required to run CI."
           exit 1
 
   health-check:
-    name: Repository health check
+    name: Repository health & unit suites
     needs: acceptance-gate
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Install health check dependencies
-        run: sudo apt-get update && sudo apt-get install -y shellcheck python3-pil python3-fonttools
-      # Same gate scripts/release.sh enforces: required files, light/dark
-      # parity, layout drift, metadata, bash -n and shellcheck.
+        run: sudo apt-get update && sudo apt-get install -y shellcheck python3-pil python3-fonttools gettext
       - name: verify-all.sh
         run: ./verify-all.sh
       - name: Audit unresolved source icon references
@@ -69,6 +67,8 @@ jobs:
         run: |
           bash -n install-nixos.sh
           python3 -m unittest discover -s tests/nixos -v
+      - name: Unified multi-distro staging & lifecycle unit tests
+        run: python3 -m unittest discover -s tests/distro -v
       - name: Reversible application appearance tests
         run: python3 -m unittest discover -s tests/apps -v
       - name: Native resource reader tests
@@ -80,65 +80,158 @@ jobs:
       - name: Private owner bundle rejection checks
         run: /usr/bin/python3 -m unittest discover -s tests/theme -p test_owner_bundle.py -v
 
-  build-applets:
-    name: Build C++ applets (Fedora ${{ matrix.fedora }})
+  build-fedora:
+    name: Fedora ${{ matrix.fedora }} (RPM + QML + Generic)
     needs: acceptance-gate
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        # Fedora releases track Plasma closely; bump when a new one ships.
         fedora: ["44", "45"]
     container: fedora:${{ matrix.fedora }}
     steps:
-      # git first: without it actions/checkout downloads GitHub's tarball,
-      # which honours .gitattributes export-ignore and so has no tests/.
       - name: Install git
         run: dnf install -y --setopt=install_weak_deps=False git-core
       - uses: actions/checkout@v4
-      - name: Install build dependencies
+      - name: Trust workspace
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Install Fedora RPM build & KDE Plasma 6 dependencies
         run: |
+          mapfile -t deps < <(python3 -I scripts/distro-map.py print-deps --family fedora --section all)
           dnf install -y --setopt=install_weak_deps=False \
-            gcc-c++ cmake extra-cmake-modules findutils \
-            qt6-qtbase-devel qt6-qtbase-private-devel qt6-qtdeclarative-devel \
-            kf6-kpackage-devel kf6-kconfig-devel kf6-ki18n-devel kf6-kcoreaddons-devel \
-            kf6-kwindowsystem-devel kf6-kio-devel kf6-kiconthemes-devel \
-            kf6-kitemmodels-devel kf6-kservice-devel kf6-kxmlgui-devel kf6-kglobalaccel-devel \
-            kf6-kjobwidgets-devel kf6-kcmutils-devel kf6-knotifications-devel \
-            plasma-activities-devel plasma-activities-stats-devel \
-            libplasma-devel plasma-workspace-devel libksysguard-devel \
-            kf6-kirigami python3 plasma-nm plasma-pa powerdevil bluedevil plasma-desktop \
+            rpm-build findutils shadow-utils util-linux dbus-daemon procps-ng \
+            kf6-kcmutils-devel plasma-nm plasma-pa powerdevil bluedevil \
             /usr/lib64/qt6/qml/org/kde/plasma/plasma5support/qmldir \
             /usr/lib64/qt6/qml/org/kde/notificationmanager/qmldir \
             /usr/lib64/qt6/qml/org/kde/milou/qmldir \
-            /usr/lib64/qt6/qml/Qt5Compat/GraphicalEffects/qmldir
-      - name: Parse every owned QML file
-        run: bash scripts/check-qml-syntax.sh
-      - name: Test task icon optical geometry
+            /usr/lib64/qt6/qml/Qt5Compat/GraphicalEffects/qmldir \
+            "${deps[@]}"
+      - name: Parse every owned QML file & run 100%/150% QML tests
         run: |
+          python3 -I scripts/materialize-modules.py --prepare
+          bash scripts/check-qml-syntax.sh
           g++ -std=c++20 tests/panel/test_panelicon.cpp $(pkg-config --cflags --libs Qt6Gui) -o /tmp/wm-panelicon-test
           /tmp/wm-panelicon-test
-      - name: Build and link-check native plugins
-        run: ./scripts/ci-build.sh "$RUNNER_TEMP/build"
-      - name: QML tests
-        run: QT_QPA_PLATFORM=offscreen tests/run-qml-tests.sh
-      - name: QML interaction tests at 150 percent output scaling
-        run: QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1.5 tests/run-qml-tests.sh
-      # Prebuilt plugins for installs without a compiler: keyed by distro,
-      # Plasma and Qt version (scripts/install-lib.sh picks the match).
-      - name: Package plugins
-        run: ./scripts/package-plugins.sh "$RUNNER_TEMP/build" "$RUNNER_TEMP/plugins"
+          LC_ALL=C.UTF-8 QT_QPA_PLATFORM=offscreen tests/run-qml-tests.sh
+          LC_ALL=C.UTF-8 QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1.5 tests/run-qml-tests.sh
+          git checkout -- . && git clean -fd
+      - name: Full Fedora RPM build, install, upgrade, conflict, lifecycle & uninstall acceptance
+        run: bash tests/distro/run-distro-acceptance.sh fedora "$RUNNER_TEMP/plugins"
+      - name: Generic compatible-distro installer acceptance (on Fedora 45)
+        if: matrix.fedora == '45'
+        run: bash tests/distro/run-distro-acceptance.sh generic
       - uses: actions/upload-artifact@v4
         with:
           name: plugins-fedora${{ matrix.fedora }}
           path: ${{ runner.temp }}/plugins/
 
-  # Package the exact tested source and matching plugins for owner testing.
-  # The archive remains a CI artifact; no stable version tag is created.
+  build-arch:
+    name: Arch Linux (AUR PKGBUILD + makepkg)
+    needs: acceptance-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    container: archlinux:latest
+    steps:
+      - name: Update keyring and install Arch dependencies
+        run: |
+          pacman -Sy --noconfirm archlinux-keyring
+          pacman -Syu --noconfirm base-devel git sudo shadow util-linux dbus
+          git config --global --add safe.directory "$PWD" || true
+      - uses: actions/checkout@v4
+      - name: Install KDE Plasma 6 runtime & makedepends
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          mapfile -t deps < <(python3 -I scripts/distro-map.py print-deps --family arch --section all)
+          pacman -S --needed --noconfirm "${deps[@]}"
+      - name: Full Arch PKGBUILD/.SRCINFO build, install, upgrade, conflict, lifecycle & uninstall acceptance
+        run: bash tests/distro/run-distro-acceptance.sh arch "$RUNNER_TEMP/plugins"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugins-arch
+          path: ${{ runner.temp }}/plugins/
+
+  build-opensuse:
+    name: openSUSE Tumbleweed (RPM)
+    needs: acceptance-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container: opensuse/tumbleweed:latest
+    steps:
+      - name: Install git & Python
+        run: zypper --non-interactive --gpg-auto-import-keys install git-core python3
+      - uses: actions/checkout@v4
+      - name: Install openSUSE RPM build & KDE Plasma 6 dependencies
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          mapfile -t deps < <(python3 -I scripts/distro-map.py print-deps --family opensuse --section all)
+          zypper --non-interactive install --no-recommends \
+            rpm-build shadow util-linux dbus-1 gzip tar findutils awk sed grep \
+            "${deps[@]}"
+      - name: Full openSUSE RPM build, install, upgrade, conflict, lifecycle & uninstall acceptance
+        run: bash tests/distro/run-distro-acceptance.sh opensuse "$RUNNER_TEMP/plugins"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugins-opensuse
+          path: ${{ runner.temp }}/plugins/
+
+  build-deb:
+    name: DEB (${{ matrix.label }})
+    needs: acceptance-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: debian
+            label: Debian (forky/sid)
+            image: debian:sid
+          - target: ubuntu
+            label: Ubuntu (rolling)
+            image: ubuntu:rolling
+          - target: neon
+            label: KDE neon (User Edition)
+            image: invent-registry.kde.org/neon/docker-images/plasma:user
+    container:
+      image: ${{ matrix.image }}
+      options: --user root
+    steps:
+      - name: Bootstrap apt & git
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git python3 dpkg-dev debhelper devscripts equivs passwd login dbus
+      - uses: actions/checkout@v4
+      - name: Resolve Build-Depends & runtime dependencies via apt
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          apt-get update
+          mk-build-deps --install --remove \
+            --tool "apt-get -o Debug::pkgProblemResolver=yes --no-install-recommends -y" \
+            debian/control
+          if [ "${{ matrix.target }}" = "neon" ]; then
+            apt-get install -y --no-install-recommends \
+              plasma-desktop plasma-workspace kwin-wayland qt6-style-kvantum \
+              kf6-kirigami qt6-5compat python3-pil python3-fonttools python3-gi hicolor-icon-theme
+          else
+            apt-get install -y --no-install-recommends \
+              plasma-desktop plasma-workspace kwin-wayland qt6-style-kvantum \
+              qml6-module-org-kde-kirigami qml6-module-qt5compat-graphicaleffects \
+              python3-pil python3-fonttools python3-gi hicolor-icon-theme
+          fi
+      - name: Full DEB build, install, upgrade, conflict, lifecycle & uninstall acceptance
+        run: bash tests/distro/run-distro-acceptance.sh "${{ matrix.target }}" "$RUNNER_TEMP/plugins"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugins-${{ matrix.target }}
+          path: ${{ runner.temp }}/plugins/
+
   integration-bundle:
     name: Package integration bundle
     if: github.event_name == 'workflow_dispatch'
-    needs: [health-check, build-applets]
+    needs: [health-check, build-fedora, build-arch, build-opensuse, build-deb]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -165,12 +258,10 @@ jobs:
             dist/SHA256SUMS
           if-no-files-found: error
 
-  # On a release tag, attach the prebuilt plugins (and one SHA256SUMS) to
-  # the release that scripts/release.sh created.
   release-plugins:
     name: Attach prebuilt plugins to the release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build-applets
+    needs: [build-fedora, build-arch, build-opensuse, build-deb]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -186,7 +277,6 @@ jobs:
           mkdir out
           cat plugins/*/SHA256SUMS > out/SHA256SUMS
           cp plugins/*/*.tar.gz out/
-          # release.sh pushes the tag, then creates the release: wait for it.
           for _ in $(seq 30); do
             gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1 && break
             sleep 20

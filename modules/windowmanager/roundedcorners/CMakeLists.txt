@@ -29,7 +29,7 @@ include(KDECompilerSettings NO_POLICY_SCOPE)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets DBus Qml Quick)
 find_package(KF6 REQUIRED COMPONENTS Config CoreAddons WindowSystem)
-find_package(KWin REQUIRED)
+find_package(KWin 6.6.0 REQUIRED)
 find_package(epoxy REQUIRED)
 
 kcoreaddons_add_plugin(kwin_effect_windowsmodern_corners

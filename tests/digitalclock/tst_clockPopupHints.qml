@@ -79,6 +79,13 @@ Item {
     TestCase {
         name: "ClockExpandedRepresentation"
         when: windowShown
+        function init() {
+            clock.popupScreenGeometry = Qt.rect(0, 0, 1280, 720);
+            clock.popupPanelExtent = 48;
+            clock.popupVerticalPanel = false;
+            clock.notificationsInhibited = false;
+            notifications.clear();
+        }
         function test_sharedClockFlyoutMetrics() {
             compare(ClockMetrics.flyoutDefaultWidth, 336);
             compare(ClockMetrics.flyoutCardRadius, 8);
@@ -236,7 +243,8 @@ Item {
                 groupChildrenCount:0, expandedGroupChildrenCount:1, isGroupExpanded:false});
             tryCompare(clear, "visible", true);
             tryCompare(empty, "visible", false);
-            tryVerify(() => panel.height > emptyHeight && panel.height < 260);
+            tryVerify(() => panel.height > emptyHeight + 24 && panel.height < 260);
+            waitForRendering(popup);
             compare(calendar.height, calendarHeight);
             const singleHeight = panel.height;
             clock.notificationsInhibited = true;

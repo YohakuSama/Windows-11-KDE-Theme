@@ -34,7 +34,7 @@ build_applet() {
         ctest --test-dir "$build" --output-on-failure --no-tests=error
         so="$(find "$build" -path '*plasma/applets/org.kde.windowsmodern.systemtray.so' -print -quit)"
     else
-        so="$(find "$build" -path '*plasma/applets/org.kde.plasma.icontasks.so' -print -quit)"
+        so="$(find "$build" -path '*plasma/applets/org.kde.windowsmodern.icontasks.so' -print -quit)"
     fi
     if [[ -z "$so" ]]; then
         echo "ERROR: $applet produced no plugin .so" >&2

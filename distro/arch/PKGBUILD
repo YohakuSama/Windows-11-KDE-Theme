@@ -1,0 +1,98 @@
+# Maintainer: Yohaku <https://github.com/YohakuSama>
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+pkgname=windows-11-kde-theme
+pkgver=1.2.5
+pkgrel=1
+pkgdesc='Complete Windows 11 26H2 global theme, Plasma 6 applets, KWin compositor effects, and native assets'
+arch=('x86_64' 'aarch64')
+url='https://github.com/YohakuSama/Windows-11-KDE-Theme'
+license=(
+  'GPL-3.0-or-later'
+  'GPL-2.0-or-later'
+  'MIT'
+  'OFL-1.1'
+  'LicenseRef-Microsoft-Windows-EULA'
+)
+install=windows-11-kde-theme.install
+depends=(
+  'bash'
+  'hicolor-icon-theme'
+  'kconfig'
+  'kcoreaddons'
+  'kglobalaccel'
+  'ki18n'
+  'kiconthemes'
+  'kio'
+  'kirigami'
+  'kitemmodels'
+  'kjobwidgets'
+  'knotifications'
+  'kpackage'
+  'kservice'
+  'kvantum'
+  'kwin'
+  'kwindowsystem'
+  'kxmlgui'
+  'libepoxy'
+  'libksysguard'
+  'libplasma'
+  'plasma-activities'
+  'plasma-activities-stats'
+  'plasma-desktop'
+  'plasma-workspace'
+  'python'
+  'python-fonttools'
+  'python-gobject'
+  'python-pillow'
+  'qt6-5compat'
+  'qt6-base'
+  'qt6-declarative'
+  'qt6-svg'
+)
+makedepends=(
+  'cmake'
+  'extra-cmake-modules'
+  'gcc'
+  'gettext'
+  'icoutils'
+  'kcmutils'
+  'librsvg'
+  'ninja'
+  'qt6-tools'
+)
+optdepends=(
+  'bluedevil: Bluetooth Quick Settings flyout integration'
+  'haruna: Windows Media Player default video integration'
+  'kwrite: Notepad text editor integration'
+  'plasma-nm: Wi-Fi and network Quick Settings flyout integration'
+  'plasma-pa: Volume and audio output Quick Settings flyout integration'
+  'powerdevil: Battery and power mode Quick Settings flyout integration'
+  'spectacle: Win+Shift+S Snipping Tool screenshot integration'
+)
+provides=('windows-11-kde-theme')
+conflicts=('windows-modern-kde-theme')
+source=("${pkgname}-${pkgver}.tar.gz::${url}/releases/download/v${pkgver}/${pkgname}-${pkgver}.tar.gz")
+sha256sums=('a9c936719a0578323d5dc389991ac907c8ca2e12e5047fb7b0acc2479be438db')
+
+build() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+  local extra_args=()
+  if [[ -n "${WM_PREBUILT_PLUGINS_DIR:-}" && -d "${WM_PREBUILT_PLUGINS_DIR}" ]]; then
+    extra_args+=(--prebuilt-dir "${WM_PREBUILT_PLUGINS_DIR}")
+  fi
+  python3 -I scripts/stage-install.py build \
+    --source-dir "${srcdir}/${pkgname}-${pkgver}" \
+    --build-dir "${srcdir}/wm-build" \
+    "${extra_args[@]}"
+}
+
+package() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+  python3 -I scripts/stage-install.py stage \
+    --source-dir "${srcdir}/${pkgname}-${pkgver}" \
+    --build-dir "${srcdir}/wm-build" \
+    --destdir "${pkgdir}" \
+    --prefix /usr \
+    --qt-plugin-dir /usr/lib/qt6/plugins
+}

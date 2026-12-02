@@ -7,6 +7,12 @@ let
   k = pkgs.kdePackages;
   qtPluginPrefix = k.qtbase.qtPluginPrefix;
 
+  metaJsonPath =
+    if builtins.pathExists (repoRoot + "/platform/plasma/globaltheme/metadata.json")
+    then repoRoot + "/platform/plasma/globaltheme/metadata.json"
+    else repoRoot + "/plasma/look-and-feel/org.kde.windowsmodern.dark/metadata.json";
+  themeVersion = (builtins.fromJSON (builtins.readFile metaJsonPath)).KPlugin.Version;
+
   pythonEnv = pkgs.python3.withPackages (ps: [
     ps.pillow
     ps.fonttools
@@ -25,7 +31,7 @@ let
         || n == "wm-build"
         || n == "build"
         || n == "dist"
-        || lib.hasPrefix "build-" n
+        || (type == "directory" && lib.hasPrefix "build-" n)
         || rel == "26H2"
         || lib.hasPrefix "26H2/" rel
         || rel == "native-assets"
@@ -34,10 +40,10 @@ let
 
   # Materialize untracked native packages from canonical core/modules/platform/packaging
   # sources when building from a Git checkout; no-op on already-materialized archives.
-  materializedSrc = pkgs.runCommand "windows-modern-materialized-src" {
+  materializedSrc = pkgs.runCommand "windows-modern-materialized-src-${themeVersion}" {
     nativeBuildInputs = [ pythonEnv ];
   } ''
-    cp -r ${cleanRepo} "$out"
+    cp -rP ${cleanRepo} "$out"
     chmod -R u+w "$out"
     if [ -f "$out/core/source-map.json" ]; then
       python3 -I "$out/scripts/materialize-modules.py" --write
@@ -50,10 +56,10 @@ let
     libplasma plasma-workspace plasma-activities plasma-activities-stats libksysguard
   ];
 
-  buildPlasmaPlugin = { pname, subPath, pluginId, renameIconTasks ? false, namespace ? "applets" }:
+  buildPlasmaPlugin = { pname, subPath, pluginId, namespace ? "applets" }:
     pkgs.stdenv.mkDerivation {
       pname = "windows-modern-${pname}";
-      version = k.plasma-workspace.version;
+      version = "${themeVersion}-plasma${k.plasma-workspace.version}";
       src = "${materializedSrc}/${subPath}";
       nativeBuildInputs = [ pkgs.cmake pkgs.ninja k.extra-cmake-modules k.qttools pythonEnv ];
       buildInputs = plasmaBuildInputs;
@@ -61,18 +67,6 @@ let
       dontUseNinjaBuild = true;
       dontUseNinjaInstall = true;
       dontWrapQtApps = true;
-      postPatch = lib.optionalString renameIconTasks ''
-        python3 - <<'PY'
-        from pathlib import Path
-        old = "org.kde.plasma.icontasks"
-        new = "org.kde.windowsmodern.icontasks"
-        for path in Path(".").rglob("*"):
-            if path.is_file() and path.suffix in (".qml", ".js", ".txt", ".cpp", ".h", ".json", ".xml", ".cmake"):
-                text = path.read_text(encoding="utf-8")
-                if old in text:
-                    path.write_text(text.replace(old, new), encoding="utf-8")
-        PY
-      '';
       configurePhase = ''
         runHook preConfigure
         cmake -S . -B wm-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$out"
@@ -97,7 +91,6 @@ let
     pname = "icontasks";
     subPath = "plasma/applets/org.kde.windowsmodern.icontasks";
     pluginId = "org.kde.windowsmodern.icontasks";
-    renameIconTasks = true;
   };
 
   systemtray = buildPlasmaPlugin {
@@ -115,7 +108,7 @@ let
 
   roundedcorners = pkgs.stdenv.mkDerivation {
     pname = "windows-modern-roundedcorners";
-    version = k.kwin.version;
+    version = "${themeVersion}-kwin${k.kwin.version}";
     src = "${materializedSrc}/plasma/kwineffects/org.kde.windowsmodern.roundedcorners";
     nativeBuildInputs = [ pkgs.cmake pkgs.ninja pkgs.pkg-config k.extra-cmake-modules k.qttools ];
     buildInputs = plasmaBuildInputs ++ [
@@ -155,19 +148,23 @@ let
   else
     stockKvantum;
 
-  translations = pkgs.runCommand "windows-modern-translations" {
+  translations = pkgs.runCommand "windows-modern-translations-${themeVersion}" {
     nativeBuildInputs = [ pythonEnv pkgs.gettext ];
   } ''
     mkdir -p "$out/share/locale"
     python3 "${materializedSrc}/scripts/install-translations.py" --locale-dir "$out/share/locale"
   '';
 
+  cli = pkgs.runCommand "windows-11-kde-theme-cli-${themeVersion}" { } ''
+    install -Dm755 "${materializedSrc}/scripts/windows-11-kde-theme" "$out/bin/windows-11-kde-theme"
+  '';
+
   # Pure declarative appearance package (Plasma desktoptheme dark/light, unified look-and-feel,
-  # Aurorae decorations, color schemes, Kvantum themes, QML applets, KWin scripts/switcher,
-  # icons, and wallpapers) reusing appearance-packages.py as single source of truth.
+  # Aurorae decorations, color schemes, Kvantum themes, pure QML applets, panel layout,
+  # lockscreen shell, KWin scripts/switcher, icons, and runtime helpers).
   theme = pkgs.stdenvNoCC.mkDerivation {
     pname = "windows-modern-theme";
-    version = "26H2";
+    version = themeVersion;
     src = materializedSrc;
     nativeBuildInputs = [ pythonEnv ];
     dontBuild = true;
@@ -177,6 +174,8 @@ let
       python3 scripts/theme/appearance-packages.py "$stage" --component runtime
 
       mkdir -p "$out/share/plasma/plasmoids" \
+               "$out/share/plasma/layout-templates" \
+               "$out/share/plasma/shells" \
                "$out/share/kwin/scripts" \
                "$out/share/kwin/tabbox" \
                "$out/share/aurorae" \
@@ -191,30 +190,36 @@ let
       cp -r "$stage/Kvantum" "$out/share/Kvantum"
       rm -rf "$stage"
 
-      for applet in plasma/applets/*; do
+      for qmlApplet in digitalclock search showdesktop startmenu taskview; do
+        applet="plasma/applets/org.kde.windowsmodern.$qmlApplet"
         [ -d "$applet" ] || continue
         cp -r "$applet" "$out/share/plasma/plasmoids/$(basename "$applet")"
       done
+      cp -r plasma/layout-templates/org.kde.windowsmodern.panel "$out/share/plasma/layout-templates/"
+      cp -r plasma/shells/org.kde.windowsmodern.lockscreen "$out/share/plasma/shells/"
+
       for kscript in plasma/kwinscripts/*; do
         [ -d "$kscript" ] || continue
         cp -r "$kscript" "$out/share/kwin/scripts/$(basename "$kscript")"
       done
-      if [ -d plasma/kwinswitcher/org.kde.windowsmodern.alttab ]; then
-        cp -r plasma/kwinswitcher/org.kde.windowsmodern.alttab "$out/share/kwin/tabbox/"
+      if [ -d plasma/windowswitcher/org.kde.windowsmodern.alttab ]; then
+        cp -r plasma/windowswitcher/org.kde.windowsmodern.alttab "$out/share/kwin/tabbox/"
       fi
 
       cp -r icons/windows-modern "$out/share/icons/windows-modern"
       cp -r icons/windows-modern-light "$out/share/icons/windows-modern-light"
 
-      cp -r scripts "$out/share/windows-modern/scripts"
-      cp -r color-schemes "$out/share/windows-modern/color-schemes"
+      printf '%s\n' "${themeVersion}" > "$out/share/windows-modern/VERSION"
+      cp -rL scripts "$out/share/windows-modern/scripts"
+      cp -rL color-schemes "$out/share/windows-modern/color-schemes"
+      cp -rL config "$out/share/windows-modern/config"
       runHook postInstall
     '';
   };
 
   plymouth = pkgs.stdenvNoCC.mkDerivation {
     pname = "windows-modern-plymouth";
-    version = "26H2";
+    version = themeVersion;
     src = materializedSrc;
     nativeBuildInputs = [ pythonEnv ];
     dontBuild = true;
@@ -230,7 +235,7 @@ let
       "windowsModern.privateAssets.source must point to ./native-assets or a local Windows 11 26H2 directory when privateAssets.enable = true.";
     pkgs.stdenvNoCC.mkDerivation {
       pname = "windows-modern-26h2-private-assets";
-      version = "26300.9974";
+      version = themeVersion;
       src = materializedSrc;
       nativeBuildInputs = [ pythonEnv pkgs.icoutils pkgs.librsvg ];
       dontBuild = true;
@@ -239,20 +244,46 @@ let
         mkdir -p "$out/share/windows-modern" \
                  "$out/share/icons" \
                  "$out/share/wallpapers" \
-                 "$out/share/fonts/truetype/windows-modern-26h2" \
+                 "$out/share/fonts/windows-modern-26h2" \
                  "$out/share/sounds"
 
         if [ -f "${source}/core/manifest.json" ]; then
-          cp -r "${source}/core" "$out/share/windows-modern/native-assets"
+          mkdir -p "$out/share/windows-modern/native-assets/fonts"
+          cp -f "${source}/core/manifest.json" "$out/share/windows-modern/native-assets/manifest.json"
+          cp -r "${source}/core/icons" "$out/share/windows-modern/native-assets/icons"
+          cp -r "${source}/core/icons-light" "$out/share/windows-modern/native-assets/icons-light"
           chmod -R u+w "$out/share/windows-modern/native-assets"
+
+          cp -r "${source}/core/wallpapers/Windows-modern" "$out/share/wallpapers/Windows-modern"
+          cp -r "${source}/core/wallpapers/Windows-modern-lock" "$out/share/wallpapers/Windows-modern-lock"
+          ln -s ../../wallpapers "$out/share/windows-modern/native-assets/wallpapers"
+
+          ${lib.optionalString installSounds ''
+            for st in windows-modern windows-modern-light; do
+              if [ -d "${source}/core/sounds/$st" ]; then
+                cp -r "${source}/core/sounds/$st" "$out/share/sounds/$st"
+              fi
+            done
+            ln -s ../../sounds "$out/share/windows-modern/native-assets/sounds"
+          ''}
+
+          ${lib.optionalString installFonts ''
+            for f in "${source}/core/fonts/"*.ttf; do
+              [ -f "$f" ] || continue
+              base="$(basename "$f")"
+              cp -f "$f" "$out/share/fonts/windows-modern-26h2/$base"
+              ln -s "../../../fonts/windows-modern-26h2/$base" "$out/share/windows-modern/native-assets/fonts/$base"
+            done
+          ''}
+
           cp -r "${source}/shell-assets" "$out/share/windows-modern/shell-assets"
           chmod -R u+w "$out/share/windows-modern/shell-assets"
           python3 -I scripts/check-native-icon-import.py --check-light \
             "$out/share/windows-modern/native-assets" scripts/native-assets-map.json
           python3 -I scripts/check-native-wallpaper.py \
-            "$out/share/windows-modern/native-assets" "$out/share/windows-modern/native-assets/wallpapers/Windows-modern" Windows-modern
+            "$out/share/windows-modern/native-assets" "$out/share/wallpapers/Windows-modern" Windows-modern
           python3 -I scripts/check-native-wallpaper.py \
-            "$out/share/windows-modern/native-assets" "$out/share/windows-modern/native-assets/wallpapers/Windows-modern-lock" Windows-modern-lock
+            "$out/share/windows-modern/native-assets" "$out/share/wallpapers/Windows-modern-lock" Windows-modern-lock
           python3 -I scripts/import-shell-assets.py --verify "$out/share/windows-modern/shell-assets"
           ${lib.optionalString installCursors ''
             cp -r "${source}/cursors" "$TMPDIR/wm-cursors"
@@ -272,6 +303,20 @@ let
               --output "$TMPDIR/wm-cursors"
             cp -r "$TMPDIR/wm-cursors/Windows-Modern-26H2" "$out/share/icons/Windows-Modern-26H2"
           ''}
+          cp -r "$out/share/windows-modern/native-assets/wallpapers/Windows-modern" "$out/share/wallpapers/Windows-modern"
+          cp -r "$out/share/windows-modern/native-assets/wallpapers/Windows-modern-lock" "$out/share/wallpapers/Windows-modern-lock"
+          ${lib.optionalString installFonts ''
+            for f in "$out/share/windows-modern/native-assets/fonts/"*.ttf; do
+              [ -f "$f" ] && cp -f "$f" "$out/share/fonts/windows-modern-26h2/"
+            done
+          ''}
+          ${lib.optionalString installSounds ''
+            for st in windows-modern windows-modern-light; do
+              if [ -d "$out/share/windows-modern/native-assets/sounds/$st" ]; then
+                cp -r "$out/share/windows-modern/native-assets/sounds/$st" "$out/share/sounds/$st"
+              fi
+            done
+          ''}
         fi
 
         cp -r icons/windows-modern "$out/share/icons/windows-modern"
@@ -281,23 +326,6 @@ let
         cp -r icons/windows-modern-light "$out/share/icons/windows-modern-light"
         chmod -R u+w "$out/share/icons/windows-modern-light"
         cp -r "$out/share/windows-modern/native-assets/icons-light/." "$out/share/icons/windows-modern-light/"
-
-        cp -r "$out/share/windows-modern/native-assets/wallpapers/Windows-modern" "$out/share/wallpapers/Windows-modern"
-        cp -r "$out/share/windows-modern/native-assets/wallpapers/Windows-modern-lock" "$out/share/wallpapers/Windows-modern-lock"
-
-        ${lib.optionalString installFonts ''
-          for f in "$out/share/windows-modern/native-assets/fonts/"*.ttf; do
-            [ -f "$f" ] && cp -f "$f" "$out/share/fonts/truetype/windows-modern-26h2/"
-          done
-        ''}
-
-        ${lib.optionalString installSounds ''
-          for st in windows-modern windows-modern-light; do
-            if [ -d "$out/share/windows-modern/native-assets/sounds/$st" ]; then
-              cp -r "$out/share/windows-modern/native-assets/sounds/$st" "$out/share/sounds/$st"
-            fi
-          done
-        ''}
         runHook postInstall
       '';
     };
@@ -306,14 +334,14 @@ let
   hasBundledAssets = builtins.pathExists (bundledAssets + "/core/manifest.json");
 
   applets = pkgs.symlinkJoin {
-    name = "windows-modern-applets-${k.plasma-workspace.version}";
-    paths = [ icontasks systemtray contextmenu ]
-      ++ [ roundedcorners ];
+    name = "windows-modern-applets-${themeVersion}";
+    paths = [ icontasks systemtray contextmenu roundedcorners ];
   };
 
-  suite = pkgs.symlinkJoin {
-    name = "windows-modern-suite-26H2";
+  windows-11-kde-theme = pkgs.symlinkJoin {
+    name = "windows-11-kde-theme-${themeVersion}";
     paths = (lib.optional hasBundledAssets (buildPrivateAssets { source = bundledAssets; })) ++ [
+      cli
       theme
       icontasks
       systemtray
@@ -323,11 +351,14 @@ let
       translations
     ];
   };
+
+  suite = windows-11-kde-theme;
 in
 {
   inherit
     pythonEnv
     materializedSrc
+    cli
     theme
     icontasks
     systemtray
@@ -337,7 +368,8 @@ in
     kvantum
     translations
     plymouth
+    windows-11-kde-theme
     suite
     buildPrivateAssets;
-  default = suite;
+  default = windows-11-kde-theme;
 }

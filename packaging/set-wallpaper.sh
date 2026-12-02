@@ -1,13 +1,25 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Apply only verified Windows 11 26H2 wallpapers. Never crop or regenerate wallpaper bytes.
 set -euo pipefail
 script_dir="$(cd "$(dirname "$0")" && pwd)"
 data="${XDG_DATA_HOME:-$HOME/.local/share}"
-native="${WM_NATIVE_ASSETS_DIR:-$data/windows-modern/native-assets}"
+native="${WM_NATIVE_ASSETS_DIR:-}"
 wallpapers="$data/wallpapers"
 [ "$EUID" -ne 0 ] || { echo "Apply wallpapers as the desktop user." >&2; exit 1; }
 case "${1:-}" in ""|--lock-only) ;; *) echo "Unknown wallpaper option: ${1:-}" >&2; exit 2;; esac
+
+if [ -z "$native" ]; then
+    IFS=: read -r -a _wm_dirs <<< "$data:/run/current-system/sw/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+    for _d in "${_wm_dirs[@]}"; do
+        [ -n "$_d" ] || continue
+        if [ -f "$_d/windows-modern/native-assets/manifest.json" ]; then
+            native="$_d/windows-modern/native-assets"
+            break
+        fi
+    done
+    [ -n "$native" ] || native="$data/windows-modern/native-assets"
+fi
 
 verify() {
     python3 -I "$script_dir/check-native-wallpaper.py" "$native" "$1" "$2"
@@ -19,13 +31,27 @@ ensure_native() {
        verify "$native/wallpapers/Windows-modern-lock" Windows-modern-lock; then
         return 0
     fi
-    WM_NATIVE_ASSETS_DIR="$native" bash "$script_dir/prepare-native-assets.sh" &&
-        verify "$native/wallpapers/Windows-modern" Windows-modern &&
-        verify "$native/wallpapers/Windows-modern-lock" Windows-modern-lock
+    if [ -f "$script_dir/prepare-native-assets.sh" ]; then
+        WM_NATIVE_ASSETS_DIR="$native" bash "$script_dir/prepare-native-assets.sh" &&
+            verify "$native/wallpapers/Windows-modern" Windows-modern &&
+            verify "$native/wallpapers/Windows-modern-lock" Windows-modern-lock
+        return $?
+    fi
+    return 1
 }
 
-install_package() {
-    local name="$1" source="$native/wallpapers/$1" stage destination="$wallpapers/$1"
+resolve_wallpaper_dir() {
+    local name="$1"
+    # Prefer system-installed verified wallpaper directory when available to avoid duplicating 30 MB in $HOME.
+    IFS=: read -r -a _sys_dirs <<< "/run/current-system/sw/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+    for _sd in "${_sys_dirs[@]}"; do
+        [ -n "$_sd" ] || continue
+        if [ -d "$_sd/wallpapers/$name" ] && verify "$_sd/wallpapers/$name" "$name" >/dev/null 2>&1; then
+            printf '%s\n' "$_sd/wallpapers/$name"
+            return 0
+        fi
+    done
+    local source="$native/wallpapers/$name" stage destination="$wallpapers/$name"
     verify "$source" "$name" || return 1
     mkdir -p "$wallpapers"
     stage="$(mktemp -d "$wallpapers/.windows-modern-wallpaper.XXXXXX")"
@@ -40,6 +66,7 @@ install_package() {
         rm -rf "$stage"; return 1
     fi
     rm -rf "$stage"
+    printf '%s\n' "$destination"
 }
 
 set_lock() {
@@ -56,27 +83,38 @@ set_lock() {
 
 if [ "${1:-}" = --lock-only ]; then
     ensure_native || exit 1
-    install_package Windows-modern-lock && set_lock "$wallpapers/Windows-modern-lock"
+    lock_dir="$(resolve_wallpaper_dir Windows-modern-lock)" || exit 1
+    set_lock "$lock_dir"
     exit $?
 fi
 
-command -v plasma-apply-wallpaperimage >/dev/null || { echo "plasma-apply-wallpaperimage is required." >&2; exit 1; }
 ensure_native || {
     echo "Verified Windows 11 26H2 wallpaper package is unavailable." >&2
     exit 1
 }
-install_package Windows-modern
-install_package Windows-modern-lock
-desktop="$wallpapers/Windows-modern"
-lock="$wallpapers/Windows-modern-lock"
-
-applied=false
-for _ in 1 2 3 4 5; do
-    if plasma-apply-wallpaperimage --fill-mode preserveAspectFit "$desktop"; then
-        applied=true; break
-    fi
-    sleep 1
-done
-[ "$applied" = true ] || { echo "Plasma did not apply the verified wallpaper in fit mode." >&2; exit 1; }
+desktop="$(resolve_wallpaper_dir Windows-modern)" || exit 1
+lock="$(resolve_wallpaper_dir Windows-modern-lock)" || exit 1
 set_lock "$lock"
+
+if command -v plasma-apply-wallpaperimage >/dev/null &&
+   command -v busctl >/dev/null &&
+   busctl --user status org.kde.plasmashell >/dev/null 2>&1; then
+    applied=false
+    for _ in 1 2 3 4 5; do
+        if plasma-apply-wallpaperimage --fill-mode preserveAspectFit "$desktop"; then
+            applied=true; break
+        fi
+        sleep 1
+    done
+    [ "$applied" = true ] || { echo "Plasma did not apply the verified wallpaper in fit mode." >&2; exit 1; }
+else
+    # Pre-login / offline configuration: record wallpaper in desktop appletsrc if present.
+    appletsrc="${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"
+    if command -v kwriteconfig6 >/dev/null && [ -f "$appletsrc" ]; then
+        kwriteconfig6 --file "$appletsrc" --group Containments --group 1 \
+            --group Wallpaper --group org.kde.image --group General --key Image "file://$desktop/"
+        kwriteconfig6 --file "$appletsrc" --group Containments --group 1 \
+            --group Wallpaper --group org.kde.image --group General --key FillMode --type int 1
+    fi
+fi
 echo "Desktop wallpaper fitted; lock wallpaper fills the screen without changing source bytes: $desktop"

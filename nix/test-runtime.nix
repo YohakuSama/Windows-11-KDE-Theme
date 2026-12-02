@@ -11,14 +11,14 @@ let
     kglobalaccel knotifications kpackage kiconthemes kjobwidgets kitemmodels
     libplasma plasma-workspace plasma-activities plasma-activities-stats libksysguard
   ];
-  makeApplet = { name, src, id, rename ? false, namespace ? "applets" }:
+  makeApplet = { name, src, id, namespace ? "applets" }:
     let
       source = lib.cleanSourceWith {
         inherit src;
         filter = path: type:
           let n = baseNameOf path; in
           !(n == "build" || lib.hasPrefix "build-" n || n == "wm-build" || n == ".git"
-            || builtins.elem n [ "dev.sh" "verify.sh" "Messages.sh" "BUILD.md" "tests" ]);
+            || builtins.elem n [ "verify.sh" "Messages.sh" "BUILD.md" "tests" ]);
       };
       # Nix itself hashes the filtered source path. The identity also changes
       # if the build recipe, pinned package set or ABI changes. Unchanged
@@ -39,20 +39,7 @@ let
     dontUseNinjaBuild = true;
     dontUseNinjaInstall = true;
     dontWrapQtApps = true;
-    postPatch = lib.optionalString rename ''
-      # The distribution's stock icontasks KPackage is immutable on NixOS.
-      # Use our own ID in the CMake target, QRC, imports and plugin metadata.
-      python3 - <<'PY'
-      from pathlib import Path
-      old = "org.kde.plasma.icontasks"
-      new = "org.kde.windowsmodern.icontasks"
-      for path in Path(".").rglob("*"):
-          if path.is_file() and path.suffix in (".qml", ".js", ".txt", ".cpp", ".h", ".json", ".xml", ".cmake"):
-              text = path.read_text(encoding="utf-8")
-              if old in text:
-                  path.write_text(text.replace(old, new), encoding="utf-8")
-      PY
-    '' + ''
+    postPatch = ''
       # A distinct token in the actual ELF, not merely the output symlink.
       # The token changes only when this applet's build inputs change.
       # A changed plugin cannot pass verification with an older ELF.
@@ -85,7 +72,6 @@ let
     name = "icontasks";
     src = ../plasma/applets/org.kde.windowsmodern.icontasks;
     id = "org.kde.windowsmodern.icontasks";
-    rename = true;
   };
   tray = makeApplet {
     name = "systemtray";

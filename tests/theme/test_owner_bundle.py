@@ -104,7 +104,8 @@ class OwnerBundleTests(unittest.TestCase):
         for name in ("26H2/Windows/explorer.exe", "tests/run-qml-tests.sh",
                      "plasma/applets/demo/tests/test.cpp",
                      "docs/WINDOWS11_FIDELITY.md", "scripts/ci-build.sh", "View-1.png",
-                     ".gitmodules", "plasma/applets/org.kde.windowsmodern.systemtray/dev.sh",
+                     ".gitmodules", "debian/rules", "distro/arch/PKGBUILD",
+                     "plasma/applets/org.kde.windowsmodern.systemtray/verify.sh",
                      "plasma/applets/org.kde.windowsmodern.icontasks/verify.sh"):
             with self.subTest(name=name), tempfile.TemporaryDirectory() as temp:
                 path = Path(temp) / "owner.zip"

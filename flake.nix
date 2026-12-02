@@ -28,7 +28,9 @@
         {
           inherit (built)
             default
+            windows-11-kde-theme
             suite
+            cli
             theme
             applets
             icontasks
@@ -46,19 +48,26 @@
           pkgs = final;
           repoRoot = self;
         };
+        windows-11-kde-theme = (import ./nix/packages.nix {
+          pkgs = final;
+          repoRoot = self;
+        }).windows-11-kde-theme;
       };
 
       nixosModules = {
+        windows-11-kde-theme = nixosMod;
         windows-modern = nixosMod;
         default = nixosMod;
       };
 
       homeModules = {
+        windows-11-kde-theme = hmMod;
         windows-modern = hmMod;
         default = hmMod;
       };
 
       homeManagerModules = {
+        windows-11-kde-theme = hmMod;
         windows-modern = hmMod;
         default = hmMod;
       };

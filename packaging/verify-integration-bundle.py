@@ -68,7 +68,7 @@ def verify(revision, filename):
             raise ValueError("No prebuilt checksums")
         expected_plugins = {
             "SOURCE-REVISION", "org.kde.windowsmodern.systemtray.so",
-            "org.kde.plasma.icontasks.so", "org.kde.windowsmodern.contextmenu.so",
+            "org.kde.windowsmodern.icontasks.so", "org.kde.windowsmodern.contextmenu.so",
             "kwin_effect_windowsmodern_corners.so",
         }
         checked = set()

@@ -22,66 +22,16 @@ for mode in dark light; do
 done
 
 install_rounded_corners_effect() {
-    prepare_module_sources
-    local src="$SRC_DIR/plasma/kwineffects/org.kde.windowsmodern.roundedcorners"
-    [ -f "$src/CMakeLists.txt" ] || { err "Rounded corners source missing."; return 1; }
-    local dst_dir
-    if [ "$UID" -eq 0 ]; then
-        local sys_qt
-        sys_qt="$(bash "$SRC_DIR/scripts/qt-plugin-dir.sh" 2>/dev/null || echo /usr/lib64/qt6/plugins)"
-        dst_dir="$sys_qt/kwin/effects/plugins"
-    else
-        dst_dir="$HOME/.local/lib/qt6/plugins/kwin/effects/plugins"
-        if [ -d "$HOME/.local/lib/qt-6/plugins" ] && [ ! -d "$HOME/.local/lib/qt6/plugins" ]; then
-            dst_dir="$HOME/.local/lib/qt-6/plugins/kwin/effects/plugins"
-        fi
-    fi
-    local stage_tmp
-    stage_tmp="$(mktemp)"
-    if fetch_prebuilt_plugin kwin_effect_windowsmodern_corners "$stage_tmp"; then
-        local h16 dst
-        h16="$(sha256sum "$stage_tmp" | cut -c1-16)"
-        mkdir -p "$dst_dir"
-        rm -f "$dst_dir"/kwin_effect_windowsmodern_corners*.so
-        dst="$dst_dir/kwin_effect_windowsmodern_corners_${h16}.so"
-        install -Dm755 "$stage_tmp" "$dst"
-        rm -f -- "$stage_tmp"
-        step "Window rounded corners (KWin compositor effect — prebuilt)"
+    if install_native_cpp_plugin roundedcorners kwin_effect_windowsmodern_corners kwin/effects/plugins --hash-so; then
+        step "Window rounded corners (KWin compositor effect)"
         return 0
     fi
-    rm -f -- "$stage_tmp"
-    if ! command -v cmake &>/dev/null; then
-        if [ "${WM_REQUIRE_FULL:-0}" -eq 1 ]; then
-            err "cmake not found; rounded corners effect unavailable."
-            return 1
-        fi
-        warn "cmake not found — keeping Aurorae top corners + shadow fallback."
-        return 0
-    fi
-    local build_tmp built_so installed_effect=0
-    build_tmp="$(mktemp -d)"
-    if cmake -S "$src" -B "$build_tmp" -DCMAKE_BUILD_TYPE=Release >/dev/null 2>&1 &&
-       cmake --build "$build_tmp" --parallel "$(nproc 2>/dev/null || echo 2)" >/dev/null 2>&1; then
-        built_so="$(find "$build_tmp" -name 'kwin_effect_windowsmodern_corners.so' -print -quit)"
-        if [ -n "$built_so" ] && [ -s "$built_so" ]; then
-            local h16 dst
-            h16="$(sha256sum "$built_so" | cut -c1-16)"
-            mkdir -p "$dst_dir"
-            rm -f "$dst_dir"/kwin_effect_windowsmodern_corners*.so
-            dst="$dst_dir/kwin_effect_windowsmodern_corners_${h16}.so"
-            install -Dm755 "$built_so" "$dst"
-            ensure_user_qt_plugin_env
-            step "Window rounded corners (KWin compositor effect)"
-            installed_effect=1
-        fi
-    else
-        warn "KWin development headers unavailable — keeping Aurorae top corners + shadow fallback."
-    fi
-    rm -rf -- "$build_tmp"
-    if [ "${WM_REQUIRE_FULL:-0}" -eq 1 ] && [ "$installed_effect" -ne 1 ]; then
+    if [ "${WM_REQUIRE_FULL:-0}" -eq 1 ]; then
         err "Rounded corners effect could not be installed."
         return 1
     fi
+    warn "KWin development headers unavailable — keeping Aurorae top corners + shadow fallback."
+    return 0
 }
 install_rounded_corners_effect
 

@@ -1,0 +1,23 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "configure" ]; then
+    if [ -z "$2" ]; then
+        cat <<'EOF'
+==> Windows 11 KDE Theme installed.
+    Run as your normal desktop user (never with sudo) to back up your
+    original KDE settings and activate the theme:
+      windows-11-kde-theme apply --dark    (or --light)
+EOF
+    else
+        cat <<'EOF'
+==> Windows 11 KDE Theme upgraded.
+    Refresh your user-local dynamic accent/material overlays (preserving
+    your layout and original desktop backup) by running as your user:
+      windows-11-kde-theme upgrade
+EOF
+    fi
+fi
+
+#DEBHELPER#
+exit 0
