@@ -1,21 +1,27 @@
 # Release and Packaging Guide
 
-## Unified Installable Archive (`scripts/package.sh`)
+## Unified Release & Native Distro Packaging (`windows-11-kde-theme`)
 
-Packaging is unified around **one complete, self-contained archive** (`dist/Windows-11-KDE-Theme-<version>.zip`) that deploys the single **`Windows 11`** Global Theme (with integrated Light and Dark modes) and all verified runtime assets across `NixOS`, `Arch Linux`, `Fedora`, `Ubuntu`, `Debian`, and `openSUSE` via `./install.sh`. Split substitute-icon editions, enhanced editions, and split Light/Dark KDE Store global theme archives are retired.
+Packaging is unified around a single source tree, a single `native-assets/` runtime bundle, a single version, and the shared build/staging engine (`packaging/stage-install.py` + `packaging/distro-map.py` + `packaging/windows-11-kde-theme.sh`):
 
-From a clean committed checkout with `./26H2/` (or pre-verified `./native-assets/`) and the pinned `third_party/plasma-login-manager` submodule initialized:
+1. **Self-contained generic installer archive (`dist/Windows-11-KDE-Theme-<version>.zip`)** — deploys the **`Windows 11`** Global Theme (Light & Dark) and all verified runtime assets via `./install.sh` on NixOS and generic compatible KDE Plasma >= 6.6 Wayland distributions.
+2. **Deterministic upstream source archive (`dist/windows-11-kde-theme-<version>.tar`)** — reproducible PAX tar archive consumed by native distribution package recipes (`distro/arch/PKGBUILD` & `.SRCINFO`, `distro/rpm/windows-11-kde-theme.spec` for Fedora & openSUSE, and `debian/` for Debian, Ubuntu, and KDE neon).
+3. **Native packages & prebuilt ABI plugin bundles** — built once per target distro/ABI in CI without duplicate compilation, producing native `.rpm` / `.deb` packages alongside `plugins-<platform>.tar.gz` bundles while Arch AUR uses standard `makepkg` and NixOS uses `flake.nix` (`packages.<system>.windows-11-kde-theme`).
+
+From a clean committed checkout with `./native-assets/` (or `./26H2/`) and the pinned `third_party/plasma-login-manager` submodule initialized:
 
 ```bash
+# Synchronize PKGBUILD/.SRCINFO/spec version & deterministic source tar SHA-256 after source changes
+python3 scripts/build-source-tarball.py --sync-distro
+
+# Build dist/Windows-11-KDE-Theme-<version>.zip and dist/windows-11-kde-theme-<version>.tar
 ./scripts/package.sh
 ```
 
 `scripts/package.sh` performs the following steps and fails closed on any mismatch:
 1. Materializes all canonical module outputs (`scripts/materialize-modules.py --prepare`) and verifies version parity across every `metadata.json` and `metadata.desktop` file.
 2. Verifies (or prepares from `./26H2/` when updated) `./native-assets/{core,cursors,shell-assets}` (`scripts/prepare-native-assets.sh --bundle ./native-assets`) and requires a clean committed Git checkout (`HEAD`).
-3. Exports the committed source tree (including tracked `native-assets/{core,cursors,shell-assets}` in a single `git archive` pass with zero duplicate staging), materializes real files in place of source-only symlinks, embeds the pinned `plasma-login-manager` submodule source, appends `INTEGRATION-BUILD`, and validates every member, Unix cursor symlink, and SHA-256 digest with `scripts/verify-owner-bundle.py` before publishing `dist/Windows-11-KDE-Theme-<version>.zip` and `dist/.manifest`.
-
-Users who either `git clone` the repository or extract `dist/Windows-11-KDE-Theme-<version>.zip` run the identical `./install.sh` workflow without needing a Windows ISO, `./26H2/` directory, or external asset downloads.
+3. Exports the committed source tree, materializes real files in place of source-only symlinks, embeds the pinned `plasma-login-manager` submodule source, appends `INTEGRATION-BUILD`, validates every member, Unix cursor symlink, and SHA-256 digest with `scripts/verify-owner-bundle.py`, verifies native distro metadata with `scripts/build-source-tarball.py --check`, and writes both `dist/Windows-11-KDE-Theme-<version>.zip` and `dist/windows-11-kde-theme-<version>.tar` to `dist/.manifest`.
 
 For CI plugin integration testing (`workflow_dispatch`), `WM_BUNDLE_PLUGINS_DIR=<dir> ./scripts/package.sh --integration` appends `prebuilt/` plugin tarballs and verifies checksums via `scripts/verify-integration-bundle.py`.
 

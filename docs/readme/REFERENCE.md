@@ -1,63 +1,34 @@
-# Installation guide
+# Installation & Lifecycle Guide
 
 ## Environment
 
-KDE Plasma 6.8 · Wayland
+- **Desktop:** KDE Plasma 6.8 (minimum KWin/Plasma 6.6) · Wayland
+- **Package name:** `windows-11-kde-theme` (includes both **Light** and **Dark** modes and all verified Windows 11 26H2 runtime assets)
+- **Verified distributions:**
+  - **NixOS** (`26.11` / `nixos-unstable`): Nix Flake (`flake.nix`) & reversible `./install.sh`
+  - **Arch Linux**: AUR `PKGBUILD` & `.SRCINFO` (`distro/arch/`)
+  - **Fedora** (`44`, `45`): Native RPM (`distro/rpm/windows-11-kde-theme.spec`)
+  - **openSUSE** (`Tumbleweed`): Native RPM (`distro/rpm/windows-11-kde-theme.spec`)
+  - **Debian** (`forky` / `sid`, Plasma >= 6.6): Native DEB (`debian/`)
+  - **Ubuntu** (`26.10+`, Plasma >= 6.6): Native DEB (`debian/`)
+  - **KDE neon** (`User Edition`, Plasma 6.8): Native DEB (`debian/`)
+  - **Other compatible distributions**: Generic installer (`./install.sh` / `./uninstall.sh`)
 
-## Full installation
+> **Architecture note — Package Management vs. User Desktop Configuration**
+>
+> System package installation, upgrades, and file removal (`/usr` or `/nix/store`) are handled by your distribution's native package manager (`pacman`, `dnf`, `zypper`, `apt`, or `nix`).
+>
+> Per-user KDE Plasma configuration (`~/.config`, `~/.local`) is managed strictly in user space by **`windows-11-kde-theme`** (never as `root`). Removing a system package deletes `/usr` files only; run `windows-11-kde-theme restore` before uninstalling (or `~/.local/share/windows-modern/recovery/restore-desktop.sh` after uninstalling) to restore your original pre-theme KDE Plasma desktop configuration.
 
-Run as your desktop user from the extracted release or repository directory on any supported distribution:
+---
 
-```bash
-bash install.sh all
-```
-
-The full installation includes both light and dark modes. The appearance selected during installation only sets the initial mode.
-
-## Appearance
-
-Switch modes after installation without resetting the taskbar layout:
-
-```bash
-bash scripts/theme/switch-mode.sh light
-bash scripts/theme/switch-mode.sh dark
-```
-
-Toggle transparency:
-
-```bash
-bash install.sh transparency on
-bash install.sh transparency off
-```
-
-## Upgrade and uninstall
+## 1. Native Package Installation, Upgrade & Removal
 
 ### NixOS
 
-```bash
-# Upgrade the installed theme
-bash install.sh auto
+#### Option A — Declarative Nix Flake (`flake.nix`)
 
-# Uninstall
-bash install.sh uninstall
-```
-
-### Other supported distributions
-
-```bash
-# Uninstall
-bash uninstall.sh all
-
-# List and restore configuration backups
-bash uninstall.sh --list-backups
-bash uninstall.sh --restore
-```
-
-Dependency installation is handled by [the installer](../../scripts/install-deps.sh).
-
-## NixOS and Home Manager
-
-Declarative NixOS and Home Manager modules are also exposed in `flake.nix` (`nixosModules.windows-modern` and `homeModules.windows-modern`; internal `windowsModern` / `org.kde.windowsmodern.*` identifiers are preserved for upgrade compatibility while presenting **`Windows 11`** in the UI):
+Add `github:YohakuSama/Windows-11-KDE-Theme` to your `flake.nix` inputs and import `nixosModules.windows-modern` (or `homeModules.windows-modern`):
 
 ```nix
 {
@@ -71,9 +42,150 @@ Declarative NixOS and Home Manager modules are also exposed in `flake.nix` (`nix
 }
 ```
 
-## Keyboard Shortcuts
+Standalone package build:
 
-Default shortcuts configured by the full installer:
+```bash
+nix build .#windows-11-kde-theme
+```
+
+#### Option B — Interactive / Reversible NixOS Installer
+
+```bash
+# Interactive menu (1: Clean backup & install, 2: Upgrade, 3: Clean uninstall)
+./install.sh
+
+# Non-interactive install/upgrade & clean uninstall
+bash install.sh auto
+bash install.sh uninstall
+```
+
+### Arch Linux (AUR / `makepkg`)
+
+```bash
+# Build and install native package via standard makepkg workflow
+python3 scripts/build-source-tarball.py --output distro/arch/windows-11-kde-theme-1.2.5.tar
+(cd distro/arch && makepkg -si)
+
+# Upgrade: rebuild new version with makepkg -si (or AUR helper), then refresh user overlays
+windows-11-kde-theme upgrade
+
+# Uninstall system package (after restoring user config)
+windows-11-kde-theme restore
+sudo pacman -Rns windows-11-kde-theme
+```
+
+### Fedora (`dnf` / RPM)
+
+```bash
+# Install prebuilt release RPM (or build locally via rpmbuild)
+sudo dnf install ./windows-11-kde-theme-1.2.5-1.fc45.x86_64.rpm
+
+# Build locally from repository checkout
+python3 scripts/build-source-tarball.py --output ~/rpmbuild/SOURCES/windows-11-kde-theme-1.2.5.tar
+rpmbuild -bb distro/rpm/windows-11-kde-theme.spec
+
+# Upgrade package
+sudo dnf upgrade ./windows-11-kde-theme-<version>-1.fc45.x86_64.rpm
+windows-11-kde-theme upgrade
+
+# Restore user desktop & remove package
+windows-11-kde-theme restore
+sudo dnf remove windows-11-kde-theme
+```
+
+### openSUSE Tumbleweed (`zypper` / RPM)
+
+```bash
+# Install release or locally built RPM
+sudo zypper install ./windows-11-kde-theme-1.2.5-1.suse.x86_64.rpm
+
+# Upgrade package
+sudo zypper install ./windows-11-kde-theme-<version>-1.suse.x86_64.rpm
+windows-11-kde-theme upgrade
+
+# Restore user desktop & remove package
+windows-11-kde-theme restore
+sudo zypper remove windows-11-kde-theme
+```
+
+### Debian, Ubuntu & KDE neon (`apt` / DEB)
+
+```bash
+# Install release DEB matching your distribution (debian / ubuntu / neon)
+sudo apt install ./windows-11-kde-theme_1.2.5-1+neon_amd64.deb
+
+# Or build native DEB locally from repository checkout
+sudo apt build-dep .
+dpkg-buildpackage -us -uc -b
+sudo apt install ../windows-11-kde-theme_1.2.5-1_amd64.deb
+
+# Upgrade package
+sudo apt install ./windows-11-kde-theme_<version>-1+<distro>_amd64.deb
+windows-11-kde-theme upgrade
+
+# Restore user desktop & purge package
+windows-11-kde-theme restore
+sudo apt purge windows-11-kde-theme
+```
+
+*(Note for KDE neon 24.04 base: Qt6 Kvantum is optional in `Recommends:`; install `qt6-style-kvantum` from `ppa:papirus/papirus` if you want full Kvantum widget styling alongside Plasma/Aurorae/KWin materials.)*
+
+### Other Compatible Distributions (Generic Installer)
+
+From the extracted `Windows-11-KDE-Theme-<version>.zip` or `git clone` directory, run as your normal desktop user:
+
+```bash
+# Interactive 1/2/3 menu or full non-interactive install
+./install.sh
+bash install.sh all
+
+# Uninstall & restore original KDE settings
+bash uninstall.sh all
+bash uninstall.sh --list-backups
+bash uninstall.sh --restore
+```
+
+---
+
+## 2. User Desktop Configuration Lifecycle (`windows-11-kde-theme`)
+
+Run all commands below as your **normal desktop user** (never with `sudo`):
+
+```bash
+# First-time activation (automatically backs up your original KDE config and migrates legacy script installs)
+windows-11-kde-theme apply --dark        # or: --light (add --no-layout-reset to keep existing panels)
+
+# Refresh user-local accent/material/lockscreen overlays after a native package upgrade
+# (never overwrites your original pre-Windows-11 backup)
+windows-11-kde-theme upgrade
+
+# Switch between Light and Dark modes without resetting taskbar pins or layout
+windows-11-kde-theme mode light
+windows-11-kde-theme mode dark
+
+# Toggle GPU Mica / Acrylic transparency effects
+windows-11-kde-theme transparency on
+windows-11-kde-theme transparency off
+
+# Temporarily switch back to stock KDE Breeze while keeping backups intact
+windows-11-kde-theme deactivate
+
+# Inspect status or list saved configuration snapshots
+windows-11-kde-theme status
+windows-11-kde-theme backups
+
+# Restore your original pre-Windows-11 desktop configuration
+windows-11-kde-theme restore
+
+# Post-uninstall recovery (if the system package was already removed first)
+~/.local/share/windows-modern/recovery/restore-desktop.sh
+```
+
+---
+
+## 3. Keyboard Shortcuts
+
+Default shortcuts configured when activating the theme:
 
 | Shortcut | Action |
 | :--- | :--- |

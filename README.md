@@ -40,24 +40,38 @@
 
 ## Installation
 
-**System environment:** KDE Plasma 6.8 · Wayland
+**System environment:** KDE Plasma 6.8 (KWin >= 6.6) · Wayland
 
-NixOS · Arch Linux · Fedora · Ubuntu · Debian · KDE neon · openSUSE
+NixOS · Arch Linux · Fedora (44+) · openSUSE Tumbleweed · Debian (`forky`/`sid`) · Ubuntu (26.10+) · KDE neon
 
-Download and extract the [latest release](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest), or clone the repository:
+### Native Packages (`windows-11-kde-theme`)
+
+Install the unified `windows-11-kde-theme` package (includes both Light and Dark modes) from the [latest release](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest) or build from source:
+
+- **NixOS:** `flake.nix` (`nixosModules.windows-modern` / `nix build .#windows-11-kde-theme`) or `./install.sh`
+- **Arch Linux:** `cd distro/arch && makepkg -si`
+- **Fedora:** `sudo dnf install ./windows-11-kde-theme-*.fc*.rpm`
+- **openSUSE:** `sudo zypper install ./windows-11-kde-theme-*.suse.*.rpm`
+- **Debian / Ubuntu / KDE neon:** `sudo apt install ./windows-11-kde-theme_*.deb`
+
+Then activate, switch modes, refresh after upgrades, or restore your original KDE configuration as your desktop user (never as `root`):
+
+```bash
+windows-11-kde-theme apply --dark     # or --light (backs up original config)
+windows-11-kde-theme mode light       # light | dark
+windows-11-kde-theme upgrade          # refresh user overlays after package update
+windows-11-kde-theme restore          # restore original KDE desktop before/after uninstall
+```
+
+### Generic Installer (Other Compatible Distributions)
 
 ```bash
 git clone https://github.com/YohakuSama/Windows-11-KDE-Theme.git
 cd Windows-11-KDE-Theme
+bash install.sh all                   # uninstall: bash uninstall.sh all
 ```
 
-Run the full installation from the project directory. Both light and dark modes are included.
-
-```bash
-bash install.sh all
-```
-
-[Installation guide & shortcuts](docs/readme/REFERENCE.md)
+[Full installation, upgrade, uninstall & shortcuts guide](docs/readme/REFERENCE.md)
 
 ## Documentation
 

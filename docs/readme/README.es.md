@@ -40,24 +40,38 @@
 
 ## Instalación
 
-**Entorno:** KDE Plasma 6.8 · Wayland
+**Entorno:** KDE Plasma 6.8 (KWin >= 6.6) · Wayland
 
-NixOS · Arch Linux · Fedora · Ubuntu · Debian · KDE neon · openSUSE
+NixOS · Arch Linux · Fedora (44+) · openSUSE Tumbleweed · Debian (`forky`/`sid`) · Ubuntu (26.10+) · KDE neon
 
-Descarga y extrae la [última versión](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest) o clona el repositorio:
+### Paquetes nativos (`windows-11-kde-theme`)
+
+Instala el paquete unificado `windows-11-kde-theme` (incluye modos claro y oscuro) desde la [última versión](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest) o compílalo desde el código fuente:
+
+- **NixOS:** `flake.nix` (`nixosModules.windows-modern` / `nix build .#windows-11-kde-theme`) o `./install.sh`
+- **Arch Linux:** `cd distro/arch && makepkg -si`
+- **Fedora:** `sudo dnf install ./windows-11-kde-theme-*.fc*.rpm`
+- **openSUSE:** `sudo zypper install ./windows-11-kde-theme-*.suse.*.rpm`
+- **Debian / Ubuntu / KDE neon:** `sudo apt install ./windows-11-kde-theme_*.deb`
+
+Después activa el tema, cambia de modo o restaura tu escritorio KDE original como usuario normal (sin `sudo`):
+
+```bash
+windows-11-kde-theme apply --dark     # o --light (respalda la configuración original)
+windows-11-kde-theme mode light       # light | dark
+windows-11-kde-theme upgrade          # actualizar tras renovar el paquete
+windows-11-kde-theme restore          # restaurar la configuración original de KDE
+```
+
+### Instalador genérico (otras distribuciones compatibles)
 
 ```bash
 git clone https://github.com/YohakuSama/Windows-11-KDE-Theme.git
 cd Windows-11-KDE-Theme
+bash install.sh all                   # desinstalar: bash uninstall.sh all
 ```
 
-Ejecuta la instalación completa desde el directorio del proyecto. Los modos claro y oscuro se instalan juntos.
-
-```bash
-bash install.sh all
-```
-
-[Guía y atajos de teclado (EN)](REFERENCE.md)
+[Guía completa de instalación, actualización, desinstalación y atajos (EN)](REFERENCE.md)
 
 ## Documentación
 

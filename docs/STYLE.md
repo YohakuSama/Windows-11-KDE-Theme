@@ -135,9 +135,9 @@ The `contents/layout.js` creates:
      icon is provided, with both a scalable version and a fixed
      `48/apps/start-here.svg` that draws the logo at 30px so it matches
      the app-icon size on a 48px panel.
-  3. **Icon-only task manager** — `org.kde.plasma.icontasks` (grouped
-     by app, sits immediately to the right of Start in the centered
-     group)
+  3. **Icon-only task manager** — `org.kde.windowsmodern.icontasks` (falls back
+     to upstream `org.kde.plasma.icontasks`; grouped by app, sits immediately
+     to the right of Start in the centered group)
   4. **Right expanding spacer** — `org.kde.plasma.panelspacer`. Separates
      the centered Start + tasks group from the system tray on the far
      right.
@@ -379,17 +379,16 @@ No font is forced — the global `Kirigami.Theme.defaultFont` is used
 throughout, matching the rest of the desktop.
 
 The QML UI is embedded in the compiled `.so`; a separate KPackage must
-not be installed. Build and install with `./dev.sh` or
-`./install.sh icontasks`. See
+not be installed. Built and staged via `scripts/stage-install.py` (or
+`./install.sh icontasks`). See
 `plasma/applets/org.kde.windowsmodern.icontasks/BUILD.md`.
 
-The fork registers under the stock plugin ID `org.kde.plasma.icontasks`
-(the source directory is still `org.kde.windowsmodern.icontasks/`). The
-panel layout template and look-and-feel layout scripts therefore add
-`org.kde.plasma.icontasks`, which loads the fork when it is installed and the
-stock icons-only task manager otherwise. Because that ID belongs to a
-distro-owned package, `dev.sh` moves the stock KPackage aside to
-`/var/lib/windows-modern/backup/` and `uninstall.sh` restores it.
+The fork registers under its own canonical plugin ID
+`org.kde.windowsmodern.icontasks` so native distribution packages never
+collide with or displace files owned by KDE's `plasma-desktop` package.
+`windows-11-kde-theme` migrates panel configurations between
+`org.kde.plasma.icontasks` and `org.kde.windowsmodern.icontasks` on
+activation and deactivation.
 
 #### Popups / tooltips
 
@@ -469,9 +468,9 @@ no knob shadow.
 
 #### Taskbar (`widgets/tasks.svg`)
 
-Rendered by the upstream `org.kde.plasma.icontasks` applet (the panel
-layout template uses it). The SVG supplies the hover/focus background
- visuals:
+Rendered by the `org.kde.windowsmodern.icontasks` applet (falling back to
+upstream `org.kde.plasma.icontasks` when the native C++ plugin is unavailable).
+The SVG supplies the hover/focus background visuals:
 
 | State | Dark | Light |
 |---|---|---|
@@ -489,10 +488,9 @@ layout template uses it). The SVG supplies the hover/focus background
   opacity in both dark and light variants. Active/hover indicators
   use the per-variant accent (`#4CC2FF` dark / `#0067C0` light).
 
-> Note: upstream `icontasks` is now a compiled C++ plugin, so exact
-> 40×40 px hover-box sizing and a separate mouse-down pressed state can
-> only be controlled from the SVG/theme level. The values above are the
-> closest match using the Plasma desktop theme.
+> Note: when falling back to upstream `org.kde.plasma.icontasks` without the
+> native `org.kde.windowsmodern.icontasks` C++ plugin, hover-box sizing and
+> pressed states are controlled from `tasks.svg` at the desktop-theme level.
 
 #### Icons
 

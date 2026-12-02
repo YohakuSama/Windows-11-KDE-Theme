@@ -1,4 +1,5 @@
 %global debug_package %{nil}
+%global __requires_exclude ^qt6qmlimport\\(org\\.kde\\.plasma\\.(login|networkmanagement|private\\.(battery|volume)).*\\)$
 
 Name:           windows-11-kde-theme
 Version:        1.2.5

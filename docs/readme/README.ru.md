@@ -40,24 +40,38 @@
 
 ## Установка
 
-**Среда:** KDE Plasma 6.8 · Wayland
+**Среда:** KDE Plasma 6.8 (KWin >= 6.6) · Wayland
 
-NixOS · Arch Linux · Fedora · Ubuntu · Debian · KDE neon · openSUSE
+NixOS · Arch Linux · Fedora (44+) · openSUSE Tumbleweed · Debian (`forky`/`sid`) · Ubuntu (26.10+) · KDE neon
 
-Скачайте и распакуйте [последний релиз](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest) или клонируйте репозиторий:
+### Нативные пакеты (`windows-11-kde-theme`)
+
+Установите единый пакет `windows-11-kde-theme` (включает светлую и тёмную темы) из [последнего релиза](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest) или соберите из исходников:
+
+- **NixOS:** `flake.nix` (`nixosModules.windows-modern` / `nix build .#windows-11-kde-theme`) или `./install.sh`
+- **Arch Linux:** `cd distro/arch && makepkg -si`
+- **Fedora:** `sudo dnf install ./windows-11-kde-theme-*.fc*.rpm`
+- **openSUSE:** `sudo zypper install ./windows-11-kde-theme-*.suse.*.rpm`
+- **Debian / Ubuntu / KDE neon:** `sudo apt install ./windows-11-kde-theme_*.deb`
+
+Затем активируйте тему, переключайте режим или восстанавливайте исходные настройки KDE от имени обычного пользователя (без `sudo`):
+
+```bash
+windows-11-kde-theme apply --dark     # или --light (сохраняет резервную копию)
+windows-11-kde-theme mode light       # light | dark
+windows-11-kde-theme upgrade          # обновление пользовательских файлов после апгрейда пакета
+windows-11-kde-theme restore          # восстановление исходного рабочего стола KDE
+```
+
+### Универсальный установщик (другие совместимые дистрибутивы)
 
 ```bash
 git clone https://github.com/YohakuSama/Windows-11-KDE-Theme.git
 cd Windows-11-KDE-Theme
+bash install.sh all                   # удаление: bash uninstall.sh all
 ```
 
-Запустите полную установку из каталога проекта. Светлая и тёмная темы устанавливаются вместе.
-
-```bash
-bash install.sh all
-```
-
-[Руководство и сочетания клавиш (EN)](REFERENCE.md)
+[Полное руководство по установке, обновлению, удалению и клавишам (EN)](REFERENCE.md)
 
 ## Документация
 

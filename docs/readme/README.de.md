@@ -40,24 +40,38 @@
 
 ## Installation
 
-**Systemumgebung:** KDE Plasma 6.8 · Wayland
+**Systemumgebung:** KDE Plasma 6.8 (KWin >= 6.6) · Wayland
 
-NixOS · Arch Linux · Fedora · Ubuntu · Debian · KDE neon · openSUSE
+NixOS · Arch Linux · Fedora (44+) · openSUSE Tumbleweed · Debian (`forky`/`sid`) · Ubuntu (26.10+) · KDE neon
 
-[Aktuelle Version](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest) herunterladen und entpacken oder das Repository klonen:
+### Native Pakete (`windows-11-kde-theme`)
+
+Installiere das einheitliche Paket `windows-11-kde-theme` (enthält helles und dunkles Design) aus der [aktuellen Version](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest) oder aus dem Quellcode:
+
+- **NixOS:** `flake.nix` (`nixosModules.windows-modern` / `nix build .#windows-11-kde-theme`) oder `./install.sh`
+- **Arch Linux:** `cd distro/arch && makepkg -si`
+- **Fedora:** `sudo dnf install ./windows-11-kde-theme-*.fc*.rpm`
+- **openSUSE:** `sudo zypper install ./windows-11-kde-theme-*.suse.*.rpm`
+- **Debian / Ubuntu / KDE neon:** `sudo apt install ./windows-11-kde-theme_*.deb`
+
+Aktiviere, wechsle oder stelle deine ursprüngliche KDE-Konfiguration anschließend als normaler Benutzer (niemals als `root`) wieder her:
+
+```bash
+windows-11-kde-theme apply --dark     # oder --light (sichert Originalkonfiguration)
+windows-11-kde-theme mode light       # light | dark
+windows-11-kde-theme upgrade          # Benutzer-Overlays nach Paket-Update aktualisieren
+windows-11-kde-theme restore          # ursprünglichen KDE-Desktop wiederherstellen
+```
+
+### Universelles Installationsskript (weitere kompatible Distributionen)
 
 ```bash
 git clone https://github.com/YohakuSama/Windows-11-KDE-Theme.git
 cd Windows-11-KDE-Theme
+bash install.sh all                   # Deinstallation: bash uninstall.sh all
 ```
 
-Führe die vollständige Installation im Projektverzeichnis aus. Helles und dunkles Design werden gemeinsam installiert.
-
-```bash
-bash install.sh all
-```
-
-[Anleitung und Tastenkürzel (EN)](REFERENCE.md)
+[Vollständige Anleitung zu Installation, Upgrade, Deinstallation & Tastenkürzeln (EN)](REFERENCE.md)
 
 ## Dokumentation
 

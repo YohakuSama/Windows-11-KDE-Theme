@@ -630,7 +630,8 @@ def cmd_stage(args: argparse.Namespace) -> int:
         src_script = mat_root / "scripts" / rel_script
         if not src_script.exists():
             src_script = src_root / "packaging" / Path(rel_script).name
-        mode_bits = 0o755 if src_script.suffix in (".sh", ".py") else 0o644
+        has_shebang = src_script.is_file() and src_script.read_bytes()[:2] == b"#!"
+        mode_bits = 0o755 if has_shebang else 0o644
         _stage_file(src_script, wm_share / "scripts" / rel_script, mode_bits, dereference=True)
 
     # 8. Licenses and documentation (system packages)

@@ -6,8 +6,16 @@ the `Version` field shared by every component's metadata.
 
 ## [1.2.5] - 2026-12-02
 
+### Added
+
+- **Unified Multi-Distro Native Packaging & User Lifecycle Architecture (`windows-11-kde-theme`)**:
+  - Shared cross-distro build, appearance generation, translation compilation, XCursor symlink repair, and `DESTDIR` staging engine (`packaging/stage-install.py`), shared distribution dependency / `QT_INSTALL_PLUGINS` / ABI resolver (`packaging/distro-map.py`), and deterministic PAX upstream source archive builder (`packaging/build-source-tarball.py`).
+  - Native distribution packages under canonical name **`windows-11-kde-theme`**: NixOS Flake (`flake.nix`, `packages.<system>.windows-11-kde-theme`, `nixosModules.windows-modern`, `homeModules.windows-modern`), Arch Linux AUR (`distro/arch/PKGBUILD`, `.SRCINFO`, `windows-11-kde-theme.install`), Fedora & openSUSE RPM (`distro/rpm/windows-11-kde-theme.spec`), Debian / Ubuntu / KDE neon DEB (`debian/`), plus generic compatible-distro installer (`install.sh` / `uninstall.sh`).
+  - User-space configuration lifecycle CLI (`windows-11-kde-theme apply|upgrade|mode|transparency|deactivate|restore|backups|migrate-legacy|status`) with strict `root` execution guard, immutable original backup preservation across upgrades, automatic migration from legacy script installs, and standalone post-uninstall desktop recovery (`~/.local/share/windows-modern/recovery/restore-desktop.sh`).
+
 ### Fixed
 
+- Canonicalized taskbar C++ applet plugin ID to `org.kde.windowsmodern.icontasks` (retiring legacy `dev.sh` `/usr/share/plasma/plasmoids/org.kde.plasma.icontasks` displacement) so native packages have zero file-ownership conflicts with official KDE `plasma-desktop` packages, and added KWin 6.6–6.8 `paintWindow`/`drawWindow` ABI compatibility.
 - Corrected input method popup corners and prevented duplicate compositor shadows.
 - Restored the Split View menu icon in supported Konsole versions.
 - Stabilized calendar footer placement, notification actions and Do Not Disturb layout.
@@ -16,7 +24,7 @@ the `Version` field shared by every component's metadata.
 ### Changed
 
 - Reduced notification list sorting, Acrylic mask recomputation and redundant Wi-Fi scans.
-- Reused verified prebuilt plugin downloads within each installation.
+- Reused verified prebuilt plugin downloads and single-pass CI native builds across release artifacts.
 
 ## [1.2.4] - 2026-12-02
 

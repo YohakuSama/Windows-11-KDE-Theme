@@ -51,70 +51,35 @@ cmake --build build --parallel $(nproc)
 
 ## Install
 
-On NixOS, use `bash install.sh` from the theme root and select install or
-upgrade. It builds against the running system ABI and handles rollback;
-do not use the mutable-system build/install commands below on NixOS.
+On NixOS, use `flake.nix` (`nix build .#windows-11-kde-theme` / `nixosModules.windows-modern`) or `bash install.sh` from the theme root.
 
-On conventional distributions, use the repository-wide installer from
-the theme root:
+On Arch Linux, Fedora, openSUSE, Debian, Ubuntu, and KDE neon, install the native `windows-11-kde-theme` package (which compiles and stages `org.kde.windowsmodern.icontasks.so` via `scripts/stage-install.py`) and activate as your desktop user with `windows-11-kde-theme apply --dark`.
+
+On generic compatible distributions, use the repository-wide installer from the theme root:
 
 ```bash
 bash install.sh icontasks
-```
-
-The separate `dev.sh` helper is available in the development Git checkout,
-not in the installable ZIP.
-
-If you prefer a manual install:
-
-```bash
-sudo cmake --install build
-systemctl --user restart plasma-plasmashell.service
 ```
 
 ## Local plugin shadowing
 
 If you have an old copy of the plugin at
 `~/.local/lib64/qt6/plugins/plasma/applets/org.kde.plasma.icontasks.so`
-(or `~/.local/lib/qt6/plugins/...`, or a copy under the legacy name
-`org.kde.windowsmodern.icontasks.so`), Qt will load that local copy instead of
-the system one, and your changes will appear to have no effect. The install
-scripts above remove these stale copies automatically.
+(or `~/.local/lib/qt6/plugins/...`), Qt will load that local copy instead of
+the system one. Both `windows-11-kde-theme apply` / `migrate-legacy` and
+`./install.sh icontasks` remove stale `~/.local` shadow copies automatically.
 
-## Pre-compiled Binary Distribution
+## Pre-compiled Binary Distribution & Plugin ID
 
-After building, the only runtime artifact is:
+After building, the runtime artifact is installed to your distro's Qt 6 plugin directory (`qtpaths6 -query QT_INSTALL_PLUGINS`):
 
 ```
-/usr/lib64/qt6/plugins/plasma/applets/org.kde.plasma.icontasks.so
+<QT_INSTALL_PLUGINS>/plasma/applets/org.kde.windowsmodern.icontasks.so
 ```
 
-(`/usr/lib/qt6/plugins/...` on distros without `lib64`.)
+(e.g. `/usr/lib64/qt6/plugins/...` on Fedora/openSUSE, `/usr/lib/qt6/plugins/...` on Arch, `/usr/lib/x86_64-linux-gnu/qt6/plugins/...` on Debian/Ubuntu/KDE neon.)
 
-The QML and config files are compiled into the `.so` via
-`ecm_target_qml_sources`. A KPackage directory at
-`/usr/share/plasma/plasmoids/org.kde.plasma.icontasks/` must **not** be
-present — it shadows the `.so` and causes rendering bugs.
-
-That directory is normally the distro's own stock icons-only task manager
-(owned by `plasma-desktop`). `dev.sh` therefore moves it to
-`/var/lib/windows-modern/backup/plasmoids/org.kde.plasma.icontasks` instead of
-deleting it, and `./uninstall.sh icontasks` moves it back. A distro update can
-restore it while the fork is installed; `./verify.sh` reports that, and
-re-running `./install.sh icontasks` moves it aside again.
-
-## Plugin ID
-
-The source directory is `plasma/applets/org.kde.windowsmodern.icontasks/`, but
-the plugin registers as **`org.kde.plasma.icontasks`** — the stock
-icons-only task manager ID, reused on purpose so existing panels and the
-layout scripts pick up the fork transparently. (Before commit `7ef6bfe` it
-registered as `org.kde.windowsmodern.icontasks`; `dev.sh` migrates old panel
-configs.)
-
-For distribution, bundle the `.so` with an install script that copies it to
-the distro-specific Qt plugin directory. Users do not need a C++ compiler —
-they just need the runtime libs which come with any Plasma installation.
+The QML and config files are compiled into the `.so` via `ecm_target_qml_sources`, and the plugin registers under its own canonical ID **`org.kde.windowsmodern.icontasks`**. Official KDE `plasma-desktop` files (`/usr/share/plasma/plasmoids/org.kde.plasma.icontasks/`) are never modified, displaced, or overwritten. Panel layouts use `org.kde.windowsmodern.icontasks` directly, and `windows-11-kde-theme` migrates existing panel configurations cleanly on activation and deactivation.
 
 ## File Summary
 

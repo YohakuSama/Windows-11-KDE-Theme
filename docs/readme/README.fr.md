@@ -40,24 +40,38 @@
 
 ## Installation
 
-**Environnement:** KDE Plasma 6.8 · Wayland
+**Environnement :** KDE Plasma 6.8 (KWin >= 6.6) · Wayland
 
-NixOS · Arch Linux · Fedora · Ubuntu · Debian · KDE neon · openSUSE
+NixOS · Arch Linux · Fedora (44+) · openSUSE Tumbleweed · Debian (`forky`/`sid`) · Ubuntu (26.10+) · KDE neon
 
-Téléchargez et extrayez la [dernière version](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest) ou clonez le dépôt :
+### Paquets natifs (`windows-11-kde-theme`)
+
+Installez le paquet unifié `windows-11-kde-theme` (modes clair et sombre inclus) depuis la [dernière version](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest) ou depuis les sources :
+
+- **NixOS :** `flake.nix` (`nixosModules.windows-modern` / `nix build .#windows-11-kde-theme`) ou `./install.sh`
+- **Arch Linux :** `cd distro/arch && makepkg -si`
+- **Fedora :** `sudo dnf install ./windows-11-kde-theme-*.fc*.rpm`
+- **openSUSE :** `sudo zypper install ./windows-11-kde-theme-*.suse.*.rpm`
+- **Debian / Ubuntu / KDE neon :** `sudo apt install ./windows-11-kde-theme_*.deb`
+
+Activez ensuite le thème, changez de mode ou restaurez votre bureau KDE d’origine en tant qu’utilisateur standard (sans `sudo`) :
+
+```bash
+windows-11-kde-theme apply --dark     # ou --light (sauvegarde la config initiale)
+windows-11-kde-theme mode light       # light | dark
+windows-11-kde-theme upgrade          # synchroniser après mise à jour du paquet
+windows-11-kde-theme restore          # restaurer la configuration KDE d’origine
+```
+
+### Installateur générique (autres distributions compatibles)
 
 ```bash
 git clone https://github.com/YohakuSama/Windows-11-KDE-Theme.git
 cd Windows-11-KDE-Theme
+bash install.sh all                   # désinstallation : bash uninstall.sh all
 ```
 
-Lancez l’installation complète depuis le répertoire du projet. Les thèmes clair et sombre sont installés ensemble.
-
-```bash
-bash install.sh all
-```
-
-[Guide et raccourcis clavier (EN)](REFERENCE.md)
+[Guide complet d’installation, mise à jour, désinstallation et raccourcis (EN)](REFERENCE.md)
 
 ## Documentation
 

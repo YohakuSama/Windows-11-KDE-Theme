@@ -105,7 +105,7 @@ jobs:
           mapfile -t deps < <(python3 -I scripts/distro-map.py print-deps --family fedora --section all)
           test "${#deps[@]}" -gt 10
           dnf install -y --setopt=install_weak_deps=False \
-            rpm-build findutils shadow-utils util-linux dbus-daemon procps-ng \
+            rpm-build cpio findutils shadow-utils util-linux dbus-daemon procps-ng \
             kf6-kcmutils-devel plasma-nm plasma-pa powerdevil bluedevil \
             /usr/lib64/qt6/qml/org/kde/plasma/plasma5support/qmldir \
             /usr/lib64/qt6/qml/org/kde/notificationmanager/qmldir \
@@ -177,7 +177,7 @@ jobs:
           test "${#deps[@]}" -gt 10
           zypper --non-interactive remove busybox-gawk busybox-sed busybox-grep 2>/dev/null || true
           zypper --non-interactive install --no-recommends --force-resolution \
-            rpm-build git shadow util-linux dbus-1 gzip tar findutils gawk sed grep \
+            rpm-build cpio git shadow util-linux dbus-1 gzip tar findutils gawk sed grep \
             "${deps[@]}"
       - name: Full openSUSE RPM build, install, upgrade, conflict, lifecycle & uninstall acceptance
         run: bash tests/distro/run-distro-acceptance.sh opensuse "$RUNNER_TEMP/plugins" "$RUNNER_TEMP/packages"

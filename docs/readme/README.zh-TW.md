@@ -40,24 +40,38 @@
 
 ## 安裝
 
-**系統環境:** KDE Plasma 6.8 · Wayland
+**系統環境:** KDE Plasma 6.8（KWin >= 6.6）· Wayland
 
-NixOS · Arch Linux · Fedora · Ubuntu · Debian · KDE neon · openSUSE
+NixOS · Arch Linux · Fedora (44+) · openSUSE Tumbleweed · Debian (`forky`/`sid`) · Ubuntu (26.10+) · KDE neon
 
-下載並解壓縮[最新版本](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest)，或複製儲存庫：
+### 原生套件（`windows-11-kde-theme`）
+
+從[最新發行版](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest)下載對應發行版套件或本機建置安裝（統一包含深色與淺色模式）：
+
+- **NixOS：** `flake.nix`（`nixosModules.windows-modern` / `nix build .#windows-11-kde-theme`）或 `./install.sh`
+- **Arch Linux：** `cd distro/arch && makepkg -si`
+- **Fedora：** `sudo dnf install ./windows-11-kde-theme-*.fc*.rpm`
+- **openSUSE：** `sudo zypper install ./windows-11-kde-theme-*.suse.*.rpm`
+- **Debian / Ubuntu / KDE neon：** `sudo apt install ./windows-11-kde-theme_*.deb`
+
+接著以**一般桌面使用者**身分（切勿使用 `sudo`）啟用、切換深淺色、升級同步或還原原始桌面設定：
+
+```bash
+windows-11-kde-theme apply --dark     # 或 --light（首次啟用自動備份原始設定）
+windows-11-kde-theme mode light       # light | dark
+windows-11-kde-theme upgrade          # 套件更新後同步使用者層設定
+windows-11-kde-theme restore          # 還原原始 KDE 桌面設定
+```
+
+### 通用安裝腳本（其他相容發行版）
 
 ```bash
 git clone https://github.com/YohakuSama/Windows-11-KDE-Theme.git
 cd Windows-11-KDE-Theme
+bash install.sh all                   # 解除安裝：bash uninstall.sh all
 ```
 
-在專案目錄中執行完整安裝，深淺色模式一併安裝。
-
-```bash
-bash install.sh all
-```
-
-[使用指南與快速鍵（英文）](REFERENCE.md)
+[完整安裝、升級、解除安裝與快速鍵指南（英文）](REFERENCE.md)
 
 ## 文件
 

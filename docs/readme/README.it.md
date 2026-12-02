@@ -40,24 +40,38 @@
 
 ## Installazione
 
-**Ambiente:** KDE Plasma 6.8 · Wayland
+**Ambiente:** KDE Plasma 6.8 (KWin >= 6.6) · Wayland
 
-NixOS · Arch Linux · Fedora · Ubuntu · Debian · KDE neon · openSUSE
+NixOS · Arch Linux · Fedora (44+) · openSUSE Tumbleweed · Debian (`forky`/`sid`) · Ubuntu (26.10+) · KDE neon
 
-Scarica ed estrai l’[ultima versione](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest) o clona il repository:
+### Pacchetti nativi (`windows-11-kde-theme`)
+
+Installa il pacchetto unificato `windows-11-kde-theme` (include modalità chiara e scura) dall’[ultima versione](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest) o compilalo dai sorgenti:
+
+- **NixOS:** `flake.nix` (`nixosModules.windows-modern` / `nix build .#windows-11-kde-theme`) oppure `./install.sh`
+- **Arch Linux:** `cd distro/arch && makepkg -si`
+- **Fedora:** `sudo dnf install ./windows-11-kde-theme-*.fc*.rpm`
+- **openSUSE:** `sudo zypper install ./windows-11-kde-theme-*.suse.*.rpm`
+- **Debian / Ubuntu / KDE neon:** `sudo apt install ./windows-11-kde-theme_*.deb`
+
+Attiva poi il tema, cambia modalità o ripristina la configurazione KDE originale come utente desktop normale (senza `sudo`):
+
+```bash
+windows-11-kde-theme apply --dark     # oppure --light (salva un backup iniziale)
+windows-11-kde-theme mode light       # light | dark
+windows-11-kde-theme upgrade          # aggiorna gli overlay utente dopo l’upgrade
+windows-11-kde-theme restore          # ripristina il desktop KDE originale
+```
+
+### Programma di installazione generico (altre distribuzioni compatibili)
 
 ```bash
 git clone https://github.com/YohakuSama/Windows-11-KDE-Theme.git
 cd Windows-11-KDE-Theme
+bash install.sh all                   # disinstallazione: bash uninstall.sh all
 ```
 
-Esegui l’installazione completa dalla directory del progetto. Le modalità chiara e scura vengono installate insieme.
-
-```bash
-bash install.sh all
-```
-
-[Guida e scorciatoie da tastiera (EN)](REFERENCE.md)
+[Guida completa a installazione, aggiornamento, rimozione e scorciatoie (EN)](REFERENCE.md)
 
 ## Documentazione
 

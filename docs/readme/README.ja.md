@@ -40,24 +40,38 @@
 
 ## インストール
 
-**動作環境:** KDE Plasma 6.8 · Wayland
+**動作環境:** KDE Plasma 6.8 (KWin >= 6.6) · Wayland
 
-NixOS · Arch Linux · Fedora · Ubuntu · Debian · KDE neon · openSUSE
+NixOS · Arch Linux · Fedora (44+) · openSUSE Tumbleweed · Debian (`forky`/`sid`) · Ubuntu (26.10+) · KDE neon
 
-[最新版](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest)をダウンロードして展開するか、リポジトリをクローンします。
+### ネイティブパッケージ (`windows-11-kde-theme`)
+
+[最新リリース](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest)またはソースから統合パッケージ `windows-11-kde-theme`（ライト・ダーク両モード同梱）をインストールします。
+
+- **NixOS:** `flake.nix` (`nixosModules.windows-modern` / `nix build .#windows-11-kde-theme`) または `./install.sh`
+- **Arch Linux:** `cd distro/arch && makepkg -si`
+- **Fedora:** `sudo dnf install ./windows-11-kde-theme-*.fc*.rpm`
+- **openSUSE:** `sudo zypper install ./windows-11-kde-theme-*.suse.*.rpm`
+- **Debian / Ubuntu / KDE neon:** `sudo apt install ./windows-11-kde-theme_*.deb`
+
+その後、通常のデスクトップユーザーとして（`sudo` を使わずに）有効化・モード切替・更新・復元を実行します。
+
+```bash
+windows-11-kde-theme apply --dark     # または --light（元の設定を自動バックアップ）
+windows-11-kde-theme mode light       # light | dark
+windows-11-kde-theme upgrade          # パッケージ更新後のユーザー設定同期
+windows-11-kde-theme restore          # 元の KDE デスクトップ設定を復元
+```
+
+### 汎用インストーラー（その他の互換ディストリビューション）
 
 ```bash
 git clone https://github.com/YohakuSama/Windows-11-KDE-Theme.git
 cd Windows-11-KDE-Theme
+bash install.sh all                   # アンインストール: bash uninstall.sh all
 ```
 
-プロジェクトディレクトリでフルインストールを実行します。ライトとダークの両方がインストールされます。
-
-```bash
-bash install.sh all
-```
-
-[利用ガイドとショートカット（英語）](REFERENCE.md)
+[インストール・更新・削除・ショートカット完全ガイド（英語）](REFERENCE.md)
 
 ## ドキュメント
 

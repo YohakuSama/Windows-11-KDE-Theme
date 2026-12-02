@@ -40,24 +40,38 @@
 
 ## Instalação
 
-**Ambiente:** KDE Plasma 6.8 · Wayland
+**Ambiente:** KDE Plasma 6.8 (KWin >= 6.6) · Wayland
 
-NixOS · Arch Linux · Fedora · Ubuntu · Debian · KDE neon · openSUSE
+NixOS · Arch Linux · Fedora (44+) · openSUSE Tumbleweed · Debian (`forky`/`sid`) · Ubuntu (26.10+) · KDE neon
 
-Baixe e extraia a [versão mais recente](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest) ou clone o repositório:
+### Pacotes nativos (`windows-11-kde-theme`)
+
+Instale o pacote unificado `windows-11-kde-theme` (inclui os modos claro e escuro) a partir da [versão mais recente](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest) ou compile a partir do código-fonte:
+
+- **NixOS:** `flake.nix` (`nixosModules.windows-modern` / `nix build .#windows-11-kde-theme`) ou `./install.sh`
+- **Arch Linux:** `cd distro/arch && makepkg -si`
+- **Fedora:** `sudo dnf install ./windows-11-kde-theme-*.fc*.rpm`
+- **openSUSE:** `sudo zypper install ./windows-11-kde-theme-*.suse.*.rpm`
+- **Debian / Ubuntu / KDE neon:** `sudo apt install ./windows-11-kde-theme_*.deb`
+
+Em seguida, ative o tema, alterne o modo ou restaure a configuração original do KDE como seu usuário normal (sem `sudo`):
+
+```bash
+windows-11-kde-theme apply --dark     # ou --light (faz backup da configuração original)
+windows-11-kde-theme mode light       # light | dark
+windows-11-kde-theme upgrade          # sincronizar após atualização do pacote
+windows-11-kde-theme restore          # restaurar a área de trabalho KDE original
+```
+
+### Instalador genérico (outras distribuições compatíveis)
 
 ```bash
 git clone https://github.com/YohakuSama/Windows-11-KDE-Theme.git
 cd Windows-11-KDE-Theme
+bash install.sh all                   # desinstalar: bash uninstall.sh all
 ```
 
-Execute a instalação completa no diretório do projeto. Os modos claro e escuro são instalados juntos.
-
-```bash
-bash install.sh all
-```
-
-[Guia e atalhos de teclado (EN)](REFERENCE.md)
+[Guia completo de instalação, atualização, desinstalação e atalhos (EN)](REFERENCE.md)
 
 ## Documentação
 

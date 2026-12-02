@@ -272,11 +272,9 @@ modules are available. Report any new warnings and unavailable imports.
 - Use the `info` / `warn` / `err` / `step` helpers from `install-lib.sh`.
 - Quote every expansion. Guard `rm -rf` targets with `${var:?}` when a
   variable could ever be empty. Use `$HOME`, never a literal `~` in paths.
-- **Never build as root.** Root is only for copying finished artifacts into
-  `/usr`; use `pkexec bash -s <<EOF` (no temp files in `/tmp`).
-- **Never delete files owned by a distro package.** Move them aside to
-  `/var/lib/windows-modern/backup/` and restore them on uninstall — see the
-  Icon Tasks fork, which reuses the stock `org.kde.plasma.icontasks` ID.
+- **Never build as root.** Root is only for native package managers or copying finished artifacts into
+  `/usr`. User desktop configuration (`~/.config`, `~/.local`) is managed strictly as the normal desktop user via `windows-11-kde-theme`.
+- **Never overwrite, delete, or displace files owned by official KDE packages.** All custom applets and effects register under `org.kde.windowsmodern.*` (including `org.kde.windowsmodern.icontasks`).
 - Anything that replaces a user's config (e.g. the session-lock shell overlay)
   must be built in a staging location and swapped in at the end, so a failed
   run never leaves a half-built state behind.
@@ -296,17 +294,16 @@ modules are available. Report any new warnings and unavailable imports.
   [the current upstream inventory](UPSTREAM.md) and
   [system tray architecture](SYSTEMTRAY_ARCHITECTURE.md).
 - The QML is compiled into the `.so`. Never install a second full QML
-  KPackage with the same ID. On NixOS, use the normal reversible installer;
-  on conventional distributions use `./install.sh systray` or
-  `./install.sh icontasks`.
+  KPackage with the same ID. Native packages and installers build and stage
+  all four C++ plugins through `scripts/stage-install.py`.
 - After a Plasma upgrade, rebuild and run `./scripts/ci-build.sh` — a soname
   bump or removed API shows up there first.
 
 ### Plugin IDs
 
 Plugin IDs in docs must match `metadata.json`. If you rename one, update
-`metadata.json`, `CMakeLists.txt`, the applet's `dev.sh`/`verify.sh`, the
-layout scripts, `uninstall.sh`, `README.md`, and `docs/STYLE.md` in the same
+`metadata.json`, `CMakeLists.txt`, the applet's `verify.sh`, the
+layout scripts, `packaging/stage-install.py`, `uninstall.sh`, `README.md`, and `docs/STYLE.md` in the same
 commit.
 
 ### Icon pack

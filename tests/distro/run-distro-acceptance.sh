@@ -216,9 +216,18 @@ case "$TARGET" in
             cp -f "$RPM_V1" "$PACKAGES_OUT/"
             (cd "$PACKAGES_OUT" && sha256sum "$(basename "$RPM_V1")" > SHA256SUMS)
         fi
+        RPM_EXTRACT="$WORK_DIR/rpm-extract"
+        mkdir -p "$RPM_EXTRACT"
+        rpm2cpio "$RPM_V1" | (cd "$RPM_EXTRACT" && cpio -idm --quiet)
+        python3 -I "$REPO_ROOT/scripts/stage-install.py" verify \
+            --root "$RPM_EXTRACT" \
+            --prefix /usr \
+            --qt-plugin-dir /usr/lib64/qt6/plugins
         SAVED_PLUGS="$WORK_DIR/saved-plugins"
         mkdir -p "$SAVED_PLUGS"
-        cp -f "$RPMTOP/BUILD/windows-11-kde-theme-${VERSION}/wm-rpm-build/plugins/"*.so "$SAVED_PLUGS/"
+        cp -f "$RPM_EXTRACT/usr/lib64/qt6/plugins/plasma/applets/"*.so "$SAVED_PLUGS/"
+        cp -f "$RPM_EXTRACT/usr/lib64/qt6/plugins/plasma/containmentactions/"*.so "$SAVED_PLUGS/"
+        cp -f "$RPM_EXTRACT/usr/lib64/qt6/plugins/kwin/effects/plugins/"*.so "$SAVED_PLUGS/"
         extract_built_plugins_archive "$SAVED_PLUGS"
 
         echo "==> [Check 2 & 3] Fresh install, reinstall & KDE package ownership check"
@@ -247,7 +256,7 @@ case "$TARGET" in
             if [ "$TARGET" = "fedora" ]; then
                 dnf upgrade -y --setopt=install_weak_deps=False "$rpm_v2"
             else
-                zypper --non-interactive --no-gpg-checks update "$rpm_v2" || rpm -Uvh "$rpm_v2"
+                zypper --non-interactive --no-gpg-checks install "$rpm_v2"
             fi
             rpm -q windows-11-kde-theme | grep -q "${VERSION}-2"
         }

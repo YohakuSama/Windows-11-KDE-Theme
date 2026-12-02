@@ -1,12 +1,20 @@
 # Packaging and installation / 安装与打包
 
-Canonical source for conventional component installers, configuration
-backup, asset staging, bundle preparation and verification. Use the
-[source map](../core/source-map.json) to locate generated script outputs.
-The root install/uninstall entry points retain their existing locations
-as stable bootstrap entry points; NixOS runtime-specific tools live in
-[platform/nixos](../platform/README.md), with unique native expressions in
-[nix/](../nix/).
+Canonical source for the unified multi-distro build & `DESTDIR` staging
+engine (`stage-install.py`), shared distribution dependency / Qt6 plugin
+path / ABI resolver (`distro-map.py`), user-space desktop configuration
+lifecycle CLI (`windows-11-kde-theme.sh`), deterministic upstream source
+tarball builder (`build-source-tarball.py`), conventional component
+installers, configuration backup (`config-backup.sh`), asset staging, and
+bundle verification. Native distribution packaging recipes that invoke
+`scripts/stage-install.py` live in [`flake.nix`](../flake.nix) / [`nix/`](../nix/)
+(NixOS), [`distro/arch/`](../distro/arch/PKGBUILD) (Arch AUR),
+[`distro/rpm/`](../distro/rpm/windows-11-kde-theme.spec) (Fedora & openSUSE),
+and [`debian/`](../debian/control) (Debian, Ubuntu & KDE neon). Use the
+[source map](../core/source-map.json) to locate generated and linked script
+outputs. The root `install.sh` / `uninstall.sh` / `install-nixos.sh` entry
+points retain their existing locations as generic and reversible NixOS
+bootstrap entry points.
 
 Edit mapped scripts here and review the complete diff. Refresh generated
 component installers with `python3 -I scripts/materialize-modules.py --prepare`;
