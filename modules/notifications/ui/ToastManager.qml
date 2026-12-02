@@ -233,7 +233,29 @@ Item {
         toastHost.applyToastSlide();
     }
 
-    onShouldShowDialogChanged: Qt.callLater(toastHost.syncToastDialog)
+    function pauseToastTimers() {
+        for (let i = 0; i < toastRepeater.count; ++i) {
+            const card = toastRepeater.itemAt(i);
+            if (card)
+                card.pauseExpireTimer();
+        }
+    }
+
+    function resumeToastTimers() {
+        if (!toastDialog.visible || !toastHost.shouldShowDialog)
+            return;
+        for (let i = 0; i < toastRepeater.count; ++i) {
+            const card = toastRepeater.itemAt(i);
+            if (card)
+                card.presentToast();
+        }
+    }
+
+    onShouldShowDialogChanged: {
+        if (!shouldShowDialog)
+            toastHost.pauseToastTimers();
+        Qt.callLater(toastHost.syncToastDialog);
+    }
     function syncToastDialog() {
         if (shouldShowDialog) {
             if (!toastDialog.visible) {
@@ -241,6 +263,8 @@ Item {
                 toastHost.applyToastSlide();
                 toastHost.applyToastEffects();
                 toastDialog.visible = true;
+            } else {
+                toastHost.resumeToastTimers();
             }
             toastHost.applyToastEffects();
         } else {
@@ -268,6 +292,12 @@ Item {
         backgroundHints: PlasmaCore.Types.NoBackground
         hideOnWindowDeactivate: false
         outputOnly: false
+        onVisibleChanged: {
+            if (visible)
+                Qt.callLater(toastHost.resumeToastTimers);
+            else
+                toastHost.pauseToastTimers();
+        }
         onActiveChanged: {
             if (!active) {
                 toastHost.wantsKeyboardFocus = false;
@@ -417,36 +447,73 @@ Item {
                             }
                         }
 
+                        property int remainingToastTime: -1
+                        property double expireDeadline: 0
+
                         function syncLifecycle() {
                             const idx = popupModel.index(index, 0);
                             if (!idx || !idx.valid) return;
                             popupModel.stopTimeout(idx);
+                            presentToast();
+                        }
+
+                        function presentToast() {
+                            if (!toastDialog.visible || !toastHost.shouldShowDialog) {
+                                expireTimer.stop();
+                                return;
+                            }
+                            const idx = popupModel.index(index, 0);
+                            if (!idx || !idx.valid) return;
                             if (playedNotificationId !== notificationId) {
                                 playedNotificationId = notificationId;
-                                if (!toastHost.inhibited && !toastHost.settings.notificationSoundsInhibited) {
+                                if (!toastHost.inhibited && !toastHost.settings.notificationSoundsInhibited)
                                     popupModel.playSoundHint(idx);
-                                }
                             }
-                            restartExpireTimer();
+                            resumeExpireTimer();
+                        }
+
+                        function pauseExpireTimer() {
+                            if (expireTimer.running) {
+                                remainingToastTime = Math.max(1, Math.ceil(expireDeadline - Date.now()));
+                                expireTimer.stop();
+                            }
+                        }
+
+                        function resumeExpireTimer() {
+                            const rawTimeout = Number(model.timeout);
+                            if (!NotificationPresentation.shouldRunToastTimer(
+                                    toastDialog.visible, toastHost.shouldShowDialog,
+                                    runningJob, model.resident, rawTimeout,
+                                    cardHover.hovered, menuOpenForThis, replyField.activeFocus)) {
+                                expireTimer.stop();
+                                return;
+                            }
+                            if (expireTimer.running)
+                                return;
+                            if (remainingToastTime > 0) {
+                                expireTimer.interval = remainingToastTime;
+                                expireDeadline = Date.now() + remainingToastTime;
+                                expireTimer.restart();
+                            } else {
+                                restartExpireTimer();
+                            }
                         }
 
                         function restartExpireTimer() {
-                            if (runningJob || model.resident) {
-                                expireTimer.stop();
-                                return;
-                            }
                             const rawTimeout = Number(model.timeout);
-                            if (rawTimeout === 0) {
+                            if (!NotificationPresentation.shouldRunToastTimer(
+                                    toastDialog.visible, toastHost.shouldShowDialog,
+                                    runningJob, model.resident, rawTimeout,
+                                    cardHover.hovered, menuOpenForThis, replyField.activeFocus)) {
                                 expireTimer.stop();
                                 return;
                             }
-                            expireTimer.interval = rawTimeout > 0
+                            const duration = rawTimeout > 0
                                 ? rawTimeout : Math.max(3000, Number(toastHost.settings.popupTimeout) || 5000);
-                            if (!cardHover.hovered && !menuOpenForThis && !replyField.activeFocus) {
-                                expireTimer.restart();
-                            } else {
-                                expireTimer.stop();
-                            }
+                            remainingToastTime = duration;
+                            expireDeadline = Date.now() + duration;
+                            expireTimer.interval = duration;
+                            expireTimer.restart();
                         }
 
                         Component.onCompleted: syncLifecycle()
@@ -454,6 +521,8 @@ Item {
                             bodyExpanded = false;
                             swipeOffset = 0;
                             swipingOut = false;
+                            remainingToastTime = -1;
+                            expireDeadline = 0;
                             if (replyField) replyField.clear();
                             syncLifecycle();
                         }
@@ -462,6 +531,10 @@ Item {
                             id: expireTimer
                             repeat: false
                             onTriggered: {
+                                toastCard.remainingToastTime = 0;
+                                toastCard.expireDeadline = 0;
+                                if (!toastDialog.visible || !toastHost.shouldShowDialog)
+                                    return;
                                 if (toastCard.index >= 0 && toastCard.index < popupModel.count) {
                                     popupModel.expire(popupModel.index(toastCard.index, 0));
                                 }

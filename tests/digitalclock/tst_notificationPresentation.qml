@@ -38,4 +38,23 @@ TestCase {
         compare(Policy.showBell(true, true, true, 0, true), true);
         compare(Policy.showBell(true, true, true, 0, false), false);
     }
+
+    function test_toastTimerPolicy_data() {
+        return [
+            { tag: "visible-toast", dialog:true, ready:true, job:false, resident:false, timeout:-1, hover:false, menu:false, reply:false, expected:true },
+            { tag: "notification-center-open", dialog:false, ready:false, job:false, resident:false, timeout:-1, hover:false, menu:false, reply:false, expected:false },
+            { tag: "panel-anchor-not-ready", dialog:false, ready:false, job:false, resident:false, timeout:-1, hover:false, menu:false, reply:false, expected:false },
+            { tag: "persistent-notification", dialog:true, ready:true, job:false, resident:false, timeout:0, hover:false, menu:false, reply:false, expected:false },
+            { tag: "running-job", dialog:true, ready:true, job:true, resident:false, timeout:-1, hover:false, menu:false, reply:false, expected:false },
+            { tag: "resident-notification", dialog:true, ready:true, job:false, resident:true, timeout:-1, hover:false, menu:false, reply:false, expected:false },
+            { tag: "hovered-toast", dialog:true, ready:true, job:false, resident:false, timeout:-1, hover:true, menu:false, reply:false, expected:false },
+            { tag: "open-action-menu", dialog:true, ready:true, job:false, resident:false, timeout:-1, hover:false, menu:true, reply:false, expected:false },
+            { tag: "reply-focused", dialog:true, ready:true, job:false, resident:false, timeout:-1, hover:false, menu:false, reply:true, expected:false }
+        ];
+    }
+    function test_toastTimerPolicy(row) {
+        compare(Policy.shouldRunToastTimer(
+            row.dialog, row.ready, row.job, row.resident, row.timeout,
+            row.hover, row.menu, row.reply), row.expected);
+    }
 }

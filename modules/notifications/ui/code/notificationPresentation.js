@@ -22,6 +22,13 @@ function unregisterOwner(kind, instance, propertyName) {
         list[0][propertyName] = true;
 }
 
+function shouldRunToastTimer(dialogVisible, presenterReady, runningJob, resident,
+                              timeout, hovered, menuOpen, replyFocused) {
+    return !!dialogVisible && !!presenterReady
+        && !runningJob && !resident && Number(timeout) !== 0
+        && !hovered && !menuOpen && !replyFocused;
+}
+
 // Verified against 26H2 Build 26300.9974 SystemTray.dll (@0x18012597e..0x1801259db):
 // With ShowNotificationIcon=0 (26H2 default), the taskbar bell is hidden when
 // Notification Center has 0 notifications and Do Not Disturb is off.
