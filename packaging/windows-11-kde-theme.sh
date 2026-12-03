@@ -780,7 +780,8 @@ apply_kde_core_config() {
             --defaults "$DATA_HOME/plasma/shells/org.kde.plasma.desktop/contents/defaults" >/dev/null 2>&1 || true
     fi
     if [ -f "$SCRIPTS_DIR/app-appearance.py" ]; then
-        python3 -I "$SCRIPTS_DIR/app-appearance.py" apply-menu >/dev/null 2>&1 || true
+        # Activation and upgrades must never inject application-specific XML.
+        python3 -I "$SCRIPTS_DIR/app-appearance.py" restore || warn "Legacy application layout recovery failed; retry after closing Dolphin and Konsole."
     fi
 
     if [ -f "$WM_USER_DIR/transparency-off" ]; then

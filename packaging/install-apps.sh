@@ -50,12 +50,9 @@ kwriteconfig6 --file spectaclerc --group General --key useReleaseToCapture true
 kwriteconfig6 --file spectaclerc --group General --key autoSaveImage true
 kwriteconfig6 --file spectaclerc --group General --key clipboardGroup PostScreenshotCopyImage
 
-# 4. Restore stock Explorer and Terminal layouts if previously customized.
-if [ -f "$BACKUP_DIR/app-appearance.json" ]; then
-    step "Restoring stock Dolphin and Konsole layouts"
-    python3 "$SRC_DIR/scripts/app-appearance.py" restore
-fi
-python3 "$SRC_DIR/scripts/app-appearance.py" apply-menu
+# 4. Restore only theme-owned legacy application changes. Fresh installs
+# leave native menus, toolbars, tab actions and user profiles untouched.
+python3 "$SRC_DIR/scripts/app-appearance.py" restore || warn "Legacy application layout recovery failed; retry after closing Dolphin and Konsole."
 
 # 5. Ctrl+Shift+Esc opens KDE System Monitor.
 if busctl --user status org.kde.kglobalaccel &>/dev/null; then

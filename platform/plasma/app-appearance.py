@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
-"""Apply reversible Explorer/Terminal appearance without replacing user profiles."""
+"""Restore legacy app layouts; keep application-specific experiments out of normal activation."""
 import argparse
 import hashlib
 import json
 import os
 from pathlib import Path
-import re
-import shutil
 import subprocess
 import xml.etree.ElementTree as ET
 
@@ -198,61 +196,8 @@ def apply():
         write(file, group, key, value)
 
 def apply_native_menu_icons():
-    """Patch only the native Split View menu icon for a verified Konsole version."""
-    executable = shutil.which("konsole")
-    if not executable:
-        return
-    try:
-        result = subprocess.run([executable, "--version"], capture_output=True, text=True,
-                                env={**os.environ, "LC_ALL": "C"}, timeout=10, check=False)
-    except (OSError, subprocess.TimeoutExpired):
-        print("Keeping native Konsole menus: could not determine version.")
-        return
-    if result.returncode or not re.fullmatch(r"konsole 26\.08\.[0-3]", result.stdout.strip()):
-        print("Keeping native Konsole menus: unsupported or unknown version.")
-        return
-
-    state = json.loads(BACKUP.read_text()) if BACKUP.is_file() else {"keys": {}, "files": {}}
-    # These stock XML documents have identical Git blobs in upstream
-    # Konsole v26.08.0 through v26.08.3. Do not raise their XML version:
-    # KXMLGUI must prefer a later upstream version on an app upgrade.
-    for name in ("konsoleui.rc", "sessionui.rc"):
-        relative = "kxmlgui5/konsole/" + name
-        path = DATA / relative
-        if path.is_symlink() or not path.parent.resolve().is_relative_to(DATA.resolve()):
-            print("Keeping managed app file:", path)
-            continue
-        stock = source_file("config/kxmlgui5/konsole/stock-26.08-" + name).read_bytes()
-        old = path.read_bytes() if path.is_file() else None
-        original = stock if old is None else old
-        try:
-            stock_root = ET.fromstring(stock)
-            current_root = ET.fromstring(original)
-        except ET.ParseError:
-            print("Keeping unrecognized Konsole XML:", path)
-            continue
-        if (current_root.tag != stock_root.tag or current_root.get("name") != stock_root.get("name")
-                or current_root.get("version") != stock_root.get("version")):
-            print("Keeping different-version Konsole XML:", path)
-            continue
-        # Preserve the entire XML, including user shortcuts, toolbars,
-        # comments and translation metadata. Do not overwrite custom icons.
-        marker = b'<Menu name="view-split">'
-        if original.count(marker) != 1:
-            continue
-        new = original.replace(marker, b'<Menu name="view-split" icon="view-split-left-right">', 1)
-        record = state["files"].get(relative)
-        if record is None:
-            record = {"original": old.hex() if old is not None else None, "applied": new.hex()}
-            state["files"][relative] = record
-        elif old is not None and old.hex() != record["applied"]:
-            print("Keeping modified Konsole XML:", path)
-            continue
-        record["applied"] = new.hex()
-        save(state)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(new)
-        print("Added native Split View menu icon:", path)
+    """Compatibility entry point: retire the old menu XML override."""
+    restore()
 
 
 def restore():
@@ -261,7 +206,15 @@ def restore():
     state = json.loads(BACKUP.read_text())
     for file, group, key, _ in settings():
         record = state["keys"].get("/".join((file, group, key)))
-        if record and not (CONFIG / file).is_symlink() and read(file, group, key) == record["applied"]:
+        if not record or (CONFIG / file).is_symlink():
+            continue
+        current = read(file, group, key)
+        # Legacy layout application deliberately removed QMainWindow State.
+        # Qt regenerates it from the themed (often hidden) toolbars on exit.
+        # Restore the backed-up native state even when Qt has repopulated it.
+        # Other settings still use the existing compare-before-restore rule.
+        generated_layout_state = key == "State" and record["applied"] == MISSING
+        if current == record["applied"] or generated_layout_state:
             write(file, group, key, record["original"])
     for relative in FILES:
         record = state["files"].get(relative)

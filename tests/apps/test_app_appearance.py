@@ -27,6 +27,43 @@ class AppAppearanceTest(unittest.TestCase):
                 self.values[file, group, key] = value
         app.write = write
 
+    def test_native_activation_does_not_write_application_config(self):
+        original = dict(self.values)
+        path = app.DATA / "kxmlgui5/konsole/konsoleui.rc"
+        path.parent.mkdir(parents=True)
+        path.write_text("<gui name='custom'/>")
+        app.restore()
+        app.apply_native_menu_icons()  # Deprecated activation entry point.
+        self.assertEqual(self.values, original)
+        self.assertEqual(path.read_text(), "<gui name='custom'/>")
+        self.assertFalse(app.BACKUP.exists())
+
+    def test_restore_regenerated_legacy_toolbar_state(self):
+        for file in ("konsolerc", "dolphinrc",
+                     str(app.STATE / "konsolestaterc"), str(app.STATE / "dolphinstaterc")):
+            self.values[file, "MainWindow", "State"] = "native-toolbar-state"
+        original = dict(self.values)
+        app.apply()
+        for file, group, key in original:
+            if key == "State":
+                self.values[file, group, key] = "qt-regenerated-themed-toolbar-state"
+        app.restore()
+        self.assertEqual(self.values, original)
+        self.assertFalse(app.BACKUP.exists())
+
+    def test_restore_legacy_menu_override_without_installing_another(self):
+        relative = "kxmlgui5/konsole/konsoleui.rc"
+        path = app.DATA / relative
+        path.parent.mkdir(parents=True)
+        applied = b"<gui name='konsole'><MenuBar/></gui>"
+        path.write_bytes(applied)
+        app.save({"keys": {}, "files": {
+            relative: {"original": None, "applied": applied.hex()}
+        }})
+        app.apply_native_menu_icons()
+        self.assertFalse(path.exists())
+        self.assertFalse(app.BACKUP.exists())
+
     def test_apply_and_restore(self):
         original = dict(self.values)
         app.apply()

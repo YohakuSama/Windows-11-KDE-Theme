@@ -1183,14 +1183,9 @@ if [ "$upgrading" -eq 0 ]; then
     bash "$ROOT/scripts/theme/switch-mode.sh" --initialize-accent
 fi
 
-if [ "$with_konsole" -eq 1 ] || [ "$with_dolphin" -eq 1 ]; then
-    "$PYTHON" "$ROOT/scripts/app-appearance.py" apply
-else
-    if [ -f "$DATA/windows-modern/backup/app-appearance.json" ]; then
-        "$PYTHON" "$ROOT/scripts/app-appearance.py" restore
-    fi
-    "$PYTHON" "$ROOT/scripts/app-appearance.py" apply-menu
-fi
+# Preserve native Dolphin and Konsole layouts. Recover legacy theme-owned
+# overrides on upgrade without writing any app configuration on a fresh install.
+"$PYTHON" "$ROOT/scripts/app-appearance.py" restore
 # Refresh after artwork and wallpaper installation; retain local materials.
 if ! bash "$ROOT/scripts/theme/switch-mode.sh" --sync-accent; then
     if [ -n "$(kreadconfig6 --file kdeglobals --group WindowsModernAccent --key Palette)" ]; then
