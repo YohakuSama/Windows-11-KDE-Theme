@@ -2431,6 +2431,14 @@
       "source": "e702",
       "sha256": "684db908c1104e765be53324f41307cb69fc6013da581eb0fbb077573936097f"
     },
+    "icons/status/preferences-system-bluetooth-inactive.svg": {
+      "source": "e702",
+      "sha256": "684db908c1104e765be53324f41307cb69fc6013da581eb0fbb077573936097f"
+    },
+    "icons/status/preferences-system-bluetooth-inactive-symbolic.svg": {
+      "source": "e702",
+      "sha256": "684db908c1104e765be53324f41307cb69fc6013da581eb0fbb077573936097f"
+    },
     "icons/status/audio-volume-off.svg": {
       "source": "e992",
       "sha256": "81363bee24e9133daeb4e543f12d83d411c3cdb81df0bda28dad9fe118287380"
@@ -2524,6 +2532,22 @@
       "sha256": "ac344f3bc920f252a69680a1669376e40107a60e644d8f868dd001ad1b9d9adb"
     },
     "icons/actions/audio-volume-symbolic.svg": {
+      "source": "e995",
+      "sha256": "ac344f3bc920f252a69680a1669376e40107a60e644d8f868dd001ad1b9d9adb"
+    },
+    "icons/status/audio-volume-high-warning.svg": {
+      "source": "e995",
+      "sha256": "ac344f3bc920f252a69680a1669376e40107a60e644d8f868dd001ad1b9d9adb"
+    },
+    "icons/status/audio-volume-high-warning-symbolic.svg": {
+      "source": "e995",
+      "sha256": "ac344f3bc920f252a69680a1669376e40107a60e644d8f868dd001ad1b9d9adb"
+    },
+    "icons/status/audio-volume-high-danger.svg": {
+      "source": "e995",
+      "sha256": "ac344f3bc920f252a69680a1669376e40107a60e644d8f868dd001ad1b9d9adb"
+    },
+    "icons/status/audio-volume-high-danger-symbolic.svg": {
       "source": "e995",
       "sha256": "ac344f3bc920f252a69680a1669376e40107a60e644d8f868dd001ad1b9d9adb"
     },
@@ -8384,7 +8408,7 @@
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     }
   },
-  "icon_names": 1759,
+  "icon_names": 1765,
   "icon_light_names": 17,
   "font_files": 21,
   "wallpaper_images": 22,
@@ -11390,6 +11414,6 @@
       ]
     }
   },
-  "mapping_sha256": "278e77819e77b3dde95ca26bd897fe643b2d0368c7ec571cb4b591943c77dbfa",
+  "mapping_sha256": "1801541b78599b6442d862d7cb1dfb10eb8c9b9861b6020d1b2db9d5e1c55d79",
   "importer_sha256": "c9dbaef3f58c302857e7a51d6d5dd3f7d3a81db734b4c54945fdc737d3852e86"
 }

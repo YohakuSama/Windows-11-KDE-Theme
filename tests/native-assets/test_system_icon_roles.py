@@ -9,6 +9,25 @@ MAPPING = json.loads((ROOT / 'scripts/native-assets-map.json').read_text(encodin
 
 
 class SystemIconRolesTests(unittest.TestCase):
+    def test_osd_aliases_use_verified_native_glyphs(self):
+        import hashlib
+        manifest = json.loads((ROOT / 'native-assets/core/manifest.json').read_text())
+        for glyph, source, aliases in (
+                ('e995', 'audio-volume-high', ('audio-volume-high-warning', 'audio-volume-high-danger')),
+                ('e702', 'network-bluetooth-inactive', ('preferences-system-bluetooth-inactive',))):
+            source_path = f'icons/status/{source}.svg'
+            source_data = (ROOT / 'native-assets/core' / source_path).read_bytes()
+            for alias in aliases:
+                for suffix in ('', '-symbolic'):
+                    role = f'status/{alias}{suffix}'
+                    with self.subTest(role=role):
+                        self.assertIn(role, MAPPING['icons'][glyph].split())
+                        path = f'icons/{role}.svg'
+                        self.assertEqual((ROOT / 'native-assets/core' / path).read_bytes(), source_data)
+                        self.assertEqual(manifest['outputs'][path]['source'], glyph)
+                        self.assertEqual(manifest['outputs'][path]['sha256'],
+                                         hashlib.sha256(source_data).hexdigest())
+
     def test_unique_output_paths(self):
         targets = [path for names in MAPPING['icons'].values() for path in names.split()]
         self.assertEqual(len(targets), len(set(targets)))
