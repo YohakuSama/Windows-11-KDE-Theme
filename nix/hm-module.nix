@@ -177,7 +177,7 @@ in
           done
           for variant in dark light; do
             dt="$wm_data/plasma/desktoptheme/Windows-modern-$variant"
-            for role in dialogs/background.svg widgets/panel-background.svg; do
+            for role in dialogs/background.svg widgets/panel-background.svg widgets/tooltip.svg; do
               for sub in "" translucent/; do
                 [ -f "$dt/$sub$role" ] && cp -f "$dt/solid/$role" "$dt/$sub$role"
               done

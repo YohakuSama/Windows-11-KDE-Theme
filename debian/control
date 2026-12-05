@@ -55,26 +55,26 @@ Depends:
  ${misc:Depends},
  ${shlibs:Depends},
  bash,
+ bluedevil,
  hicolor-icon-theme,
  kwin-wayland | kwin-x11 | kwin,
  libkf6config-bin | kf6-kconfig,
  plasma-desktop,
+ plasma-nm,
+ plasma-pa,
  plasma-workspace,
+ powerdevil,
  python3,
  python3-fonttools,
  python3-gi,
  python3-pil,
  qml6-module-org-kde-kirigami | kf6-kirigami,
- qml6-module-qt5compat-graphicaleffects | qt6-5compat
+ qml6-module-qt5compat-graphicaleffects | qt6-5compat,
+ qt6-style-kvantum | kvantum
 Recommends:
- bluedevil,
  haruna,
  kde-spectacle | spectacle,
- kwrite,
- plasma-nm,
- plasma-pa,
- powerdevil,
- qt6-style-kvantum | kvantum
+ kwrite
 Conflicts:
  windows-modern-kde-theme
 Description: Complete Windows 11 26H2 global theme and shell suite for KDE Plasma 6

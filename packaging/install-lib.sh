@@ -232,9 +232,9 @@ EOF
 # Usage: install_native_cpp_plugin <component> <plugin_id> <subdir> [--hash-so]
 install_native_cpp_plugin() {
     local component="$1" plugin_id="$2" subdir="$3" hash_so="${4:-}"
-    prepare_module_sources
+    prepare_module_sources || return 1
     local tmp_stage
-    tmp_stage="$(mktemp -d)"
+    tmp_stage="$(mktemp -d)" || return 1
     local built_so="$tmp_stage/$plugin_id.so"
     if ! fetch_prebuilt_plugin "$plugin_id" "$built_so"; then
         if ! command -v cmake &>/dev/null; then
@@ -261,14 +261,25 @@ install_native_cpp_plugin() {
         fi
     fi
     dst_dir="$base_plug_dir/$subdir"
-    mkdir -p "$dst_dir"
+    if ! mkdir -p "$dst_dir"; then
+        rm -rf -- "$tmp_stage"
+        return 1
+    fi
     if [ "$hash_so" = "--hash-so" ]; then
         local h16
-        h16="$(sha256sum "$built_so" | cut -c1-16)"
-        rm -f "$dst_dir/${plugin_id}"*.so
+        h16="$(sha256sum "$built_so" | cut -c1-16)" || { rm -rf -- "$tmp_stage"; return 1; }
         dst_name="${plugin_id}_${h16}.so"
     fi
-    install -Dm755 "$built_so" "$dst_dir/$dst_name"
+    if ! install -Dm755 "$built_so" "$dst_dir/$dst_name"; then
+        rm -rf -- "$tmp_stage"
+        return 1
+    fi
+    if [ "$hash_so" = "--hash-so" ]; then
+        local old_so
+        for old_so in "$dst_dir/${plugin_id}"*.so; do
+            [ "$old_so" = "$dst_dir/$dst_name" ] || rm -f -- "$old_so" || { rm -rf -- "$tmp_stage"; return 1; }
+        done
+    fi
     rm -rf -- "$tmp_stage"
     ensure_user_qt_plugin_env
 }

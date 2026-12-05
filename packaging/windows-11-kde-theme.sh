@@ -1085,16 +1085,20 @@ cmd_deactivate() {
 cmd_restore() {
     require_non_root restore "$@"
     load_backup_lib
-    local target_id="${1:-}"
+    local target_id undo
+    target_id="$(wm_restore_id "${1:-}")" || return 1
     info "Restoring saved KDE Plasma configuration..."
     stop_plasmashell_safe
+    trap 'start_plasmashell_safe' EXIT
+    undo="$(snapshot_configs "before restoring $target_id" "$target_id")" || return 1
     remove_user_theme_overlays
     remove_nix_session
-    restore_backup_snapshot "$target_id"
+    restore_backup_snapshot "$target_id" "$undo"
     write_user_state false "dark"
     purge_user_caches
     reconfigure_kwin_safe
     start_plasmashell_safe
+    trap - EXIT
     info "Original KDE Plasma desktop configuration restored."
 }
 

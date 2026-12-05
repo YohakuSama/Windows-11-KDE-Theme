@@ -777,8 +777,8 @@ export GI_TYPELIB_PATH
 "$PYTHON" "$ROOT/scripts/check-startmenu-keys.py"
 prefix="$(cat "$PROFILE/wm-qt-plugin-prefix")"
 # The runtime is a symlinkJoin of Plasma, Qt and every plugin dependency.
-# Expose only our four custom plugins through QT_PLUGIN_PATH so Qt does not
-# discover competing QPA/style plugins from unrelated dependency closures.
+# Expose only our four custom plugins and the selected Kvantum style.
+# Never expose competing QPA/style plugins from unrelated dependencies.
 plugin="$BUILD_DIR/custom-qt-plugins"
 mkdir -p "$plugin/plasma/applets" "$plugin/plasma/containmentactions" "$plugin/kwin/effects/plugins"
 for relative_plugin in \
@@ -793,6 +793,17 @@ for relative_plugin in \
     }
     ln -s "$source_plugin" "$plugin/$relative_plugin"
 done
+mkdir -p "$plugin/styles"
+kvantum_style_found=0
+for style in "$PROFILE/$prefix/styles/"*kvantum*.so; do
+    [ -f "$style" ] || continue
+    ln -s "$style" "$plugin/styles/$(basename "$style")"
+    kvantum_style_found=1
+done
+[ "$kvantum_style_found" -eq 1 ] || {
+    echo "Kvantum runtime style plugin is missing." >&2
+    exit 1
+}
 kvantum_reload="$(cat "$PROFILE/wm-kvantum-reload")"
 case "$kvantum_reload" in
     live-reload:1.1.9) printf 'Kvantum 测试运行时：1.1.9 实时重载补丁\n' ;;

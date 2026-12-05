@@ -221,7 +221,12 @@ uninstall_component() {
             # Never delete /usr/share/plasma/plasmoids/org.kde.plasma.icontasks:
             # it belongs to the official plasma-desktop package.
             rm_path "$(detect_systray_so_dir)/org.kde.windowsmodern.icontasks.so"
-            rm_path "$(detect_systray_so_dir)/org.kde.plasma.icontasks.so"
+            # The old fork used KDE's ID; never delete an unidentified system plugin.
+            legacy_tasks_so="$(detect_systray_so_dir)/org.kde.plasma.icontasks.so"
+            if [ -f "$legacy_tasks_so" ] && grep -aFq requestAppearanceSync "$legacy_tasks_so" &&
+               grep -aFq normalizedPanelIcon "$legacy_tasks_so"; then
+                rm_path "$legacy_tasks_so"
+            fi
             restore_backup "/var/lib/windows-modern/backup/plasmoids/org.kde.plasma.icontasks" \
                            "/usr/share/plasma/plasmoids/org.kde.plasma.icontasks"
             rm_path "$HOME/.local/share/plasma/plasmoids/org.kde.windowsmodern.icontasks"

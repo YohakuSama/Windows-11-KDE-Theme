@@ -149,9 +149,7 @@ def ensure_materialized_root(src_root: Path, build_dir: Path) -> Path:
         return src_root
 
     mat_root = build_dir / "materialized-src"
-    if (mat_root / ".wm-materialized-ok").is_file():
-        return mat_root
-
+    # A previous staging run may contain generated files from older sources.
     _info(f"Materializing canonical sources into {mat_root}")
     if mat_root.exists():
         shutil.rmtree(mat_root)
@@ -180,7 +178,6 @@ def ensure_materialized_root(src_root: Path, build_dir: Path) -> Path:
         (mat_root / "native-assets").symlink_to(src_root / "native-assets")
 
     _run([sys.executable, "-I", str(mat_root / "scripts/materialize-modules.py"), "--write"], cwd=mat_root)
-    (mat_root / ".wm-materialized-ok").write_text("ok\n", encoding="utf-8")
     return mat_root
 
 

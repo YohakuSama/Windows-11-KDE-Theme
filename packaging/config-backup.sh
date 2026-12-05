@@ -26,9 +26,9 @@ WM_BACKUP_CONFIG=(
     gtk-4.0/settings.ini xsettingsd/xsettingsd.conf mimeapps.list
     plasmanotifyrc plasma_workspace.notifyrc spectaclerc dolphinrc konsolerc konsolestaterc
     fontconfig/conf.d/25-windows-modern-typography.conf
-    environment.d/25-windows-modern-typography.conf
+    environment.d/25-windows-modern-typography.conf environment.d/90-windows-modern-plugins.conf
 )
-WM_BACKUP_DATA=(kxmlgui5/dolphin/dolphinui.rc kxmlgui5/konsole/konsoleui.rc
+WM_BACKUP_DATA=(kxmlgui5/dolphin/dolphinui.rc kxmlgui5/konsole/konsoleui.rc kxmlgui5/konsole/sessionui.rc
     konsole/WindowsModern.profile konsole/WindowsModern-tabs.css
     windows-modern/backup/app-appearance.json
     color-schemes/WindowsModernDark.colors color-schemes/WindowsModernLight.colors
@@ -77,9 +77,9 @@ _wm_already_applied() {
         "$(_wm_config_home)/plasma-org.kde.plasma.desktop-appletsrc"
 }
 
-# snapshot_configs REASON — prints the snapshot id (or the unchanged one).
+# snapshot_configs REASON [PROTECTED_ID] — prints the snapshot id (or the unchanged one).
 snapshot_configs() {
-    local reason="${1:-}" id dir prev first=true already=false
+    local reason="${1:-}" protected_id="${2:-}" id dir prev first=true already=false
     [ "${UID:-$(id -u)}" -eq 0 ] && return 0
     mkdir -p "$WM_BACKUPS" || return 1
     [ -n "$(wm_backup_ids)" ] && first=false
@@ -87,19 +87,27 @@ snapshot_configs() {
     id="$(date +%Y-%m-%dT%H-%M-%S)"
     while [ -e "$WM_BACKUPS/$id" ]; do sleep 1; id="$(date +%Y-%m-%dT%H-%M-%S)"; done
     dir="$WM_BACKUPS/$id"
-    mkdir -p "$dir/config" "$dir/data"
+    mkdir -p "$dir/config" "$dir/data" || return 1
 
     local present=() absent=() f
     for f in "${WM_BACKUP_CONFIG[@]}"; do
         if [ -e "$(_wm_config_home)/$f" ]; then
-            (cd "$(_wm_config_home)" && cp -a --parents "$f" "$dir/config/") && present+=("config/$f")
+            if ! (cd "$(_wm_config_home)" && cp -a --parents "$f" "$dir/config/"); then
+                rm -rf "$dir"
+                return 1
+            fi
+            present+=("config/$f")
         else
             absent+=("config/$f")
         fi
     done
     for f in "${WM_BACKUP_DATA[@]}"; do
         if [ -e "$(_wm_data_home)/$f" ]; then
-            (cd "$(_wm_data_home)" && cp -a --parents "$f" "$dir/data/") && present+=("data/$f")
+            if ! (cd "$(_wm_data_home)" && cp -a --parents "$f" "$dir/data/"); then
+                rm -rf "$dir"
+                return 1
+            fi
+            present+=("data/$f")
         else
             absent+=("data/$f")
         fi
@@ -123,7 +131,7 @@ snapshot_configs() {
     plasma="$(plasmashell --version 2>/dev/null | awk '{print $2}')"
     list_present="$(for f in "${present[@]}"; do _wm_json_string "$f"; echo; done | paste -sd, -)"
     list_absent="$(for f in "${absent[@]}"; do _wm_json_string "$f"; echo; done | paste -sd, -)"
-    cat > "$dir/manifest.json" <<EOF
+    cat > "$dir/manifest.json" <<EOF || { rm -rf "$dir"; return 1; }
 {
   "id": $(_wm_json_string "$id"),
   "created": $(_wm_json_string "$(date --iso-8601=seconds)"),
@@ -137,16 +145,17 @@ snapshot_configs() {
 }
 EOF
     chmod -R a-w "$dir/config" "$dir/data" 2>/dev/null || true
-    _wm_prune_backups
+    _wm_prune_backups "$protected_id"
     echo "$id"
 }
 
 # Keep the first snapshot ever and the newest WM_BACKUP_KEEP.
 _wm_prune_backups() {
-    local ids=() i
+    local ids=() i protected_id="${1:-}"
     mapfile -t ids < <(wm_backup_ids)
     [ "${#ids[@]}" -gt $((WM_BACKUP_KEEP + 1)) ] || return 0
     for ((i = 1; i < ${#ids[@]} - WM_BACKUP_KEEP; i++)); do
+        [ "${ids[$i]}" != "$protected_id" ] || continue
         chmod -R u+w "$WM_BACKUPS/${ids[$i]}" 2>/dev/null || true
         rm -rf "${WM_BACKUPS:?}/${ids[$i]}"
     done
@@ -180,16 +189,29 @@ list_backups() {
     done
 }
 
-# restore_backup_snapshot [ID] — default: the snapshot from before Windows Modern.
-restore_backup_snapshot() {
-    local id="${1:-}" dir m f undo
+# Resolve and validate the requested snapshot before changing the live desktop.
+wm_restore_id() {
+    local id="${1:-}"
     if [ -z "$id" ]; then
         id="$(wm_backup_original)" || { echo "No snapshot from before Windows Modern; pick one: ./uninstall.sh --list-backups" >&2; return 1; }
     fi
-    dir="$WM_BACKUPS/$id"; m="$dir/manifest.json"
-    [ -f "$m" ] || { echo "No such backup: $id" >&2; return 1; }
+    if [[ ! "$id" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}$ ]] ||
+       [ ! -f "$WM_BACKUPS/$id/manifest.json" ]; then
+        echo "No such backup: $id" >&2
+        return 1
+    fi
+    printf '%s\n' "$id"
+}
 
-    undo="$(snapshot_configs "before restoring $id")" || return 1
+# restore_backup_snapshot [ID] [UNDO_ID] — default: the original snapshot.
+restore_backup_snapshot() {
+    local id dir m f undo="${2:-}"
+    id="$(wm_restore_id "${1:-}")" || return 1
+    dir="$WM_BACKUPS/$id"; m="$dir/manifest.json"
+
+    if [ -z "$undo" ]; then
+        undo="$(snapshot_configs "before restoring $id" "$id")" || return 1
+    fi
     echo "Current settings saved as $undo (restore it to undo)."
 
     # Older snapshots contain kdeglobals but not the now-mutable scheme

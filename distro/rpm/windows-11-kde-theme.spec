@@ -70,12 +70,12 @@ Requires:       python3-gobject
 Requires:       python3-pillow
 Requires:       qt6-qt5compat
 Requires:       qt6-qtsvg
-Recommends:     bluedevil
+Requires:       bluedevil
 Recommends:     haruna
 Recommends:     kwrite
-Recommends:     plasma-nm
-Recommends:     plasma-pa
-Recommends:     powerdevil
+Requires:       plasma-nm
+Requires:       plasma-pa
+Requires:       powerdevil
 Recommends:     spectacle
 %endif
 
@@ -104,12 +104,12 @@ Requires:       python3
 Requires:       python3-Pillow
 Requires:       python3-fonttools
 Requires:       python3-gobject
-Recommends:     bluedevil6
+Requires:       bluedevil6
 Recommends:     haruna
 Recommends:     kwrite
-Recommends:     plasma6-nm
-Recommends:     plasma6-pa
-Recommends:     powerdevil6
+Requires:       plasma6-nm
+Requires:       plasma6-pa
+Requires:       powerdevil6
 Recommends:     spectacle
 %endif
 

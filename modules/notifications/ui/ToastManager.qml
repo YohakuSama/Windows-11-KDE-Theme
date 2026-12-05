@@ -131,7 +131,7 @@ Item {
         showAddedDuringInhibition: false
         ignoreBlacklistDuringInhibition: false
         sortMode: NotificationManager.Notifications.SortByDate
-        // Oldest creation/update time first, without urgency buckets.
+        // Oldest creation time first, without urgency buckets.
         sortOrder: Qt.AscendingOrder
         groupMode: NotificationManager.Notifications.GroupDisabled
         window: toastHost.anchorItem ? toastHost.anchorItem.Window.window : null
