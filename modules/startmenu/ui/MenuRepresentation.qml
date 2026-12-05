@@ -870,15 +870,27 @@ Item {
 
                                 PlasmaComponents3.Button {
                                     id: viewSelector
-                                    Layout.preferredWidth: Math.max(132, implicitWidth)
                                     Layout.preferredHeight: 30
                                     readonly property var modes: [i18n("List"), i18n("Grid"), i18n("Category")]
+                                    // Fit all translated labels once, not the current
+                                    // label or an arbitrary minimum width. The arrow
+                                    // and right edge stay fixed across mode changes.
+                                    readonly property real widestLabel: Math.max(...modes.map(mode =>
+                                        selectorFont.advanceWidth(i18n("View: %1", mode))))
+                                    leftPadding: 8
+                                    rightPadding: 8
+                                    Layout.minimumWidth: 0
+                                    Layout.preferredWidth: Math.ceil(widestLabel) + leftPadding + rightPadding + 6 + 12
+                                    Layout.maximumWidth: Layout.preferredWidth
                                     text: i18n("View: %1", modes[Plasmoid.configuration.allAppsViewMode] || modes[0])
+                                    FontMetrics { id: selectorFont; font: viewSelector.font }
                                     contentItem: RowLayout {
                                         spacing: 6
                                         PlasmaComponents3.Label {
                                             Layout.fillWidth: true
                                             text: viewSelector.text
+                                            font: viewSelector.font
+                                            Layout.minimumWidth: 0
                                             textFormat: Text.PlainText
                                             elide: Text.ElideRight
                                             horizontalAlignment: viewSelector.LayoutMirroring.enabled ? Text.AlignLeft : Text.AlignRight
@@ -895,7 +907,9 @@ Item {
                                     background: Rectangle {
                                         radius: ControlMetrics.controlCornerRadius
                                         color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g,
-                                            Kirigami.Theme.textColor.b, viewSelector.hovered || viewSelector.activeFocus ? 0.06 : 0)
+                                            Kirigami.Theme.textColor.b, viewSelector.down ? 0.12
+                                                : (viewSelector.hovered || viewSelector.visualFocus
+                                                    || (modeMenu.visible && modeMenu.anchorItem === viewSelector)) ? 0.06 : 0)
                                     }
                                     onClicked: modeMenu.openAt(viewSelector)
 

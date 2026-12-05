@@ -54,6 +54,40 @@ Item {
             tryCompare(menu, "currentMode", 2);
             compare(changed.count, 2);
         }
+        function test_hoverAndKeyboardKeepOneHighlightedRow() {
+            menu.currentMode = 1;
+            menu.openAt(anchor);
+            tryCompare(menu, "opened", true);
+            const rows = [0, 1, 2].map(i => menu.contentItem.itemAtIndex(i));
+            verify(rows.every(row => row !== null));
+            const positions = rows.map(row => row.y);
+            mouseMove(rows[0], rows[0].width / 2, rows[0].height / 2);
+            tryCompare(rows[0], "rowHighlighted", true);
+            compare(rows[1].rowHighlighted, false);
+            keyClick(Qt.Key_Down);
+            tryCompare(menu.contentItem, "currentIndex", 2);
+            tryCompare(rows[2], "rowHighlighted", true);
+            compare(rows[0].rowHighlighted, false);
+            for (let i = 0; i < rows.length; ++i)
+                compare(rows[i].y, positions[i]);
+            keyClick(Qt.Key_Return);
+            tryCompare(menu, "opened", false);
+            compare(changed.count, 1);
+            compare(menu.currentMode, 0);
+        }
+        function test_repeatedChoicesDoNotLeaveOldPopupVisible() {
+            const order = [2, 1, 0, 2, 1, 0];
+            for (let i = 0; i < order.length; ++i) {
+                menu.openAt(anchor);
+                tryCompare(menu, "opened", true);
+                compare(menu.opacity, 1);
+                menu.choose(order[i]);
+                tryCompare(menu, "visible", false);
+                compare(menu.currentMode, order[i]);
+                compare(changed.count, i + 1);
+                compare(menu.pendingMode, -1);
+            }
+        }
         function test_bottomEdgeAndEscape() {
             anchor.y = 470;
             menu.openAt(anchor);

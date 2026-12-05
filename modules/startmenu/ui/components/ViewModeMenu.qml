@@ -4,7 +4,6 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import "../code/startMenuMetrics.js" as Metrics
-import "../code/controlMetrics.js" as ControlMetrics
 
 QQC2.Popup {
     id: menu
@@ -55,11 +54,15 @@ QQC2.Popup {
         open();
     }
     function choose(mode) {
+        if (!opened || pendingMode >= 0 || mode < 0 || mode >= modes.length)
+            return;
         pendingMode = mode;
         close();
     }
     onOpened: if (list.count > 0) {
+        list.keyboardNavigation = !!menu.anchorItem && !!menu.anchorItem.visualFocus;
         list.currentIndex = Math.max(0, list.count - 1 - currentMode);
+        list.positionViewAtIndex(list.currentIndex, ListView.Contain);
         list.forceActiveFocus();
     }
     onClosed: {
@@ -79,25 +82,11 @@ QQC2.Popup {
         function onVisibleChanged() { if (!menu.anchorItem?.visible) menu.close(); }
     }
 
-    // A view selection replaces the underlying scroller. Finish the menu
-    // immediately in that path so no old menu is composited over the new view.
-    // Ordinary open/dismiss still uses a short opacity transition.
-    enter: Transition {
-        NumberAnimation {
-            property: "opacity"
-            from: 0
-            to: 1
-            duration: Kirigami.Units.shortDuration > 0 ? ControlMetrics.controlFasterDuration : 0
-        }
-    }
-    exit: Transition {
-        NumberAnimation {
-            property: "opacity"
-            to: 0
-            duration: menu.pendingMode >= 0 || Kirigami.Units.shortDuration <= 0
-                ? 0 : ControlMetrics.controlFasterDuration
-        }
-    }
+    // The three-row selector must not leave a partially transparent menu
+    // over a replacement header during repeated open/choose/close cycles.
+    // Keep its geometry and opacity stable, including the disabled-animation path.
+    enter: Transition {}
+    exit: Transition {}
 
     background: StartMenuBackground {}
 
@@ -105,10 +94,36 @@ QQC2.Popup {
         id: list
         clip: true
         model: menu.modes.length
-        keyNavigationEnabled: true
+        interactive: contentHeight > height
+        keyNavigationEnabled: false
         boundsBehavior: Flickable.StopAtBounds
-        Keys.onReturnPressed: if (currentIndex >= 0) menu.choose(count - 1 - currentIndex)
-        Keys.onEnterPressed: if (currentIndex >= 0) menu.choose(count - 1 - currentIndex)
+        property bool keyboardNavigation: false
+        Keys.onPressed: event => {
+            switch (event.key) {
+            case Qt.Key_Up:
+            case Qt.Key_Down:
+            case Qt.Key_Home:
+            case Qt.Key_End:
+                if (count > 0) {
+                    keyboardNavigation = true;
+                    const delta = event.key === Qt.Key_Up ? -1 : 1;
+                    currentIndex = event.key === Qt.Key_Home ? 0
+                        : event.key === Qt.Key_End ? count - 1
+                        : Math.max(0, Math.min(count - 1, currentIndex + delta));
+                    positionViewAtIndex(currentIndex, ListView.Contain);
+                }
+                break;
+            case Qt.Key_Return:
+            case Qt.Key_Enter:
+            case Qt.Key_Space:
+                if (!event.isAutoRepeat && currentIndex >= 0)
+                    menu.choose(count - 1 - currentIndex);
+                break;
+            default:
+                return;
+            }
+            event.accepted = true;
+        }
         delegate: QQC2.ItemDelegate {
             id: entry
             required property int index
@@ -117,6 +132,16 @@ QQC2.Popup {
             width: ListView.view.width
             height: menu.rowExtent
             text: menu.modes[mode]
+            focusPolicy: Qt.NoFocus
+            hoverEnabled: true
+            leftPadding: Metrics.menuInset + 2
+            rightPadding: Metrics.menuInset + 2
+            topPadding: 0
+            bottomPadding: 0
+            readonly property bool rowHighlighted: list.keyboardNavigation
+                ? (entry.ListView.isCurrentItem && list.activeFocus)
+                : entry.hovered
+            onHoveredChanged: if (hovered) list.keyboardNavigation = false
             contentItem: RowLayout {
                 spacing: Metrics.viewModeMenuIconGap
                 Item {
@@ -131,6 +156,7 @@ QQC2.Popup {
                 }
                 QQC2.Label {
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     text: entry.text
                     textFormat: Text.PlainText
                     font: metrics.font
@@ -142,7 +168,7 @@ QQC2.Popup {
                 radius: Metrics.menuRowRadius
                 color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g,
                     Kirigami.Theme.textColor.b, entry.down ? 0.12
-                        : entry.hovered || (entry.ListView.isCurrentItem && list.activeFocus) ? 0.08 : 0)
+                        : entry.rowHighlighted ? 0.08 : 0)
             }
             onClicked: menu.choose(mode)
         }
