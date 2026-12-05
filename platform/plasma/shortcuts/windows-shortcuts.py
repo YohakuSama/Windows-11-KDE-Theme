@@ -267,6 +267,7 @@ def run_apply(dry_run=False):
         if attempt < 19:
             time.sleep(0.5)
     if native:
+        print("  Win+R: themed Run action unavailable; using native KRunner", file=sys.stderr)
         return bind_native_shortcut(ga, native, "Meta+R", "Win+R", dry_run)
     print("  Win+R: no registered Run action found", file=sys.stderr)
     return 1
@@ -300,8 +301,10 @@ def clipboard_release(dry_run=False):
 
 def clipboard_apply(dry_run=False):
     ga = GlobalAccel()
-    # Plasma starts Klipper asynchronously when loading the native clipboard
-    # applet. Do not register an invented action when that backend is absent.
+    # Klipper may become ready before our tray representation registers its
+    # own action. Wait for both, instead of binding the native popup as soon
+    # as Klipper starts. Only use the native fallback after the bounded wait.
+    aid = None
     for attempt in range(20):
         service = subprocess.run(["busctl", "--user", "status", "org.kde.klipper"],
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -310,9 +313,11 @@ def clipboard_apply(dry_run=False):
             themed = themed_clipboard_target(ga)
             if themed:
                 return bind_themed_clipboard(ga, themed, aid, dry_run)
-            return bind_clipboard(ga, aid, dry_run)
         if attempt < 19:
             time.sleep(0.5)
+    if aid:
+        print("  Win+V: themed clipboard action unavailable; using native Klipper", file=sys.stderr)
+        return bind_clipboard(ga, aid, dry_run)
     print("  Native Klipper service or its clipboard history action is unavailable", file=sys.stderr)
     return 1
 

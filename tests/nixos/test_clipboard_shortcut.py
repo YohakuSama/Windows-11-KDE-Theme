@@ -97,6 +97,35 @@ class MultiAccel:
 
 
 class ThemedClipboardShortcutTests(TestCase):
+    def test_waits_for_themed_action_after_klipper_is_ready(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(shortcuts, "BACKUP", Path(d) / "shortcuts.json"):
+            key = shortcuts.parse("Meta+V")
+            other = shortcuts.parse("Ctrl+Alt+V")
+            ga = MultiAccel([other, key])
+            with patch.object(shortcuts, "GlobalAccel", return_value=ga), \
+                 patch.object(shortcuts.subprocess, "run") as service, \
+                 patch.object(shortcuts, "themed_clipboard_target", side_effect=[None, None, ga.themed]), \
+                 patch.object(shortcuts.time, "sleep") as sleep:
+                service.return_value.returncode = 0
+                self.assertEqual(shortcuts.clipboard_apply(), 0)
+                self.assertEqual(sleep.call_count, 2)
+            self.assertEqual(ga.keys(ga.native), [other])
+            self.assertEqual(ga.keys(ga.themed), [key])
+
+    def test_native_fallback_only_after_registration_wait(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(shortcuts, "BACKUP", Path(d) / "shortcuts.json"):
+            key = shortcuts.parse("Meta+V")
+            ga = MultiAccel()
+            with patch.object(shortcuts, "GlobalAccel", return_value=ga), \
+                 patch.object(shortcuts.subprocess, "run") as service, \
+                 patch.object(shortcuts, "themed_clipboard_target", return_value=None), \
+                 patch.object(shortcuts.time, "sleep") as sleep:
+                service.return_value.returncode = 0
+                self.assertEqual(shortcuts.clipboard_apply(), 0)
+                self.assertEqual(sleep.call_count, 19)
+            self.assertEqual(ga.keys(ga.native), [key])
+            self.assertEqual(ga.keys(ga.themed), [])
+
     def test_migration_and_restore_preserves_other_native_keys(self):
         with tempfile.TemporaryDirectory() as d, patch.object(shortcuts, "BACKUP", Path(d) / "shortcuts.json"):
             key = shortcuts.parse("Meta+V")

@@ -803,12 +803,31 @@ apply_kde_core_config() {
         bash "$switch_script" --initialize-accent >/dev/null 2>&1 || true
     fi
 
-    if kglobalaccel_running && [ -f "$SCRIPTS_DIR/windows-shortcuts.py" ]; then
-        python3 -I "$SCRIPTS_DIR/windows-shortcuts.py" apply --group shortcuts >/dev/null 2>&1 || true
-        python3 -I "$SCRIPTS_DIR/windows-shortcuts.py" apply --group apps >/dev/null 2>&1 || true
-        python3 -I "$SCRIPTS_DIR/windows-shortcuts.py" clipboard-apply >/dev/null 2>&1 || true
-        python3 -I "$SCRIPTS_DIR/windows-shortcuts.py" run-apply >/dev/null 2>&1 || true
+    # Release competing global bindings and write applet shortcuts while
+    # Plasma is stopped, before it reads the panel configuration again.
+    if [ -f "$SCRIPTS_DIR/windows-shortcuts.py" ]; then
+        if kglobalaccel_running; then
+            python3 -I "$SCRIPTS_DIR/windows-shortcuts.py" apply --group shortcuts >/dev/null || warn "Some global shortcuts could not be set."
+            python3 -I "$SCRIPTS_DIR/windows-shortcuts.py" apply --group apps >/dev/null || warn "Some application shortcuts could not be set."
+        fi
+        if [ -f "$CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" ]; then
+            python3 -I "$SCRIPTS_DIR/windows-shortcuts.py" tray-apply >/dev/null || warn "Panel shortcuts could not be set."
+        fi
     fi
+}
+
+apply_live_shell_shortcuts() {
+    # Win+V and Win+R depend on the custom tray's registered runtime actions.
+    # Run only after starting the new shell, never during offline staging.
+    if [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+        return 0
+    fi
+    if ! kglobalaccel_running || [ ! -f "$SCRIPTS_DIR/windows-shortcuts.py" ]; then
+        warn "Shell shortcut registration is unavailable; run '$SELF_NAME upgrade' in the Plasma session."
+        return 0
+    fi
+    python3 -I "$SCRIPTS_DIR/windows-shortcuts.py" clipboard-apply >/dev/null || warn "Win+V shortcut could not be migrated."
+    python3 -I "$SCRIPTS_DIR/windows-shortcuts.py" run-apply >/dev/null || warn "Win+R shortcut could not be migrated."
 }
 
 write_user_state() {
@@ -852,6 +871,9 @@ current_mode() {
 }
 
 remove_user_theme_overlays() {
+    if [ -n "$SCRIPTS_DIR" ] && [ -f "$SCRIPTS_DIR/windows-shortcuts.py" ]; then
+        python3 -I "$SCRIPTS_DIR/windows-shortcuts.py" tray-restore >/dev/null || warn "Original panel shortcuts could not be restored."
+    fi
     if kglobalaccel_running && [ -n "$SCRIPTS_DIR" ] && [ -f "$SCRIPTS_DIR/windows-shortcuts.py" ]; then
         python3 -I "$SCRIPTS_DIR/windows-shortcuts.py" restore --group shortcuts >/dev/null 2>&1 || true
         python3 -I "$SCRIPTS_DIR/windows-shortcuts.py" restore --group apps >/dev/null 2>&1 || true
@@ -926,6 +948,7 @@ cmd_apply() {
     purge_user_caches
     reconfigure_kwin_safe
     start_plasmashell_safe
+    apply_live_shell_shortcuts
 
     info "Windows 11 KDE Theme (${mode}) is active."
     step "Switch mode: KDE System Settings > Colors > Windows 11 Light or Dark"
@@ -960,6 +983,7 @@ cmd_upgrade() {
     reconfigure_kwin_safe
 
     start_plasmashell_safe
+    apply_live_shell_shortcuts
     info "User configuration synchronized with package v${WM_PACKAGE_VERSION}."
     [ "$INSTALL_SCOPE" != nix ] || step "Log out and back in to reload native Qt and KWin plugins."
 }
