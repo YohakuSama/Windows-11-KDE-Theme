@@ -5,9 +5,27 @@ buttons, borders, corners and shadows, together with global Kvantum, colors
 and icon themes. Dolphin and Konsole retain their native menus, toolbars,
 tab creation, split views, shortcuts and profiles. Activation and upgrades
 recover recorded legacy layouts, including Qt-regenerated toolbar state.
-For verified Konsole 26.08.0–26.08.3 stock XML only, add the existing
-Split View icon without changing its XML version or any other bytes.
-User-edited XML and other Konsole versions are left alone. The experiments
+For verified Konsole 26.08.0–26.08.3 and 26.12.0 stock XML only, add
+the Split View and Reset Font Size icons through native KXMLGUI menu and
+ActionProperties declarations. The 26.12.0 stock files match the reviewed
+26.08 files byte for byte. No shortcuts, action callbacks, toolbar layouts
+or XML version numbers are changed. User-edited XML and other Konsole
+versions are left alone.
+
+Windows artwork remains the primary icon theme. KDE-specific functions
+without a matching Windows role keep their installed native icon via
+Breeze inheritance; the desktop theme and private Windows shell glyphs
+are unchanged. Color settings use the verified Windows E790 Color glyph,
+while global personalization retains E771.
+
+An English "Open Folder With" submenu is owned by KDE KIO
+(`openWith_submenu`, domain `kio6`), not the theme. Upstream already has
+a Simplified Chinese translation. On Fedora, check
+`rpm -qf /usr/share/locale/zh_CN/LC_MESSAGES/kio6.mo` and the application's
+language settings before reporting it as a theme translation gap.
+The theme does not replace upstream KDE catalogs or force menu text.
+
+The experiments
 below are historical development references, not part of the standard install.
 
 ## Konsole: integrated Windows Terminal-style title bar

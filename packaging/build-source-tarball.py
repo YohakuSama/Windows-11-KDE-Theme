@@ -107,6 +107,9 @@ def write_deterministic_tarball(root: Path, version: str, out_stream) -> str:
                 self._target.flush()
 
     sink = HashingWriter(out_stream)
+    # Deterministic content-addressed aliases for immutable native icon/audio
+    # data. Git stores identical blobs once; the uncompressed tar should too.
+    asset_members = {}
     with tarfile.open(mode="w:", fileobj=sink, format=tarfile.PAX_FORMAT) as tf:
         for rel in paths:
             full = root / rel
@@ -129,6 +132,16 @@ def write_deterministic_tarball(root: Path, version: str, out_stream) -> str:
                 data = full.read_bytes()
                 info.type = tarfile.REGTYPE
                 info.mode = 0o755 if (st.st_mode & stat.S_IXUSR) else 0o644
+                if rel.startswith(("native-assets/core/icons/", "native-assets/core/icons-light/",
+                                   "native-assets/core/sounds/")):
+                    key = (info.mode, len(data), hashlib.sha256(data).digest())
+                    original = asset_members.setdefault(key, info.name)
+                    if original != info.name:
+                        info.type = tarfile.LNKTYPE
+                        info.linkname = original
+                        info.size = 0
+                        tf.addfile(info)
+                        continue
                 info.size = len(data)
                 tf.addfile(info, io.BytesIO(data))
             else:
@@ -214,6 +227,14 @@ def render_srcinfo(pkgbuild_text: str) -> str:
 
 def sync_distro_files(root: Path) -> str:
     version = DISTRO_MAP.resolve_version(root)
+    # The spec is included in the source archive; write its version before
+    # hashing so PKGBUILD/.SRCINFO describe the final source bytes.
+    spec_path = root / "distro/rpm/windows-11-kde-theme.spec"
+    if spec_path.is_file():
+        stext = spec_path.read_text(encoding="utf-8")
+        stext = re.sub(r"^Version:\s+.*$", f"Version:        {version}", stext, count=1, flags=re.MULTILINE)
+        spec_path.write_text(stext, encoding="utf-8")
+
     digest = compute_tarball_sha256(root, version)
 
     pkgbuild_path = root / "distro/arch/PKGBUILD"
@@ -223,12 +244,6 @@ def sync_distro_files(root: Path) -> str:
         text = re.sub(r"^sha256sums=\([^)]*\)", f"sha256sums=('{digest}')", text, count=1, flags=re.MULTILINE)
         pkgbuild_path.write_text(text, encoding="utf-8")
         (root / "distro/arch/.SRCINFO").write_text(render_srcinfo(text), encoding="utf-8")
-
-    spec_path = root / "distro/rpm/windows-11-kde-theme.spec"
-    if spec_path.is_file():
-        stext = spec_path.read_text(encoding="utf-8")
-        stext = re.sub(r"^Version:\s+.*$", f"Version:        {version}", stext, count=1, flags=re.MULTILINE)
-        spec_path.write_text(stext, encoding="utf-8")
 
     return digest
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Restore legacy layouts and add only a version-matched native Konsole menu icon."""
+"""Recover legacy layouts and fill verified native Konsole menu icon gaps."""
 import argparse
 import hashlib
 import json
@@ -198,7 +198,7 @@ def apply():
         write(file, group, key, value)
 
 def supported_konsole():
-    """The bundled stock XML is verified only for this upstream series."""
+    """The stock 26.08 XML is identical to the reviewed 26.12.0 XML."""
     executable = shutil.which("konsole")
     if not executable:
         return False
@@ -207,11 +207,11 @@ def supported_konsole():
                                 env={**os.environ, "LC_ALL": "C"}, timeout=10, check=False)
     except (OSError, subprocess.TimeoutExpired):
         return False
-    return result.returncode == 0 and bool(re.fullmatch(r"konsole 26\.08\.[0-3]", result.stdout.strip()))
+    return result.returncode == 0 and bool(re.fullmatch(r"konsole 26\.(?:08\.[0-3]|12\.0)", result.stdout.strip(), re.IGNORECASE))
 
 
 def apply_native_menu_icons():
-    """Recover old layouts, then add one icon to unmodified, matching XML."""
+    """Recover old layouts, then add icons to unmodified, matching XML."""
     restore()
     if not supported_konsole():
         print("Keeping native Konsole menus: unsupported or unknown version.")
@@ -235,6 +235,16 @@ def apply_native_menu_icons():
         if stock.count(marker) != 1:
             continue
         new = stock.replace(marker, b'<Menu name="view-split" icon="view-split-auto">', 1)
+        if name == "sessionui.rc":
+            # KXMLGUIFactory applies icon attributes to the existing QAction.
+            # Konsole deliberately leaves reset-font-size without an icon.
+            # Do not change its text, shortcut or callback.
+            if (stock.count(b'<Action name="reset-font-size"') != 1
+                    or b"<ActionProperties" in stock or stock.count(b"</gui>") != 1):
+                continue
+            new = new.replace(b"</gui>", b'    <ActionProperties>\n'
+                              b'        <Action name="reset-font-size" icon="view-refresh"/>\n'
+                              b'    </ActionProperties>\n</gui>', 1)
         ET.fromstring(new)  # Validate XML before saving or writing.
         state["files"][relative] = {"original": old.hex() if old is not None else None,
                                     "applied": new.hex()}
@@ -246,7 +256,7 @@ def apply_native_menu_icons():
         with temporary.open("xb") as output:
             output.write(new)
         temporary.replace(path)
-        print("Added native Split View menu icon:", path)
+        print("Added verified native Konsole menu icons:", path)
 
 
 def restore():

@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -26,6 +29,46 @@ def _load_module(name: str, rel_path: str):
 
 distro_map = _load_module("test_distro_map", "packaging/distro-map.py")
 tarball_tool = _load_module("test_tarball_tool", "packaging/build-source-tarball.py")
+stage_tool = _load_module("test_stage_tool", "packaging/stage-install.py")
+
+
+class NativeAssetDeduplicationTests(unittest.TestCase):
+    def test_archive_keeps_alias_paths_and_deterministic_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = ["native-assets/core/icons/actions/a.svg",
+                     "native-assets/core/icons/actions/b.svg",
+                     "native-assets/core/sounds/t/stereo/a.wav"]
+            for name in paths:
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"identical")
+            with patch.object(tarball_tool, "tracked_source_paths", return_value=paths):
+                first, second = io.BytesIO(), io.BytesIO()
+                self.assertEqual(tarball_tool.write_deterministic_tarball(root, "1.0", first),
+                                 tarball_tool.write_deterministic_tarball(root, "1.0", second))
+            self.assertEqual(first.getvalue(), second.getvalue())
+            with tarfile.open(fileobj=io.BytesIO(first.getvalue()), mode="r:") as archive:
+                members = archive.getmembers()
+                self.assertTrue(members[0].isfile())
+                self.assertTrue(members[1].islnk())
+                self.assertTrue(members[2].islnk())
+                for member in members:
+                    self.assertEqual(archive.extractfile(member).read(), b"identical")
+
+    def test_staged_aliases_share_only_identical_data(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            a, b, c = (root / name for name in ("a.svg", "b.svg", "c.svg"))
+            a.write_bytes(b"identical")
+            b.write_bytes(b"identical")
+            c.write_bytes(b"different")
+            self.assertEqual(stage_tool._deduplicate_static_assets((root,)), len(b"identical"))
+            self.assertTrue(a.samefile(b))
+            self.assertFalse(a.samefile(c))
+            self.assertEqual(b.read_bytes(), b"identical")
+            self.assertEqual(c.read_bytes(), b"different")
+            self.assertFalse(b.is_symlink())
 
 
 def _write_fake_kde_tools(bin_dir: Path) -> None:

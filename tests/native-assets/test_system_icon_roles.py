@@ -253,7 +253,6 @@ class SystemIconRolesTests(unittest.TestCase):
             "eda2": ["devices/drive-multidisk", "devices/drive-multidisk-symbolic"],
             "e7f5": ["devices/audio-card", "devices/audio-card-symbolic"],
             "f08c": ["apps/redshift-status-on", "apps/redshift-status-on-symbolic", "categories/redshift-status-on", "categories/redshift-status-on-symbolic"],
-            "e771": ["apps/preferences-desktop-plasma-theme", "apps/preferences-desktop-plasma-theme-symbolic", "apps/preferences-desktop-theme-applications", "apps/preferences-desktop-theme-applications-symbolic", "apps/preferences-desktop-theme-windowdecorations", "apps/preferences-desktop-theme-windowdecorations-symbolic"],
             "e839": ["apps/preferences-system-network-connection", "apps/preferences-system-network-connection-symbolic"],
             "e774": ["apps/preferences-system-network-proxy", "apps/preferences-system-network-proxy-symbolic"],
             "e765": ["apps/fcitx", "apps/fcitx-symbolic", "categories/fcitx", "categories/fcitx-symbolic", "apps/org.fcitx.fcitx5"],
@@ -268,6 +267,20 @@ class SystemIconRolesTests(unittest.TestCase):
             for path in paths:
                 with self.subTest(glyph=glyph, path=path):
                     self.assertIn(path, MAPPING['icons'][glyph].split())
+
+    def test_kde_specific_icons_preserve_distinct_native_identity(self):
+        names = {path for group in MAPPING["icons"].values() for path in group.split()}
+        for name in ("preferences-desktop-plasma-theme", "preferences-desktop-theme-applications",
+                     "preferences-desktop-theme-windowdecorations", "krdc", "krfb",
+                     "org.kde.krdc", "org.kde.krfb"):
+            for context in ("apps", "categories"):
+                for suffix in ("", "-symbolic"):
+                    self.assertNotIn(context + "/" + name + suffix, names)
+        for context in ("apps", "categories"):
+            self.assertIn(context + "/preferences-desktop-color", MAPPING["icons"]["e790"].split())
+        self.assertIn("apps/preferences-desktop-theme-global", MAPPING["icons"]["e771"].split())
+        self.assertIn("Inherits=breeze,hicolor",
+                      (ROOT / "icons/windows-modern/index.theme").read_text())
 
     def test_original_wifi_locked_states_and_pager(self):
         expected = {"e670": ("0", "20"), "e671": ("40",),

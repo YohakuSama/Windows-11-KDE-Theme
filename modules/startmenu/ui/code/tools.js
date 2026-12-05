@@ -152,12 +152,18 @@ function originalApplicationIcon(id, declared, locate, dark) {
 }
 
 function privateApplicationIcon(name, locate) {
-    // Reuse the shipped, verified assets; never copy a third-party icon.
+    // Share the bounded cache and its existing model/theme invalidation.
+    // Repeated grid/list delegates must not repeat seven filesystem lookups.
+    const key = "private:" + name;
+    if (originalIconCache.has(key)) return originalIconCache.get(key);
+    let result = "";
     for (const context of ["apps", "mimetypes", "actions", "categories", "devices", "status", "places"]) {
-        const path = localIconPath(locate("windows-modern/native-assets/icons/" + context + "/" + name + ".svg"));
-        if (path) return path;
+        result = localIconPath(locate("windows-modern/native-assets/icons/" + context + "/" + name + ".svg"));
+        if (result) break;
     }
-    return "";
+    if (originalIconCache.size >= 512) originalIconCache.clear();
+    originalIconCache.set(key, result);
+    return result;
 }
 
 function applicationFallbackSource(entry, locate) {

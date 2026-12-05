@@ -19,6 +19,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parent if HERE.name in ("scripts", "packaging") else HERE
@@ -436,6 +437,39 @@ def _stage_file(src: Path, dst: Path, mode: int = 0o644, *, dereference: bool = 
     dst.chmod(mode)
 
 
+def _deduplicate_static_assets(roots) -> int:
+    """Link only identical staged, immutable icon/audio payloads, never source files."""
+    seen = {}
+    saved = 0
+    for root in roots:
+        if root.is_symlink() or not root.is_dir():
+            continue
+        for path in sorted(root.rglob("*")):
+            if path.is_symlink() or not path.is_file() or path.suffix not in (".svg", ".wav", ".ogg"):
+                continue
+            st = path.stat()
+            if not path.resolve().is_relative_to(root.resolve()):
+                continue
+            # The mode is part of the identity; don't share executable or
+            # differently permissioned files. All paths remain regular files.
+            key = (stat.S_IMODE(st.st_mode), st.st_size,
+                   hashlib.sha256(path.read_bytes()).digest())
+            original = seen.setdefault(key, path)
+            if original == path or original.samefile(path):
+                continue
+            try:
+                # Replace atomically only after creating a valid local link.
+                with tempfile.TemporaryDirectory(prefix=".wm-link-", dir=path.parent) as tmp:
+                    link = Path(tmp) / path.name
+                    os.link(original, link)
+                    os.replace(link, path)
+                saved += st.st_size
+            except OSError:
+                # Preserve the verified original when hardlinks are unavailable.
+                continue
+    return saved
+
+
 def _target_under_destdir(destdir: Path, abs_or_rel: str) -> Path:
     clean = abs_or_rel.lstrip("/")
     return destdir / clean if clean else destdir
@@ -660,6 +694,15 @@ def cmd_stage(args: argparse.Namespace) -> int:
             str(wm_share / "scripts/native-assets-map.json"),
         ]
     )
+
+    if mode == "system":
+        saved = _deduplicate_static_assets((
+            share_root / "icons/windows-modern",
+            share_root / "icons/windows-modern-light",
+            wm_native / "icons", wm_native / "icons-light",
+            share_root / "sounds/windows-modern", share_root / "sounds/windows-modern-light",
+        ))
+        _info(f"Shared {saved} bytes of identical staged icon/audio data")
 
     staged_files = sorted(
         p.relative_to(destdir).as_posix()

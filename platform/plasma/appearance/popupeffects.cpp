@@ -585,8 +585,9 @@ bool PopupEffects::setPopupCardsBlur(QQuickItem *content, const QVariantList &ra
             && KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind);
     }
     // A Plasma NoBackground update can clear even an unchanged mask.
-    const bool applied = applyTrackedBlur(window, true);
-    window->installEventFilter(this);
+    // Keep the first immediate reassert and final deferred/frame reassert,
+    // but coalesce repeated same-turn calls from overlapping QML handlers.
+    const bool applied = applyTrackedBlur(window, !entry.reassertQueued);
     scheduleReassert(window);
     return applied;
 }

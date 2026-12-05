@@ -79,6 +79,20 @@ TestCase {
             locate, false), "/tmp/app.png");
     }
 
+    function test_privateIconFallbackCachesAndInvalidates() {
+        const relative = "windows-modern/native-assets/icons/apps/org.kde.kdebugsettings.svg";
+        const entry = {favoriteId: "org.kde.kdebugsettings.desktop", decoration: {name: ""}};
+        let calls = 0;
+        const locate = path => { calls++; return path === relative ? "/usr/share/" + path : ""; };
+        compare(Tools.applicationIconSource(entry, locate, false), "/usr/share/" + relative);
+        const previous = calls;
+        compare(Tools.applicationIconSource(entry, locate, false), "/usr/share/" + relative);
+        compare(calls, previous);
+        Tools.clearApplicationIconCache();
+        Tools.applicationIconSource(entry, locate, false);
+        verify(calls > previous);
+    }
+
     function test_resolveOnlyStableUniqueUrl() {
         const apps = [{display: "Editor", url: "file:///usr/share/applications/one.desktop", index: 0},
                       {display: "Editor", url: "file:///usr/share/applications/two.desktop", index: 1}];
