@@ -54,13 +54,29 @@ TestCase {
             decoration: icon}, locate, false), "/usr/share/" + krfb);
     }
 
-    function test_missingDebugIconUsesRealFallbackPath() {
-        const path = "windows-modern/native-assets/icons/apps/org.kde.kdebugsettings.svg";
-        const locate = relative => relative === path ? "file:///usr/share/" + path : "";
-        const source = Tools.applicationIconSource({favoriteId: "org.kde.kdebugsettings.desktop",
-            decoration: {name: ""}}, locate, true);
-        compare(source, "/usr/share/" + path);
-        verify(Tools.isMonochromeApplicationFallback(source));
+    function test_originalKdeApplicationRolesEvenWithoutDecorationName() {
+        const rows = [
+            ["org.kde.drkonqi.coredump.gui", "icons/breeze/actions/22/tools-report-bug.svg"],
+            ["org.kde.plasma.emojier", "icons/breeze/preferences/32/preferences-desktop-emoticons.svg"],
+            ["org.kde.kinfocenter", "icons/breeze/apps/48/hwinfo.svg"],
+            ["org.kde.kmenuedit", "icons/breeze/apps/48/kmenuedit.svg"],
+            ["org.kde.kdebugsettings", "icons/hicolor/scalable/apps/kdebugsettings.svg"],
+            ["org.kde.kcharselect", "icons/breeze/apps/48/accessories-character-map.svg"],
+            ["org.kde.kjournaldbrowser", "icons/breeze/apps/48/org.kde.kjournaldbrowser.svg"]
+        ];
+        for (const [id, path] of rows) {
+            const locate = relative => relative === path ? "file:///usr/share/" + path : "";
+            compare(Tools.applicationIconSource({favoriteId: id + ".desktop",
+                decoration: {name: ""}}, locate, false), "/usr/share/" + path);
+        }
+    }
+
+    function test_missingApplicationNeverUsesPrivateMonochromeGlyph() {
+        const glyph = "windows-modern/native-assets/icons/apps/org.kde.kdebugsettings.svg";
+        const generic = "windows-modern/native-assets/icons/mimetypes/application-x-executable.svg";
+        const locate = relative => [glyph, generic].includes(relative) ? "file:///usr/share/" + relative : "";
+        compare(Tools.applicationIconSource({favoriteId: "org.kde.kdebugsettings.desktop",
+            decoration: {name: ""}}, locate, true), "/usr/share/" + generic);
     }
 
     function test_missingIconsAndDarkStockFallback() {
@@ -69,28 +85,28 @@ TestCase {
         const entry = {favoriteId: "org.kde.kcharselect.desktop", decoration: "accessories-character-map"};
         compare(Tools.applicationIconSource(entry, locate, true),
             "/usr/share/icons/breeze-dark/apps/48/accessories-character-map.svg");
-        compare(Tools.entryFallbackIcon(entry), "org.kde.kcharselect");
+        compare(Tools.entryFallbackIcon(entry), "application-x-executable");
         const missing = {url: "file:///usr/share/applications/org.kde.kjournaldbrowser.desktop"};
-        compare(Tools.applicationIconSource(missing, relative => "", false), "org.kde.kjournaldbrowser");
-        compare(Tools.entryFallbackIcon(missing), "org.kde.kjournaldbrowser");
+        compare(Tools.applicationIconSource(missing, relative => "", false), "application-x-executable");
+        compare(Tools.entryFallbackIcon(missing), "application-x-executable");
         compare(Tools.entryFallbackIcon({url: "file:///usr/share/applications/other.desktop"}), "application-x-executable");
         compare(Tools.applicationIconSource({url: "file:///home/user/document.txt"}, locate, false), "text-plain");
         compare(Tools.applicationIconSource({favoriteId: "org.example.app.desktop", decoration: "/tmp/app.png"},
             locate, false), "/tmp/app.png");
     }
 
-    function test_declaredIconRemainsWhenPrivateRoleAlsoExists() {
+    function test_overriddenSymbolicIconNeverBecomesApplicationArtwork() {
         const relative = "windows-modern/native-assets/icons/actions/utilities-terminal-symbolic.svg";
         const locate = path => path === relative ? "/usr/share/" + relative : "";
         const entry = {favoriteId: "org.example.editor.desktop", decoration: "utilities-terminal-symbolic"};
-        compare(Tools.applicationIconSource(entry, locate, false), entry.decoration);
+        compare(Tools.applicationIconSource(entry, locate, false), "application-x-executable");
         const pixmap = {name: ""};
         verify(Tools.applicationIconSource({favoriteId: "org.example.custom.desktop",
             decoration: pixmap}, locate, false) === pixmap);
     }
 
     function test_privateIconFallbackCachesAndInvalidates() {
-        const relative = "windows-modern/native-assets/icons/apps/org.kde.kdebugsettings.svg";
+        const relative = "windows-modern/native-assets/icons/mimetypes/application-x-executable.svg";
         const entry = {favoriteId: "org.kde.kdebugsettings.desktop", decoration: {name: ""}};
         let calls = 0;
         const locate = path => { calls++; return path === relative ? "/usr/share/" + path : ""; };
@@ -101,6 +117,14 @@ TestCase {
         Tools.clearApplicationIconCache();
         Tools.applicationIconSource(entry, locate, false);
         verify(calls > previous);
+    }
+
+    function test_explicitWindowsThemePathDoesNotOverrideNonCoreApp() {
+        const relative = "icons/breeze/apps/48/hwinfo.svg";
+        const locate = path => path === relative ? "/usr/share/" + relative : "";
+        const entry = {favoriteId: "org.kde.kinfocenter.desktop",
+            decoration: "/usr/share/icons/windows-modern/apps/hwinfo.svg"};
+        compare(Tools.applicationIconSource(entry, locate, false), "/usr/share/" + relative);
     }
 
     function test_resolveOnlyStableUniqueUrl() {

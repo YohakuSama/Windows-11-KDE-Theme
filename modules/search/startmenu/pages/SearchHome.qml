@@ -76,7 +76,6 @@ Item {
                         relative, StandardPaths.LocateFile),
                     Theme.isDark(Kirigami.Theme.backgroundColor))
                 fallback: Tools.entryFallbackIcon(entry.iconEntry)
-                isMask: Tools.isMonochromeApplicationFallback(source)
                 roundToIconSize: false
                 animated: false
             }

@@ -348,6 +348,7 @@ Item {
         }
 
         function reset(searchMode, searchAnchor, taskbarBox) {
+            powerMenu.close();
             const wantSearch = !!searchMode;
             startSearch.searchText = "";
             if (!wantSearch) {
@@ -386,6 +387,7 @@ Item {
         }
 
         function closeMenu() {
+            powerMenu.close();
             applyDialogSlide();
             root.visible = false;
         }
@@ -889,11 +891,7 @@ Item {
                         Layout.alignment: Qt.AlignVCenter
                         Accessible.name: i18n("Account")
                         Accessible.description: accountButton.text || i18n("Account")
-                        onClicked: {
-                            powerMenu.accountMode = true;
-                            powerMenu.visualParent = accountButton;
-                            powerMenu.open();
-                        }
+                        onClicked: powerMenu.toggleAt(accountButton, true)
                         contentItem: RowLayout {
                             spacing: Kirigami.Units.smallSpacing
                             Item {
@@ -977,11 +975,7 @@ Item {
                                 roleName: "system-shutdown-symbolic"
                             }
                         }
-                        onClicked: {
-                            powerMenu.accountMode = false;
-                            powerMenu.visualParent = powerButton;
-                            powerMenu.open();
-                        }
+                        onClicked: powerMenu.toggleAt(powerButton, false)
                         PlasmaComponents3.ToolTip {
                             text: parent.text
                             visible: powerButton.hovered && !powerMenu.opened && !sharedContextMenu.opened && !modeMenu.opened

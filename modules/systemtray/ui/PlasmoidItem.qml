@@ -25,6 +25,7 @@ AbstractItem {
 
     property Item applet: model?.applet ?? null
     property bool groupWasOpen: false
+    property bool appletWasOpen: false
     text: applet?.Plasmoid.title ?? ""
 
     itemId: applet?.Plasmoid.pluginName ?? ""
@@ -128,7 +129,9 @@ AbstractItem {
             plasmoidContainer.trayState.toggleHome(false);
             return;
         }
-        if (applet) {
+        if (applet && trayState.expanded && trayState.activeApplet === applet) {
+            trayState.closePopup();
+        } else if (applet) {
             applet.Plasmoid.activated()
         }
     }
@@ -140,6 +143,11 @@ AbstractItem {
         if (groupedQuickSettings && mouse.button === Qt.LeftButton) {
             plasmoidContainer.trayRoot.quickSettingsOrigin = plasmoidContainer;
             plasmoidContainer.trayState.toggleHome(false, groupWasOpen);
+            return;
+        }
+        if (mouse.button === Qt.LeftButton && appletWasOpen) {
+            appletWasOpen = false;
+            trayState.closePopup();
             return;
         }
         //forward click event to the applet
@@ -155,9 +163,14 @@ AbstractItem {
     onPressed: mouse => {
         if (!applet) return;
         if (groupedQuickSettings && mouse.button === Qt.LeftButton) {
-            groupWasOpen = plasmoidContainer.trayState.quickSettingsOpen;
+            groupWasOpen = plasmoidContainer.trayState.quickSettingsSessionOpen;
             return;
         }
+        // Remember the press state: focus changes may close the native
+        // popup before release, and a second click must not reopen it.
+        appletWasOpen = mouse.button === Qt.LeftButton
+            && trayState.expanded && trayState.activeApplet === applet;
+        if (appletWasOpen) return;
         // Only Plasmoids can show context menu on the mouse pressed event.
         // SNI has few problems, for example legacy applications that still use XEmbed require mouse to be released.
         if (mouse.button === Qt.RightButton) {

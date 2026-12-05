@@ -228,7 +228,7 @@ Item {
                 onClicked: if (typeof popup.trayState.activeApplet?.backAction !== "undefined" && popup.trayState.activeApplet.backAction.enabled) {
                     popup.trayState.activeApplet?.backAction.trigger()
                 } else {
-                    popup.trayState.setActiveApplet(null)
+                    popup.trayState.backFromApplet()
                 }
             }
 

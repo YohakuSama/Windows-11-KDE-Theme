@@ -181,7 +181,6 @@ Item {
                         relative, StandardPaths.LocateFile),
                     Theme.isDark(Kirigami.Theme.backgroundColor))
             fallback: Tools.entryFallbackIcon(item.appData)
-            isMask: Tools.isMonochromeApplicationFallback(source)
         }
 
         Column {

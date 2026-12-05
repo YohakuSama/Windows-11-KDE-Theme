@@ -34,14 +34,29 @@ QtObject {
     property bool quickSettingsRoute: false
     readonly property bool overflowOpen: expanded && overflowMode && !activeApplet
     readonly property bool quickSettingsOpen: expanded && !overflowMode && !activeApplet
+    readonly property bool quickSettingsSessionOpen: quickSettingsOpen || (expanded && quickSettingsRoute)
+
+    function closePopup() {
+        expanded = false;
+        if (typeof Plasmoid.restoreShellPopupFocus === "function")
+            Plasmoid.restoreShellPopupFocus();
+    }
+
+    // Return only to the home that actually launched the detail. A panel
+    // applet (or its shortcut) has no parent page: Back dismisses it.
+    function backFromApplet() {
+        if (!expanded || !activeApplet) return;
+        if (overflowMode || quickSettingsRoute)
+            setActiveApplet(null);
+        else
+            closePopup();
+    }
 
     function toggleHome(overflow, wasOpen) {
         const close = wasOpen === undefined
-            ? (overflow ? overflowOpen : quickSettingsOpen) : wasOpen;
+            ? (overflow ? overflowOpen : quickSettingsSessionOpen) : wasOpen;
         if (close) {
-            expanded = false;
-            if (typeof Plasmoid.restoreShellPopupFocus === "function")
-                Plasmoid.restoreShellPopupFocus();
+            closePopup();
             return;
         }
         overflowMode = overflow;

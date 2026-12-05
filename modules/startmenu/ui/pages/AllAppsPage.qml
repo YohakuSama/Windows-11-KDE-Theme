@@ -371,7 +371,6 @@ Item {
                                     visible: slot.hasApp && !slot.cluster
                                     source: card.appIcon(slot.index)
                                     fallback: card.appIconFallback(slot.index)
-                                    isMask: Tools.isMonochromeApplicationFallback(source)
                                 }
 
                                 Grid {
@@ -388,7 +387,6 @@ Item {
                                             roundToIconSize: false
                                             source: card.appIcon(index + 3)
                                             fallback: card.appIconFallback(index + 3)
-                                            isMask: Tools.isMonochromeApplicationFallback(source)
                                         }
                                     }
                                 }

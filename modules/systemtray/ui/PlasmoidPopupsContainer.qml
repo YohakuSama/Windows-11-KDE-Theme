@@ -99,7 +99,7 @@ FocusScope {
         requestEntryScan: mainStack.triggerOpportunisticWifiScan
         KeyNavigation.up: mainStack.KeyNavigation.up
         KeyNavigation.backtab: mainStack.KeyNavigation.backtab
-        onBack: mainStack.trayState.setActiveApplet(null)
+        onBack: mainStack.trayState.backFromApplet()
     }
 
     Components.BluetoothPage {
@@ -111,7 +111,7 @@ FocusScope {
         sharedDevicesModel: sharedBluetoothDevices
         KeyNavigation.up: mainStack.KeyNavigation.up
         KeyNavigation.backtab: mainStack.KeyNavigation.backtab
-        onBack: mainStack.trayState.setActiveApplet(null)
+        onBack: mainStack.trayState.backFromApplet()
     }
 
     QQC2.StackView {
@@ -231,7 +231,7 @@ FocusScope {
         target: Plasmoid
         function onAppletRemoved(applet) {
             if (applet === mainStack.trayState.activeApplet) {
-                mainStack.trayState.setActiveApplet(null)
+                mainStack.trayState.backFromApplet()
                 innerStack.clear(QQC2.StackView.Immediate)
             }
         }
@@ -250,27 +250,27 @@ FocusScope {
         id: volumePageComp
         Components.VolumePage {
             shellAccent: mainStack.shellAccent
-            onBack: mainStack.trayState.setActiveApplet(null)
+            onBack: mainStack.trayState.backFromApplet()
         }
     }
     Component {
         id: batteryPageComp
         Components.BatteryPage {
             shellAccent: mainStack.shellAccent
-            onBack: mainStack.trayState.setActiveApplet(null)
+            onBack: mainStack.trayState.backFromApplet()
         }
     }
     Component {
         id: brightnessPageComp
         Components.BrightnessPage {
             shellAccent: mainStack.shellAccent
-            onBack: mainStack.trayState.setActiveApplet(null)
+            onBack: mainStack.trayState.backFromApplet()
         }
     }
     Component {
         id: clipboardPageComp
         Components.ClipboardPage {
-            onBack: mainStack.trayState.setActiveApplet(null)
+            onBack: mainStack.trayState.backFromApplet()
             onItemSelected: {
                 mainStack.trayState.expanded = false;
                 if (typeof Plasmoid.restoreShellPopupFocus === "function")
@@ -287,14 +287,14 @@ FocusScope {
         id: devicesPageComp
         Components.DevicesPage {
             nativeApplet: mainStack.activeApplet
-            onBack: mainStack.trayState.setActiveApplet(null)
+            onBack: mainStack.trayState.backFromApplet()
         }
     }
 
     Component {
         id: mediaControllerPageComp
         Components.MediaControllerPage {
-            onBack: mainStack.trayState.setActiveApplet(null)
+            onBack: mainStack.trayState.backFromApplet()
         }
     }
 }

@@ -46,12 +46,17 @@ const windowsApplicationIcons = Object.freeze({
     "org.kde.plasma-systemmonitor": "org.kde.plasma-systemmonitor"
 });
 
-// Only for applications whose own artwork and declared icon cannot be
-// found. These aliases already exist in the verified resource map.
-const missingApplicationIcons = Object.freeze({
-    "org.kde.kjournaldbrowser": "org.kde.kjournaldbrowser",
-    "org.kde.kcharselect": "org.kde.kcharselect",
-    "org.kde.kdebugsettings": "org.kde.kdebugsettings"
+// Actual Icon= roles from the upstream desktop entries. Kicker can return
+// a QIcon whose name is empty or has already been resolved by our global
+// theme. Recover these apps' own artwork instead of showing shell glyphs.
+const nativeApplicationIcons = Object.freeze({
+    "org.kde.drkonqi.coredump.gui": "tools-report-bug",
+    "org.kde.plasma.emojier": "preferences-desktop-emoticons",
+    "org.kde.kinfocenter": "hwinfo",
+    "org.kde.kmenuedit": "kmenuedit",
+    "org.kde.kcharselect": "accessories-character-map",
+    "org.kde.kdebugsettings": "kdebugsettings",
+    "org.kde.kjournaldbrowser": "org.kde.kjournaldbrowser"
 });
 
 function desktopApplicationId(entry) {
@@ -71,13 +76,6 @@ function desktopApplicationId(entry) {
 
 function entryFallbackIcon(entry) {
     const id = desktopApplicationId(entry);
-    if (id && Object.prototype.hasOwnProperty.call(missingApplicationIcons, id))
-        return missingApplicationIcons[id];
-    const declared = namedApplicationIcon(entry?.decoration);
-    for (const key of Object.keys(missingApplicationIcons)) {
-        if (declared === key || declared === key.replace(/^org\.kde\./, ""))
-            return missingApplicationIcons[key];
-    }
     return !id && String(entry?.url || "").startsWith("file:")
         ? "text-plain" : "application-x-executable";
 }
@@ -107,7 +105,9 @@ function localIconPath(value) {
 }
 
 function originalApplicationIcon(id, declared, locate, dark) {
-    const names = Array.from(new Set([id, id.replace(/^org\.kde\./, ""), declared].filter(name =>
+    const nativeName = Object.prototype.hasOwnProperty.call(nativeApplicationIcons, id)
+        ? nativeApplicationIcons[id] : "";
+    const names = Array.from(new Set([id, id.replace(/^org\.kde\./, ""), nativeName, declared].filter(name =>
         typeof name === "string" && /^[A-Za-z0-9_][A-Za-z0-9_.+-]*$/.test(name))));
     if (!names.length) return "";
     const key = (dark ? "dark:" : "light:") + names.join("|");
@@ -130,6 +130,7 @@ function originalApplicationIcon(id, declared, locate, dark) {
         if (path) break;
         path = at("icons/hicolor/" + size + "x" + size + "/apps", ["png", "svg", "svgz"]);
     }
+    if (!path) path = at("icons/hicolor/symbolic/apps", ["svg", "svgz"]);
     if (!path) path = at("pixmaps", ["svg", "png", "xpm"]);
     // Some KDE tools declare a stock Breeze application icon rather
     // than installing one in hicolor. Use their installed default only,
@@ -137,8 +138,9 @@ function originalApplicationIcon(id, declared, locate, dark) {
     for (const theme of (dark ? ["breeze-dark", "breeze"] : ["breeze"])) {
         // Include stock application names such as kdeconnect, which KDE
         // places in preferences rather than the apps directory.
-        for (const directory of ["apps/48", "apps/32", "apps/64", "preferences/32",
-                                 "devices/48", "apps/24", "actions/32", "actions/22"]) {
+        for (const directory of ["apps/48", "apps/32", "apps/64", "apps/24",
+                                 "preferences/32", "preferences/22", "devices/48",
+                                 "actions/32", "actions/22", "actions/16"]) {
             if (path) break;
             path = at("icons/" + theme + "/" + directory, ["svg", "svgz", "png"]);
         }
@@ -172,21 +174,23 @@ function applicationFallbackSource(entry, locate) {
         || privateApplicationIcon("application-x-executable", locate) || role;
 }
 
-function isMonochromeApplicationFallback(source) {
-    return /\/windows-modern\/native-assets\/icons\/apps\/org\.kde\.(kdebugsettings|kcharselect)\.svg$/.test(String(source || ""));
+function isWindowsThemeIconPath(path) {
+    return /\/(?:icons\/windows-modern(?:-light)?|windows-modern\/native-assets\/icons(?:-light)?)\//.test(path);
 }
 
 function applicationIconSource(entry, locate, dark) {
     if (!entry) return applicationFallbackSource(entry, locate);
     const id = desktopApplicationId(entry);
     const declared = entry.decoration;
-    const name = namedApplicationIcon(declared);
     if (Object.prototype.hasOwnProperty.call(windowsApplicationIcons, id))
         return windowsApplicationIcons[id];
 
-    // Keep explicit application/file artwork, including model URL values.
+    // An absolute app-owned path is authoritative, but an absolute path
+    // to our global icon theme is still an override, not an app identity.
     const explicit = localIconPath(declared);
-    if (explicit) return explicit;
+    if (explicit && !isWindowsThemeIconPath(explicit)) return explicit;
+    const name = namedApplicationIcon(declared)
+        || (explicit ? explicit.split("/").pop().replace(/\.(svgz?|png|xpm)$/i, "") : "");
     if (typeof declared === "string" && /^(qrc:|image:|https?:)/.test(declared))
         return declared;
 
@@ -196,12 +200,13 @@ function applicationIconSource(entry, locate, dark) {
         const native = originalApplicationIcon(id, name, locate, dark);
         if (native) return native;
     }
-    const fallback = entryFallbackIcon(entry);
-    // Let Kirigami resolve the application's own declared icon using the
-    // system theme, including directories not covered by the direct lookup.
-    // A private alias existing on disk is not proof that this icon is missing.
-    if (name) return declared;
-    if (fallback !== "application-x-executable" && fallback !== "text-plain")
+    // Never fall back to a Windows action glyph for a non-core app.
+    // For known desktop roles, failure to find the original is a genuine
+    // missing-artwork case. Otherwise preserve app-provided pixmaps and
+    // named icons that our theme does not override.
+    if (Object.prototype.hasOwnProperty.call(nativeApplicationIcons, id)
+            || (explicit && isWindowsThemeIconPath(explicit))
+            || (name && privateApplicationIcon(name, locate)))
         return applicationFallbackSource(entry, locate);
     return declared || applicationFallbackSource(entry, locate);
 }

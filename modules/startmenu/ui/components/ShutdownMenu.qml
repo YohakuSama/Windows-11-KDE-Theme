@@ -73,7 +73,9 @@ Item {
         dim: false
         focus: true
         padding: 0
-        closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
+        // Retain the modal grab through release so the click which closes
+        // this menu cannot also activate the underlying footer button.
+        closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnReleaseOutside
         z: 100
         enter: Transition {}
         exit: Transition {}
@@ -275,6 +277,15 @@ Item {
     onWidthChanged: if (popup.visible) close()
     onHeightChanged: if (popup.visible) close()
 
+    function toggleAt(button, account) {
+        const sameAnchor = popup.visible && root.visualParent === button;
+        if (popup.visible) close();
+        if (sameAnchor) return;
+        root.visualParent = button;
+        root.accountMode = account;
+        open();
+    }
+
     function open() {
         if (!root.visualParent || !root.visualParent.visible || root.width <= 16 || root.height <= 16) return
 
@@ -290,7 +301,6 @@ Item {
     }
 
     function close() {
-        if (!popup.visible) return;
         popup.close();
     }
 }
