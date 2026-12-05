@@ -256,6 +256,13 @@ class StagingAndLifecycleTests(unittest.TestCase):
             )
             (cfg / "kcminputrc").write_text("[Mouse]\ncursorTheme=Adwaita\n", encoding="utf-8")
 
+            # Independently installed assets are not owned by this theme.
+            for relative in ("icons/Bibata-Modern-Ice", "icons/Win10OS-cursors", "fonts/selawik"):
+                independent = data / relative
+                independent.mkdir(parents=True)
+                (independent / "keep").write_text("user-owned", encoding="utf-8")
+            (cfg / "kvantum.kvconfig").write_text("user-owned", encoding="utf-8")
+
             # Seed legacy install.sh shadow artifacts that must be migrated away
             legacy_so = home / ".local/lib/qt6/plugins/plasma/applets/org.kde.plasma.icontasks.so"
             legacy_so.parent.mkdir(parents=True)
@@ -287,6 +294,9 @@ class StagingAndLifecycleTests(unittest.TestCase):
             subprocess.run(["bash", str(cli), "apply", "--dark"], env=env, check=True)
             self.assertFalse(legacy_so.exists(), "Legacy stock-ID .so must be removed on migration")
             self.assertFalse(legacy_applet.exists(), "Legacy user plasmoid shadow must be removed")
+            for relative in ("icons/Bibata-Modern-Ice", "icons/Win10OS-cursors", "fonts/selawik"):
+                self.assertEqual((data / relative / "keep").read_text(), "user-owned")
+            self.assertEqual((cfg / "kvantum.kvconfig").read_text(), "user-owned")
             self.assertTrue((data / "plasma/shells/org.kde.plasma.desktop/contents/lockscreen/LockScreenUi.qml").is_file())
 
             status_1 = json.loads(
@@ -307,8 +317,14 @@ class StagingAndLifecycleTests(unittest.TestCase):
             subprocess.run(["bash", str(cli), "transparency", "on"], env=env, check=True)
             self.assertFalse((data / "windows-modern/transparency-off").exists())
 
-            # 3. Incremental upgrade MUST preserve original_backup_id and current light mode
+            # 3. Incremental upgrade preserves the original backup, light mode
+            # and an explicitly selected sound theme.
+            subprocess.run(["kwriteconfig6", "--file", "kdeglobals", "--group", "Sounds",
+                            "--key", "Theme", "user-selected"], env=env, check=True)
             subprocess.run(["bash", str(cli), "upgrade"], env=env, check=True)
+            self.assertEqual(subprocess.check_output(
+                ["kreadconfig6", "--file", "kdeglobals", "--group", "Sounds", "--key", "Theme"],
+                env=env, text=True).strip(), "user-selected")
             status_2 = json.loads(
                 subprocess.check_output(["bash", str(cli), "status", "--json"], env=env, text=True)
             )

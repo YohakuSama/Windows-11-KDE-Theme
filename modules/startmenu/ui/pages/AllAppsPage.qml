@@ -278,7 +278,7 @@ Item {
                 readonly property int appCount: childModel.length
 
                 function appIcon(row) {
-                    return row >= 0 && row < appCount ? childModel[row].decoration || "" : "";
+                    return row >= 0 && row < appCount ? childModel[row].decoration || "application-x-executable" : "";
                 }
 
                 function openCategory() {
@@ -359,6 +359,7 @@ Item {
                                     roundToIconSize: false
                                     visible: slot.hasApp && !slot.cluster
                                     source: card.appIcon(slot.index)
+                                    fallback: "application-x-executable"
                                 }
 
                                 Grid {
@@ -374,6 +375,7 @@ Item {
                                             height: width
                                             roundToIconSize: false
                                             source: card.appIcon(index + 3)
+                                            fallback: "application-x-executable"
                                         }
                                     }
                                 }

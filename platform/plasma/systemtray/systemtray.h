@@ -11,6 +11,7 @@
 #include <QRect>
 #include <QRectF>
 #include <QHash>
+#include <QVariant>
 #include <QWindow>
 
 #include <KConfigWatcher>
@@ -55,6 +56,7 @@ public:
     Q_INVOKABLE QRect runDialogArea(QQuickItem *anchor) const;
     Q_INVOKABLE bool runCommand(const QString &command);
     Q_INVOKABLE QRectF panelGlyphBounds(const QString &source);
+    Q_INVOKABLE QRectF panelPixmapGlyphBounds(const QVariant &icon) const;
     Q_INVOKABLE void setPanelPopupSlide(QQuickItem *content, int plasmaLocation, int offset);
     Q_INVOKABLE void setNotificationPopupSlide(QQuickItem *content, int offset = 0, bool leftEdge = false);
     // Keep Start/Search independent of the mutually exclusive tray and clock.

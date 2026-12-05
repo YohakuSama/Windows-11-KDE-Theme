@@ -38,11 +38,16 @@ AbstractItem {
         default: return "";
         }
     }
-    readonly property string languageGlyphSource: languageGlyphRole.length > 0
-        ? String(StandardPaths.locate(StandardPaths.GenericDataLocation,
-            "windows-modern/native-assets/icons/status/" + languageGlyphRole + ".svg",
-            StandardPaths.LocateFile))
-        : ""
+    readonly property string languageGlyphSource: {
+        if (!languageGlyphRole.length) return "";
+        const relative = "status/" + languageGlyphRole + ".svg";
+        for (const prefix of ["windows-modern/native-assets/icons/", "icons/windows-modern/"]) {
+            const found = String(StandardPaths.locate(StandardPaths.GenericDataLocation,
+                prefix + relative, StandardPaths.LocateFile));
+            if (found.length) return found;
+        }
+        return "";
+    }
     readonly property int languageBoxExtent: TrayMetrics.panelImeGlyphExtent(
         taskIcon.iconContainer.height, Math.min(taskIcon.width, taskIcon.height))
 
@@ -81,11 +86,21 @@ AbstractItem {
     Kirigami.Icon {
         id: iconItem
         parent: taskIcon.iconContainer
-        anchors.centerIn: iconItem.parent
-        readonly property int sniExtent: TrayMetrics.panelStatusGlyphExtent(
-            iconItem.parent.height, Math.min(taskIcon.width, taskIcon.height))
-        width: sniExtent
-        height: sniExtent
+        // Fcitx can publish its real submode as a padded text pixmap.
+        // Keep the original content and share the known IME optical slot.
+        readonly property bool textPixmap: taskIcon.inVisibleLayout
+            && /^fcitx5?$/i.test(taskIcon.itemId) && !(taskIcon.model?.IconName || "")
+            && !!taskIcon.model?.Icon && taskIcon.model?.status !== PlasmaCore.Types.NeedsAttentionStatus
+        readonly property int sniExtent: textPixmap ? taskIcon.languageBoxExtent
+            : TrayMetrics.panelStatusGlyphExtent(parent.height, Math.min(taskIcon.width, taskIcon.height))
+        readonly property rect glyphBounds: textPixmap && typeof Plasmoid.panelPixmapGlyphBounds === "function"
+            ? Plasmoid.panelPixmapGlyphBounds(taskIcon.model.Icon) : Qt.rect(0, 0, 1, 1)
+        readonly property var placement: textPixmap ? TrayMetrics.opticalPlacement(glyphBounds, sniExtent, sniExtent)
+            : ({x: 0, y: 0, width: sniExtent, height: sniExtent})
+        x: (parent.width - sniExtent) / 2 + placement.x
+        y: (parent.height - sniExtent) / 2 + placement.y
+        width: placement.width
+        height: placement.height
         roundToIconSize: false
         visible: taskIcon.languageLabel.length === 0
 

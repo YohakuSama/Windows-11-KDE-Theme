@@ -204,16 +204,27 @@ def restore():
     if not BACKUP.is_file():
         return
     state = json.loads(BACKUP.read_text())
+
+    def owns_legacy_layout(relative):
+        record = state["files"].get(relative)
+        path = DATA / relative
+        return bool(record and path.is_file() and not path.is_symlink()
+                    and path.parent.resolve().is_relative_to(DATA.resolve())
+                    and path.read_bytes().hex() == record["applied"])
+
     for file, group, key, _ in settings():
         record = state["keys"].get("/".join((file, group, key)))
         if not record or (CONFIG / file).is_symlink():
             continue
         current = read(file, group, key)
-        # Legacy layout application deliberately removed QMainWindow State.
-        # Qt regenerates it from the themed (often hidden) toolbars on exit.
-        # Restore the backed-up native state even when Qt has repopulated it.
-        # Other settings still use the existing compare-before-restore rule.
-        generated_layout_state = key == "State" and record["applied"] == MISSING
+        # Qt regenerates State from the old themed toolbars. Force its
+        # rollback only if the relevant legacy XML is still theme-owned.
+        # If a user has subsequently changed the layout, preserve that state.
+        app = "dolphin" if "dolphin" in Path(file).name else "konsole"
+        layout_files = ("kxmlgui5/dolphin/dolphinui.rc",) if app == "dolphin" else (
+            "kxmlgui5/konsole/konsoleui.rc", "kxmlgui5/konsole/sessionui.rc")
+        generated_layout_state = (key == "State" and record["applied"] == MISSING
+                                  and all(owns_legacy_layout(relative) for relative in layout_files))
         if current == record["applied"] or generated_layout_state:
             write(file, group, key, record["original"])
     for relative in FILES:

@@ -174,7 +174,12 @@ Item {
             height: width
             animated: false
             roundToIconSize: false
-            source: item.appData.decoration ?? ""
+            // Keep real app/file artwork when available. Only replace missing
+            // icons with the matching bundled Windows file/application role.
+            readonly property string missingIcon: String(item.appData.url || "").startsWith("file:")
+                ? "text-plain" : "application-x-executable"
+            source: item.appData.decoration || missingIcon
+            fallback: missingIcon
         }
 
         Column {

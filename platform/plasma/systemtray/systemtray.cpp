@@ -24,6 +24,8 @@
 #include <QCursor>
 #include <QGuiApplication>
 #include <QFileInfo>
+#include <QIcon>
+#include <QPixmap>
 #include <QUrl>
 #include <QMenu>
 #include <QPointer>
@@ -153,6 +155,15 @@ QRectF SystemTray::panelGlyphBounds(const QString &source)
     if (m_panelGlyphBounds.size() >= 128) m_panelGlyphBounds.clear();
     m_panelGlyphBounds.insert(path, bounds);
     return bounds;
+}
+
+QRectF SystemTray::panelPixmapGlyphBounds(const QVariant &value) const
+{
+    // Fcitx publishes small text pixmaps. Reuse the existing optical bounds
+    // calculation when its icon changes rather than scaling the whole tray.
+    const QIcon icon = value.value<QIcon>();
+    if (icon.isNull()) return QRectF(0, 0, 1, 1);
+    return WindowsTray::panelGlyphBounds(icon.pixmap(QSize(48, 48)).toImage());
 }
 
 void SystemTray::setPanelPopupSlide(QQuickItem *content, int plasmaLocation, int offset)

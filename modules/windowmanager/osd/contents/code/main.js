@@ -35,6 +35,10 @@ const watchers = new Map();
 
 function watch(win) {
     if (!win || !win.onScreenDisplay || watchers.has(win)) return;
+    const cls = String(win.resourceClass || "").toLowerCase();
+    const desktop = String(win.desktopFileName || "").toLowerCase();
+    if (cls !== "plasmashell" && cls !== "org.kde.plasmashell"
+        && desktop !== "plasmashell" && desktop !== "org.kde.plasmashell") return;
     let placing = false;
     const reposition = () => {
         // Geometry assignment can synchronously emit frameGeometryChanged.

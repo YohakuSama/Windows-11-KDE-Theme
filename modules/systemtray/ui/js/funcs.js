@@ -88,12 +88,13 @@ function inputMethodLabel(id, iconName, tooltip) {
     if (!/^fcitx5?$/i.test(String(id))) return "";
     const icon = String(iconName || "").split("/").pop().toLowerCase()
         .replace(/\.(svg|png|xpm)$/, "").replace(/_+/g, "-");
+    if (!icon) return ""; // The client-provided pixmap owns this submode.
     const name = String(tooltip || "");
     if (/^(?:fcitx-)?rime-disable(?:d)?(?:-symbolic)?$/.test(icon)) return "";
     if (/^(?:fcitx-)?rime-latin(?:-upper)?(?:-symbolic)?$/.test(icon)) return "英";
     if (/english|英语|英語|英文/i.test(name) ||
         /(?:^|-)keyboard-us(?:$|-)/i.test(icon)) return "英";
-    if (!icon || /^input-keyboard(?:-symbolic)?$/.test(icon)) return "";
+    if (/^input-keyboard(?:-symbolic)?$/.test(icon)) return "";
     if (/(?:^|-)(?:hangul|korean)(?:$|-)/i.test(icon)) return "한";
     if (/(?:^|-)(?:mozc|anthy|kkc|skk|hiragana)(?:$|-)/i.test(icon)) return "あ";
     if (/^(?:fcitx-)?rime(?:-symbolic)?$/.test(icon)) return "中";

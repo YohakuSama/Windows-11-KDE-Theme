@@ -10,6 +10,7 @@ let added, changed, outputChanged, removed, screensChanged, desktopGeometryChang
 let geometry = { x: 0, y: 0, width: 300, height: 80 };
 const win = {
     onScreenDisplay: true,
+    resourceClass: "plasmashell",
     frameGeometryChanged: { connect(fn) { changed = fn; } },
     outputChanged: { connect(fn) { outputChanged = fn; } },
     get frameGeometry() { return geometry; },
@@ -64,6 +65,7 @@ area = { x: 0, y: 0, width: 1920, height: 1080 };
 screensChanged();
 assert.equal(writes, beforeRemoval, "closed OSD must not be repositioned");
 added({ onScreenDisplay: false, frameGeometryChanged: { connect() { assert.fail("non-OSD watched"); } } });
+added({ onScreenDisplay: true, resourceClass: "third-party-osd", frameGeometryChanged: { connect() { assert.fail("third-party OSD watched"); } } });
 for (const [screen, size, expected] of [
     [{ x: -1280, y: 100, width: 1280, height: 672 }, { width: 301, height: 90 }, { x: -790, y: 670 }],
     [{ x: 1920, y: -400, width: 800, height: 600 }, { width: 300, height: 80 }, { x: 2170, y: 108 }],

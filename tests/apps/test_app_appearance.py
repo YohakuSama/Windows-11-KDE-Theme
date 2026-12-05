@@ -51,6 +51,17 @@ class AppAppearanceTest(unittest.TestCase):
         self.assertEqual(self.values, original)
         self.assertFalse(app.BACKUP.exists())
 
+    def test_restore_keeps_state_for_user_modified_native_layout(self):
+        key = (str(app.STATE / "konsolestaterc"), "MainWindow", "State")
+        self.values[key] = "pre-theme-toolbar-state"
+        app.apply()
+        path = app.DATA / "kxmlgui5/konsole/konsoleui.rc"
+        path.write_text("<gui name='user-custom-layout'/>")
+        self.values[key] = "user-custom-toolbar-state"
+        app.restore()
+        self.assertEqual(path.read_text(), "<gui name='user-custom-layout'/>")
+        self.assertEqual(self.values[key], "user-custom-toolbar-state")
+
     def test_restore_legacy_menu_override_without_installing_another(self):
         relative = "kxmlgui5/konsole/konsoleui.rc"
         path = app.DATA / relative

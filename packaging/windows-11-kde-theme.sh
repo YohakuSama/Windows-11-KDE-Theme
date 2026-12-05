@@ -479,6 +479,8 @@ migrate_legacy_to_system() {
         return 0
     fi
 
+    # Only retire our own named assets. Independently installed cursors,
+    # fonts and generic application configuration are not ours to remove.
     local cleaned=0 p
     local stale_paths=(
         "$HOME/.local/lib/qt6/plugins/plasma/applets/org.kde.windowsmodern.icontasks.so"
@@ -512,12 +514,9 @@ migrate_legacy_to_system() {
         "$DATA_HOME/icons/windows-modern"
         "$DATA_HOME/icons/windows-modern-light"
         "$DATA_HOME/icons/Windows-Modern-26H2"
-        "$DATA_HOME/icons/Bibata-Modern-Ice"
-        "$DATA_HOME/icons/Win10OS-cursors"
         "$DATA_HOME/sounds/windows-modern"
         "$DATA_HOME/sounds/windows-modern-light"
         "$DATA_HOME/fonts/windows-modern-26h2"
-        "$DATA_HOME/fonts/selawik"
         "$DATA_HOME/wallpapers/Windows-modern"
         "$DATA_HOME/wallpapers/Windows-modern-lock"
         "$WM_USER_DIR/native-assets"
@@ -527,7 +526,6 @@ migrate_legacy_to_system() {
         "$CONFIG_HOME/plasma-workspace/env/windows-modern-plugins.sh"
         "$CONFIG_HOME/fontconfig/conf.d/60-windows-modern-segoe.conf"
         "$CONFIG_HOME/fontconfig/conf.d/20-windows-modern-greyscale.conf"
-        "$CONFIG_HOME/kvantum.kvconfig"
     )
     for p in "${stale_paths[@]}"; do
         if [ -e "$p" ] || [ -L "$p" ]; then
@@ -680,29 +678,39 @@ apply_transparency_offline() {
 }
 
 apply_mode_settings() {
-    local mode="$1"
+    local mode="$1" activate_sound="${2:-0}"
+    local sound_theme="windows-modern"
+    [ "$mode" != "light" ] || sound_theme="windows-modern-light"
+    local current_sound_theme select_sound=0
+    current_sound_theme="$(kreadconfig6 --file kdeglobals --group Sounds --key Theme --default '')"
+    if [ "$activate_sound" = 1 ] || { [ "$activate_sound" = repair ] && [ -z "$current_sound_theme" ]; }; then
+        select_sound=1
+    fi
     local switch_script="$SHARE_ROOT/plasma/look-and-feel/org.kde.windowsmodern.dark/contents/scripts/switch-mode.sh"
     [ -f "$switch_script" ] || switch_script="$SCRIPTS_DIR/theme/switch-mode.sh"
 
     if kwin_running && [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "${XDG_RUNTIME_DIR:-}" ] && [ -f "$switch_script" ]; then
         if bash "$switch_script" "$mode"; then
+            # Full activation selects bundled sounds; an upgrade repairs only
+            # a missing selection. Preserve explicitly selected other themes.
+            if [ "$select_sound" = 1 ] && [ -f "$SHARE_ROOT/sounds/$sound_theme/index.theme" ]; then
+                kwriteconfig6 --notify --file kdeglobals --group Sounds --key Theme "$sound_theme"
+            fi
             return 0
         fi
     fi
 
-    local scheme style icons kvtheme sound_theme
+    local scheme style icons kvtheme
     if [ "$mode" = "light" ]; then
         scheme="WindowsModernLight"
         style="kvantum"
         icons="windows-modern-light"
         kvtheme="Windows-modern"
-        sound_theme="windows-modern-light"
     else
         scheme="WindowsModernDark"
         style="kvantum-dark"
         icons="windows-modern"
         kvtheme="Windows-modern"
-        sound_theme="windows-modern"
     fi
 
     mkdir -p "$CONFIG_HOME/Kvantum"
@@ -711,7 +719,9 @@ apply_mode_settings() {
     kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle "$style"
     kwriteconfig6 --file kdeglobals --group Icons --key Theme "$icons"
     kwriteconfig6 --file kcmicons --group Icons --key Theme "$icons"
-    kwriteconfig6 --file kdeglobals --group Sounds --key Theme "$sound_theme"
+    if [ -f "$SHARE_ROOT/sounds/$sound_theme/index.theme" ] && { [ "$select_sound" = 1 ] || [ "$current_sound_theme" = windows-modern ] || [ "$current_sound_theme" = windows-modern-light ]; }; then
+        kwriteconfig6 --notify --file kdeglobals --group Sounds --key Theme "$sound_theme"
+    fi
     kwriteconfig6 --file plasmarc --group Theme --key name "Windows-modern-$mode"
     kwriteconfig6 --file Kvantum/kvantum.kvconfig --group General --key theme "$kvtheme"
     kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library "org.kde.kwin.aurorae"
@@ -719,7 +729,7 @@ apply_mode_settings() {
 }
 
 apply_kde_core_config() {
-    local mode="$1" reset_layout="$2"
+    local mode="$1" reset_layout="$2" activate_sound="${3:-0}"
 
     kwriteconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage "org.kde.windowsmodern.dark"
     kwriteconfig6 --file kdeglobals --group General --key font "Segoe UI,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular"
@@ -790,7 +800,7 @@ apply_kde_core_config() {
         apply_transparency_offline on
     fi
 
-    apply_mode_settings "$mode"
+    apply_mode_settings "$mode" "$activate_sound"
 
     if [ -f "$SCRIPTS_DIR/set-wallpaper.sh" ]; then
         WM_NATIVE_ASSETS_DIR="$SHARE_ROOT/windows-modern/native-assets" \
@@ -943,7 +953,7 @@ cmd_apply() {
     migrate_legacy_to_system
     stage_nix_session
     stage_mutable_appearance_copies
-    apply_kde_core_config "$mode" "$reset_layout"
+    apply_kde_core_config "$mode" "$reset_layout" 1
     write_user_state true "$mode"
     purge_user_caches
     reconfigure_kwin_safe
@@ -977,7 +987,7 @@ cmd_upgrade() {
     migrate_legacy_to_system
     stage_nix_session
     stage_mutable_appearance_copies
-    apply_kde_core_config "$mode" 0
+    apply_kde_core_config "$mode" 0 repair
     write_user_state true "$mode"
     purge_user_caches
     reconfigure_kwin_safe

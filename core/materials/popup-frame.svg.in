@@ -25,22 +25,22 @@
   <g id="mask-right" transform="translate(80 0) translate(@B@ @A@)"><rect width="@R@" height="48" fill="#000000"/></g>
   <g id="center" transform="translate(@A@ @A@)"><rect width="48" height="48" @FILL@/></g>
   <g id="mask-center" transform="translate(80 0) translate(@A@ @A@)"><rect width="48" height="48" fill="#000000"/></g>
-  <g id="shadow-top" transform="translate(@SR@ 84)"><rect width="48" height="12" fill="url(#shade-top)"/><rect y="12" width="48" height="@R@" fill="none"/></g>
-  <g id="shadow-bottom" transform="translate(@SR@ @SB@)"><rect width="48" height="@R@" fill="none"/><rect y="@R@" width="48" height="12" fill="url(#shade-bottom)"/></g>
-  <g id="shadow-left" transform="translate(0 @SA@)"><rect width="12" height="48" fill="url(#shade-left)"/><rect x="12" width="@R@" height="48" fill="none"/></g>
+  <g id="shadow-top" transform="translate(@SR@ 84)"><rect width="48" height="@SH@" fill="url(#shade-top)"/><rect y="@SH@" width="48" height="@R@" fill="none"/></g>
+  <g id="shadow-bottom" transform="translate(@SR@ @SB@)"><rect width="48" height="@R@" fill="none"/><rect y="@R@" width="48" height="@SH@" fill="url(#shade-bottom)"/></g>
+  <g id="shadow-left" transform="translate(0 @SA@)"><rect width="@SH@" height="48" fill="url(#shade-left)"/><rect x="@SH@" width="@R@" height="48" fill="none"/></g>
   <rect id="shadow-center" x="@SR@" y="@SA@" width="48" height="48" fill="none"/>
-  <g id="shadow-right" transform="translate(@SX@ @SA@)"><rect width="@R@" height="48" fill="none"/><rect x="@R@" width="12" height="48" fill="url(#shade-right)"/></g>
-  <g id="shadow-topleft" transform="translate(0 84)"><path d="M 0 @SR@ V 0 H @SR@ V 12.5 A @HR@ @HR@ 0 0 0 12.5 @SR@ Z" fill="url(#shade-corner)"/></g>
-  <g id="shadow-topright" transform="translate(@SEND@ 84) scale(-1 1)"><path d="M 0 @SR@ V 0 H @SR@ V 12.5 A @HR@ @HR@ 0 0 0 12.5 @SR@ Z" fill="url(#shade-corner)"/></g>
-  <g id="shadow-bottomleft" transform="translate(0 @SYEND@) scale(1 -1)"><path d="M 0 @SR@ V 0 H @SR@ V 12.5 A @HR@ @HR@ 0 0 0 12.5 @SR@ Z" fill="url(#shade-corner)"/></g>
-  <g id="shadow-bottomright" transform="translate(@SEND@ @SYEND@) scale(-1 -1)"><path d="M 0 @SR@ V 0 H @SR@ V 12.5 A @HR@ @HR@ 0 0 0 12.5 @SR@ Z" fill="url(#shade-corner)"/></g>
+  <g id="shadow-right" transform="translate(@SX@ @SA@)"><rect width="@R@" height="48" fill="none"/><rect x="@R@" width="@SH@" height="48" fill="url(#shade-right)"/></g>
+  <g id="shadow-topleft" transform="translate(0 84)"><path d="M 0 @SR@ V 0 H @SR@ V @SINNER@ A @HR@ @HR@ 0 0 0 @SINNER@ @SR@ Z" fill="url(#shade-corner)"/></g>
+  <g id="shadow-topright" transform="translate(@SEND@ 84) scale(-1 1)"><path d="M 0 @SR@ V 0 H @SR@ V @SINNER@ A @HR@ @HR@ 0 0 0 @SINNER@ @SR@ Z" fill="url(#shade-corner)"/></g>
+  <g id="shadow-bottomleft" transform="translate(0 @SYEND@) scale(1 -1)"><path d="M 0 @SR@ V 0 H @SR@ V @SINNER@ A @HR@ @HR@ 0 0 0 @SINNER@ @SR@ Z" fill="url(#shade-corner)"/></g>
+  <g id="shadow-bottomright" transform="translate(@SEND@ @SYEND@) scale(-1 -1)"><path d="M 0 @SR@ V 0 H @SR@ V @SINNER@ A @HR@ @HR@ 0 0 0 @SINNER@ @SR@ Z" fill="url(#shade-corner)"/></g>
   <rect id="hint-stretch-borders" x="160" y="4" width="1" height="1"/>
   <rect id="hint-top-margin" x="160" y="20" width="@R@" height="@MT@"/>
   <rect id="hint-bottom-margin" x="160" y="36" width="@R@" height="@MB@"/>
   <rect id="hint-left-margin" x="160" y="52" width="@ML@" height="@R@"/>
   <rect id="hint-right-margin" x="160" y="68" width="@MR@" height="@R@"/>
-  <rect id="shadow-hint-top-margin" x="160" y="84" width="12" height="12"/>
-  <rect id="shadow-hint-bottom-margin" x="160" y="100" width="12" height="12"/>
-  <rect id="shadow-hint-left-margin" x="160" y="116" width="12" height="12"/>
-  <rect id="shadow-hint-right-margin" x="160" y="132" width="12" height="12"/>
+  <rect id="shadow-hint-top-margin" x="160" y="84" width="@SH@" height="@SH@"/>
+  <rect id="shadow-hint-bottom-margin" x="160" y="100" width="@SH@" height="@SH@"/>
+  <rect id="shadow-hint-left-margin" x="160" y="116" width="@SH@" height="@SH@"/>
+  <rect id="shadow-hint-right-margin" x="160" y="132" width="@SH@" height="@SH@"/>
 </svg>

@@ -68,6 +68,9 @@ constexpr float kShadowSpreadDip = 12.0f;
 constexpr float kFramelessShadowOffsetYDip = 2.0f;
 constexpr float kActiveShadowPeakAlpha = 0.28f;
 constexpr float kInactiveShadowPeakAlpha = 0.16f;
+// Wider elevation shadow for menus; keep the normal-window and tooltip metrics.
+constexpr float kMenuShadowSpreadDip = 16.0f;
+constexpr float kMenuShadowOffsetYDip = 3.0f;
 constexpr float kPopupShadowPeakAlpha = 0.22f;
 constexpr float kSmokeDimPeakAlpha = float(0x4D) / 255.0f; // 26H2 SmokeFillColorDefault #4D000000
 constexpr double kTransitionDurationMs = 120.0;
@@ -1406,6 +1409,18 @@ bool WindowsModernCornersEffect::isClientSidePopupApp(const KWin::EffectWindow *
 
 namespace
 {
+// Only the actual Plasma OSD shares our shell dialog material. Other apps
+// can supply their own OSD roles and must keep their original surfaces.
+bool isPlasmaOsd(const KWin::EffectWindow *w)
+{
+    const auto *kw = w && w->isOnScreenDisplay() ? w->window() : nullptr;
+    if (!kw) return false;
+    const QString cls = kw->resourceClass().toLower();
+    const QString desktop = kw->desktopFileName().toLower();
+    return cls == u"plasmashell"_s || cls == u"org.kde.plasmashell"_s
+        || desktop == u"org.kde.plasmashell"_s || desktop == u"plasmashell"_s;
+}
+
 // The Wayland input-panel role is distinct from Qt menus. Fcitx5's X11
 // candidate window uses _NET_WM_WINDOW_TYPE_COMBO and WM_CLASS=fcitx.
 bool isInputMethodPopup(const KWin::EffectWindow *w)
@@ -1529,11 +1544,16 @@ bool WindowsModernCornersEffect::shouldApplyAcrylicPass(const KWin::EffectWindow
         return false;
     }
     if (w->isDesktop() || w->isSplash() || w->isLockScreen()
-        || w->isOutline() || w->isDNDIcon() || w->isOnScreenDisplay()) {
+        || w->isOutline() || w->isDNDIcon()) {
         return false;
     }
     if (!w->isDock() && (hasClientSideBufferMargin(w) || isClientSidePopupApp(w))) {
         return false;
+    }
+    // Use only the existing committed blur cards (or cached cards on close).
+    // Never force Acrylic over an arbitrary third-party OSD or its margins.
+    if (w->isOnScreenDisplay()) {
+        return isPlasmaOsd(w);
     }
     if (w->isDock()
         || w->isAppletPopup()
@@ -1651,8 +1671,8 @@ bool WindowsModernCornersEffect::needsFramelessAnalyticalShadow(const KWin::Effe
 KWin::RectF WindowsModernCornersEffect::framelessShadowLogicalRect(const KWin::EffectWindow *w) const
 {
     const KWin::RectF fg = w->frameGeometry();
-    const double pad = double(kShadowSpreadDip) + 2.0;
-    const double offY = double(kFramelessShadowOffsetYDip);
+    const double pad = double(w->isTooltip() ? kShadowSpreadDip : kMenuShadowSpreadDip) + 2.0;
+    const double offY = double(w->isTooltip() ? kFramelessShadowOffsetYDip : kMenuShadowOffsetYDip);
     return fg.adjusted(-pad, -(pad - offY), pad, pad + offY);
 }
 
@@ -2634,7 +2654,7 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
 
     if (useTaskbarWallpaper) {
         sourceTex = m_taskbarWallpaperTex.get();
-    } else if (usedCachedCards || isFramelessMenuOrTipPopup(w)) {
+    } else if (usedCachedCards || isFramelessMenuOrTipPopup(w) || isPlasmaOsd(w)) {
         // Diffuse frameless menus/tooltips (live and closing) and Frame-0 pre-commit popups
         // through an alias-free 2x-step pyramid downsample + tent upsample pass
         // (1 -> 1/2 -> 1/4 -> 1/8 -> 1/16 -> 1/8) ping-ponging between distinct FBOs
@@ -2815,7 +2835,7 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
     // client surface's base veil (alpha = v) also fades by op = winOpacity, setting
     // alpha_a = op * (1 - v) / (1 - v * op) makes [AcrylicPreVeil + FadingSurface] equal
     // op * TargetAcrylic + (1 - op) * Backdrop identically.
-    if (!w->isDock() && isFramelessMenuOrTipPopup(w)
+    if (!w->isDock() && (isFramelessMenuOrTipPopup(w) || isPlasmaOsd(w))
         && winOpacity < 0.999f && au.baseVeilOpacity > 0.0f && au.baseVeilOpacity < 0.95f) {
         const float denom = 1.0f - au.baseVeilOpacity * winOpacity;
         au.opacity = (denom > 1e-4f)
@@ -2962,8 +2982,10 @@ bool WindowsModernCornersEffect::drawWindowImpl(
                 const float frameW = float(std::max(1.0, snappedFrame.width() * scale));
                 const float frameH = float(std::max(1.0, snappedFrame.height() * scale));
                 const float rPx = std::min(float(pit->radiusDip * scale), 0.5f * std::min(frameW, frameH));
-                const double padPx = (double(kShadowSpreadDip) + 2.0) * scale;
-                const double offYPx = double(kFramelessShadowOffsetYDip) * scale;
+                const float spreadDip = w->isTooltip() ? kShadowSpreadDip : kMenuShadowSpreadDip;
+                const float offsetDip = w->isTooltip() ? kFramelessShadowOffsetYDip : kMenuShadowOffsetYDip;
+                const double padPx = (double(spreadDip) + 2.0) * scale;
+                const double offYPx = double(offsetDip) * scale;
                 const QRectF quadLocalScaled(-padPx,
                                              -(padPx - offYPx),
                                              double(frameW) + 2.0 * padPx,
@@ -2977,7 +2999,7 @@ bool WindowsModernCornersEffect::drawWindowImpl(
                 su.mvp = mvp;
                 su.frameCenterAndHalfExtentsPx = QVector4D(0.5f * frameW, 0.5f * frameH, 0.5f * frameW, 0.5f * frameH);
                 su.cornerRadiusPx = QVector4D(rPx, rPx, rPx, rPx);
-                su.shadowParams = QVector3D(float(kShadowSpreadDip * scale), kPopupShadowPeakAlpha, float(offYPx));
+                su.shadowParams = QVector3D(float(spreadDip * scale), kPopupShadowPeakAlpha, float(offYPx));
                 su.windowOpacity = effOpacity;
 
                 m_shaders->drawFramelessShadow(quadLocalScaled, su, renderTarget.colorDescription(), scissorRegion, clip);

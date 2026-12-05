@@ -1859,6 +1859,14 @@
       "source": "e7c4",
       "sha256": "2d37aad38eb1ad62fb83a6d686d6a761881397ff32f1ee06f74032cdc2e0f623"
     },
+    "icons/actions/view-split-auto.svg": {
+      "source": "e7c4",
+      "sha256": "2d37aad38eb1ad62fb83a6d686d6a761881397ff32f1ee06f74032cdc2e0f623"
+    },
+    "icons/actions/view-split-auto-symbolic.svg": {
+      "source": "e7c4",
+      "sha256": "2d37aad38eb1ad62fb83a6d686d6a761881397ff32f1ee06f74032cdc2e0f623"
+    },
     "icons/actions/user-identity-symbolic.svg": {
       "source": "e77b",
       "sha256": "ce7abdc7def6ba8bce5d7de64a5630962626785f73e9c7ac4ba4bf96ecff1257"
@@ -5503,6 +5511,14 @@
       "source": "e8d2",
       "sha256": "8245f8014792847c42f8ca0607144636c2ffb9266aeb9f1da16b0e87f532ad58"
     },
+    "icons/apps/accessories-character-map.svg": {
+      "source": "e8d2",
+      "sha256": "8245f8014792847c42f8ca0607144636c2ffb9266aeb9f1da16b0e87f532ad58"
+    },
+    "icons/apps/org.kde.kcharselect.svg": {
+      "source": "e8d2",
+      "sha256": "8245f8014792847c42f8ca0607144636c2ffb9266aeb9f1da16b0e87f532ad58"
+    },
     "icons/apps/preferences-desktop-default-applications.svg": {
       "source": "ecaa",
       "sha256": "ab63725e5b384307534f32d9cfae42458101aec21307bc6675ad8e4a0314ce9a"
@@ -6971,6 +6987,10 @@
       "source": "png:SystemApps/MicrosoftWindows.Client.Core_cw5n1h2txyewy/StartMenu/Assets/FileIcons/32/txt.scale-400.png",
       "sha256": "1179196fd1de0c1d13246fa1a07350a49f4d20ae09451d3eebced71534415ae0"
     },
+    "icons/apps/org.kde.kjournaldbrowser.svg": {
+      "source": "png:SystemApps/MicrosoftWindows.Client.Core_cw5n1h2txyewy/StartMenu/Assets/FileIcons/32/txt.scale-400.png",
+      "sha256": "1179196fd1de0c1d13246fa1a07350a49f4d20ae09451d3eebced71534415ae0"
+    },
     "icons/mimetypes/application-x-executable.svg": {
       "source": "png:SystemApps/MicrosoftWindows.Client.Core_cw5n1h2txyewy/StartMenu/Assets/FileIcons/32/exe.scale-400.png",
       "sha256": "b8c0dcfdf541ddcf6e8c8f1afc460bd96a292fe1884aa16122598597b2892185"
@@ -7176,6 +7196,14 @@
       "sha256": "fda4bd0ac93cb0ac304cfe4381a5cc9dea840531a54b01fea87fab7920247bc7"
     },
     "icons/actions/tools-report-bug-symbolic.svg": {
+      "source": "ebe8",
+      "sha256": "fda4bd0ac93cb0ac304cfe4381a5cc9dea840531a54b01fea87fab7920247bc7"
+    },
+    "icons/apps/kdebugsettings.svg": {
+      "source": "ebe8",
+      "sha256": "fda4bd0ac93cb0ac304cfe4381a5cc9dea840531a54b01fea87fab7920247bc7"
+    },
+    "icons/apps/org.kde.kdebugsettings.svg": {
       "source": "ebe8",
       "sha256": "fda4bd0ac93cb0ac304cfe4381a5cc9dea840531a54b01fea87fab7920247bc7"
     },
@@ -8408,7 +8436,7 @@
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     }
   },
-  "icon_names": 1765,
+  "icon_names": 1772,
   "icon_light_names": 17,
   "font_files": 21,
   "wallpaper_images": 22,
@@ -11414,6 +11442,6 @@
       ]
     }
   },
-  "mapping_sha256": "1801541b78599b6442d862d7cb1dfb10eb8c9b9861b6020d1b2db9d5e1c55d79",
+  "mapping_sha256": "0f20dd87f9e5ecf5040a2b70cd06160548dd7145eb4198af2401456a7417a45c",
   "importer_sha256": "c9dbaef3f58c302857e7a51d6d5dd3f7d3a81db734b4c54945fdc737d3852e86"
 }

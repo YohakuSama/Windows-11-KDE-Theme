@@ -41,6 +41,7 @@ Item {
             compare(Funcs.inputMethodLabel("Fcitx", "fcitx-rime-latin-symbolic", "Rime"), "英");
             compare(Funcs.inputMethodLabel("Fcitx", "fcitx_rime_disable", "中州韵"), "");
             compare(Funcs.inputMethodLabel("Fcitx", "", "中州韻"), "");
+            compare(Funcs.inputMethodLabel("Fcitx", "", "Keyboard - English (US)"), "");
             compare(Funcs.inputMethodLabel("Fcitx", "input-keyboard", "中州韵"), "");
             compare(Funcs.inputMethodLabel("Fcitx", "input-keyboard", "Keyboard - English (US)"), "英");
             compare(Funcs.inputMethodLabel("Fcitx", "input-keyboard", "Keyboard - Japanese"), "");
