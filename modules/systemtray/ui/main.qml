@@ -76,9 +76,11 @@ ContainmentItem {
             dialog.openForState();
         if (!wantOverflow && overflowDialog.visible)
             overflowDialog.openForState();
-        if (wantMain)
+        // A visible window already owns its slide and blur state. Do not
+        // re-enter the show path for every intermediate route notification.
+        if (wantMain && !dialog.visible)
             dialog.openForState();
-        if (wantOverflow)
+        if (wantOverflow && !overflowDialog.visible)
             overflowDialog.openForState();
     }
 
@@ -526,8 +528,13 @@ ContainmentItem {
         // Nonvisual helpers belong to the owning item, not that property.
         Connections {
             target: systemTrayState
-            function onExpandedChanged() { root.syncTrayPopups(); }
-            function onOverflowOpenChanged() { root.syncTrayPopups(); }
+            // Opening/switching waits for the current state transaction to
+            // finish; closing is synchronous, before the outgoing page resets.
+            function onPopupClosing() { root.syncTrayPopups(); }
+            function onExpandedChanged() {
+                if (systemTrayState.expanded) Qt.callLater(root.syncTrayPopups);
+            }
+            function onOverflowOpenChanged() { Qt.callLater(root.syncTrayPopups); }
         }
         Connections {
             target: Plasmoid
@@ -652,7 +659,6 @@ ContainmentItem {
                     overflowContent.applyOverflowBlur(true, true);
                     overflowDialog.visible = true;
                 } else {
-                    overflowDialog.applyPanelSlide();
                     overflowDialog.visible = false;
                 }
             }
@@ -668,6 +674,7 @@ ContainmentItem {
                     overflowContent.applyOverflowBlur(true, false);
                     overflowDialog.requestActivate();
                     Qt.callLater(() => {
+                        if (!overflowDialog.visible || !systemTrayState.overflowOpen) return;
                         overflowItemsView.layout.forceActiveFocus();
                         overflowContent.applyOverflowBlur(true, false);
                     });
@@ -817,7 +824,6 @@ ContainmentItem {
                     geometryProbe.attempts = 0;
                     geometryProbe.restart();
                 } else {
-                    dialog.applyPanelSlide();
                     dialog.visible = false;
                 }
             }
@@ -831,6 +837,7 @@ ContainmentItem {
 
             onVisibleChanged: {
                 if (!dialog.visible) {
+                    geometryProbe.stop();
                     if (expandedRepresentation) {
                         expandedRepresentation.resetQuickSettings();
                         expandedRepresentation.scheduleSplitBlur();
@@ -841,8 +848,11 @@ ContainmentItem {
                     dialog.applyPanelSlide();
                     expandedRepresentation.scheduleSplitBlur(true);
                     dialog.requestActivate();
-                    Qt.callLater(() => expandedRepresentation.focusCurrentPage());
-                    Qt.callLater(() => expandedRepresentation.scheduleSplitBlur(true));
+                    Qt.callLater(() => {
+                        if (!dialog.visible || !systemTrayState.expanded || systemTrayState.overflowOpen) return;
+                        expandedRepresentation.focusCurrentPage();
+                        expandedRepresentation.scheduleSplitBlur(true);
+                    });
                 }
             }
             mainItem: ExpandedRepresentation {

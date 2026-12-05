@@ -48,12 +48,18 @@ Rectangle {
     ColumnLayout {
         id: body
         anchors.fill: parent
-        anchors.margins: 8
+        anchors.leftMargin: TrayMetrics.detailContentInset
+        anchors.rightMargin: TrayMetrics.detailContentInset
+        anchors.topMargin: 8
+        anchors.bottomMargin: 8
         spacing: 6
 
         RowLayout {
+            id: primaryRow
+            objectName: "wmDevicePrimaryRow"
             Layout.fillWidth: true
-            spacing: 10
+            Layout.minimumHeight: 36
+            spacing: TrayMetrics.detailRowSpacing
 
             Item {
                 Layout.preferredWidth: TrayMetrics.detailRowIconExtent
@@ -69,7 +75,10 @@ Rectangle {
             }
 
             ColumnLayout {
+                objectName: "wmDeviceLabels"
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.alignment: Qt.AlignVCenter
                 spacing: 2
 
                 PlasmaComponents3.Label {
@@ -94,8 +103,32 @@ Rectangle {
                 }
             }
 
+            // Put the primary action on the device's centerline, like
+            // Bluetooth's Connect button. Bound its width for long translations.
+            PlasmaComponents3.Button {
+                id: defaultAction
+                objectName: "wmDeviceDefaultAction"
+                Layout.alignment: Qt.AlignVCenter
+                Layout.minimumWidth: 0
+                Layout.maximumWidth: Math.max(1, Math.floor(body.width * 0.45))
+                Layout.preferredHeight: TrayMetrics.detailActionButtonHeight
+                visible: row.hasDefault && row.present
+                enabled: row.canOperate
+                text: row.defaultText
+                icon.source: defaultActionPaint.nativeSource
+                contentItem: NativeButtonContent {
+                    id: defaultActionPaint
+                    button: defaultAction
+                    roleName: row.actions?.defaultActionIcon || ""
+                }
+                PlasmaComponents3.ToolTip { text: defaultAction.text }
+                onClicked: row.triggerAction(row.defaultName)
+            }
+
             NativeToolButton {
                 objectName: "wmDeviceMoreActions"
+                Layout.alignment: Qt.AlignVCenter
+                Layout.preferredHeight: TrayMetrics.detailActionButtonHeight
                 visible: row.hasOtherActions && row.canOperate
                 enabled: row.canOperate
                 nativeRole: row.expanded ? "go-up-symbolic" : "view-more-symbolic"
@@ -105,24 +138,6 @@ Rectangle {
                 onClicked: row.expanded = !row.expanded
                 PlasmaComponents3.ToolTip { text: parent.text }
             }
-        }
-
-        PlasmaComponents3.Button {
-            id: defaultAction
-            objectName: "wmDeviceDefaultAction"
-            Layout.alignment: Qt.AlignRight
-            visible: row.hasDefault && row.present
-            enabled: row.canOperate
-            text: row.defaultText
-            // Backend actions can carry arbitrary KDE icons; show only
-            // roles that resolve in the private Windows import.
-            icon.source: defaultActionPaint.nativeSource
-            contentItem: NativeButtonContent {
-                id: defaultActionPaint
-                button: defaultAction
-                roleName: row.actions?.defaultActionIcon || ""
-            }
-            onClicked: row.triggerAction(row.defaultName)
         }
 
         Repeater {

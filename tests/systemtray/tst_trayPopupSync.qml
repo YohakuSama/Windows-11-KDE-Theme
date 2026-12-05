@@ -13,6 +13,7 @@ Item {
     property bool overflowDialogVisible: false
     property int mainOpenCalls: 0
     property int overflowOpenCalls: 0
+    property bool closeSawOutgoingPage: false
 
     function syncTrayPopups() {
         const wantOverflow = trayState.overflowOpen;
@@ -21,11 +22,11 @@ Item {
             root.mainDialogVisible = false;
         if (!wantOverflow && root.overflowDialogVisible)
             root.overflowDialogVisible = false;
-        if (wantMain) {
+        if (wantMain && !root.mainDialogVisible) {
             root.mainDialogVisible = true;
             root.mainOpenCalls++;
         }
-        if (wantOverflow) {
+        if (wantOverflow && !root.overflowDialogVisible) {
             root.overflowDialogVisible = true;
             root.overflowOpenCalls++;
         }
@@ -43,6 +44,15 @@ Item {
             property Item activeApplet: null
             readonly property bool overflowOpen: expanded && overflowMode && !activeApplet
             readonly property bool quickSettingsOpen: expanded && !overflowMode && !activeApplet
+            signal popupClosing()
+            onExpandedChanged: {
+                if (!expanded) {
+                    popupClosing();
+                    activeApplet = null;
+                    overflowMode = false;
+                    quickSettingsRoute = false;
+                }
+            }
 
             function toggleHome(overflow, wasOpen) {
                 const close = wasOpen === undefined
@@ -60,8 +70,14 @@ Item {
 
         Connections {
             target: trayState
-            function onExpandedChanged() { root.syncTrayPopups(); }
-            function onOverflowOpenChanged() { root.syncTrayPopups(); }
+            function onPopupClosing() {
+                root.closeSawOutgoingPage = trayState.activeApplet !== null;
+                root.syncTrayPopups();
+            }
+            function onExpandedChanged() {
+                if (trayState.expanded) Qt.callLater(root.syncTrayPopups);
+            }
+            function onOverflowOpenChanged() { Qt.callLater(root.syncTrayPopups); }
         }
     }
 
@@ -71,6 +87,21 @@ Item {
         name: "TrayPopupSyncBound"
         when: windowShown
 
+        function test_repeatedOpenDoesNotReplayShowAndCloseKeepsRoute() {
+            root.closeSawOutgoingPage = false;
+            const before = root.mainOpenCalls;
+            trayState.activeApplet = fakeHiddenApplet;
+            trayState.expanded = true;
+            tryCompare(root, "mainDialogVisible", true);
+            root.syncTrayPopups();
+            root.syncTrayPopups();
+            compare(root.mainOpenCalls, before + 1);
+            trayState.expanded = false;
+            compare(root.mainDialogVisible, false);
+            verify(root.closeSawOutgoingPage);
+            compare(trayState.activeApplet, null);
+        }
+
         function test_quickSettingsAndOverflowToggleWithoutReferenceError() {
             compare(root.mainDialogVisible, false);
             compare(root.overflowDialogVisible, false);
@@ -79,20 +110,20 @@ Item {
             trayState.toggleHome(false);
             compare(trayState.quickSettingsOpen, true);
             compare(trayState.overflowOpen, false);
-            compare(root.mainDialogVisible, true);
+            tryCompare(root, "mainDialogVisible", true);
             compare(root.overflowDialogVisible, false);
 
             // Switch directly to Show Hidden Icons ("^"): independent dialog opens, Quick Settings closes
             trayState.toggleHome(true);
             compare(trayState.quickSettingsOpen, false);
             compare(trayState.overflowOpen, true);
+            tryCompare(root, "overflowDialogVisible", true);
             compare(root.mainDialogVisible, false);
-            compare(root.overflowDialogVisible, true);
 
             // Selecting an applet inside overflow transitions cleanly to main dialog
             trayState.activeApplet = fakeHiddenApplet;
             compare(trayState.overflowOpen, false);
-            compare(root.mainDialogVisible, true);
+            tryCompare(root, "mainDialogVisible", true);
             compare(root.overflowDialogVisible, false);
 
             // Closing resets both popups

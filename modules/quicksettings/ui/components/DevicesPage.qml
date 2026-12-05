@@ -15,7 +15,7 @@ Lib.Page {
     readonly property var deviceModel: nativeApplet?.fullRepresentationItem?.model ?? null
 
     title: i18n("Safely remove hardware")
-    contentFillsHeight: false
+    contentFillsHeight: devices.count === 0
 
     footer: Lib.MoreSettingsLink {
         readonly property var configureAction: page.nativeApplet?.plasmoid?.internalAction("configure") ?? null
@@ -26,12 +26,14 @@ Lib.Page {
 
     PlasmaComponents3.Label {
         Layout.fillWidth: true
+        Layout.fillHeight: true
         Layout.margins: 16
         visible: devices.count === 0
         text: i18n("No removable devices attached")
         textFormat: Text.PlainText
         color: Kirigami.Theme.textColor
         horizontalAlignment: Text.AlignHCenter
+        verticalAlignment: Text.AlignVCenter
         wrapMode: Text.WordWrap
     }
 

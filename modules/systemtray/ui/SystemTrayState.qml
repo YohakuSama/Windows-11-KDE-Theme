@@ -18,6 +18,8 @@ QtObject {
     property bool expanded: false
     property bool popupVisible: false
     signal hostExpansionRequested(bool value)
+    // Hide the native surface before changing its route/geometry on close.
+    signal popupClosing()
 
     function reconcileHostExpansion(value) {
         if (acceptExpandedChange) {
@@ -103,6 +105,7 @@ QtObject {
         if (expanded) {
             Plasmoid.status = PlasmaCore.Types.RequiresAttentionStatus
         } else {
+            popupClosing();
             Plasmoid.status = PlasmaCore.Types.PassiveStatus;
             if (activeApplet) {
                 // if not expanded we don't have an active applet anymore

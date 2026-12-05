@@ -40,6 +40,19 @@ Item {
             row.expanded = false;
         }
 
+        function test_primaryActionAndLabelsShareCenterline() {
+            const line = findChild(row, "wmDevicePrimaryRow");
+            const labels = findChild(row, "wmDeviceLabels");
+            const button = findChild(row, "wmDeviceDefaultAction");
+            const more = findChild(row, "wmDeviceMoreActions");
+            verify(line && labels && button && more);
+            tryVerify(() => line.width > 0 && button.width > 0 && more.width > 0);
+            const cy = item => item.mapToItem(line, 0, item.height / 2).y;
+            verify(Math.abs(cy(labels) - cy(button)) <= 1);
+            verify(Math.abs(cy(labels) - cy(more)) <= 1);
+            verify(button.x + button.width <= more.x + 1);
+        }
+
         function test_sharedDetailRowRadius() {
             compare(row.radius, ControlMetrics.controlCornerRadius);
         }

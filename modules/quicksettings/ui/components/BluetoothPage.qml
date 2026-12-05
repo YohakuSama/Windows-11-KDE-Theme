@@ -55,7 +55,7 @@ Lib.DetailPage {
         PlasmaComponents3.Button {
             id: addDevice
             anchors.left: parent.left
-            anchors.leftMargin: TrayMetrics.detailContentInset
+            anchors.leftMargin: TrayMetrics.detailRowOuterInset + TrayMetrics.detailContentInset
             anchors.verticalCenter: parent.verticalCenter
             text: i18n("Add device")
             icon.source: addDeviceContent.nativeSource
@@ -75,9 +75,9 @@ Lib.DetailPage {
         height: 30
         PlasmaComponents3.Label {
             anchors.left: parent.left
-            anchors.leftMargin: 20
+            anchors.leftMargin: TrayMetrics.detailRowOuterInset + TrayMetrics.detailContentInset
             anchors.right: parent.right
-            anchors.rightMargin: 20
+            anchors.rightMargin: TrayMetrics.detailRowOuterInset + TrayMetrics.detailContentInset
             anchors.verticalCenter: parent.verticalCenter
             text: parent.section
             textFormat: Text.PlainText
