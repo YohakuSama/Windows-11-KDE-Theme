@@ -3,14 +3,13 @@
  *   Author: Jeysef
  *
  *   Account and power options popup for the Start footer.
- *   Use native Acrylic only when the shell coordinates popup focus.
- *   Otherwise retain an opaque in-dialog popup.
+ *   Keep the popup inside the Start dialog's scene. A separate Qt popup
+ *   window uses the wrong coordinate space on Wayland layer-shell dialogs.
  ***************************************************************************/
 
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
-import QtQuick.Window
 
 import org.kde.plasma.plasmoid
 import org.kde.plasma.components as PlasmaComponents3
@@ -18,7 +17,6 @@ import org.kde.plasma.private.sessions
 import org.kde.kirigami as Kirigami
 
 import "../code/startMenuMetrics.js" as Metrics
-import "../code/controlMetrics.js" as ControlMetrics
 import "../code/footerNavigation.js" as FooterNavigation
 
 Item {
@@ -26,9 +24,6 @@ Item {
 
     property Item visualParent
     property bool accountMode: false
-    property var blurProvider: null
-    property bool windowPopupAllowed: false
-    property bool allowAcrylic: true
     readonly property bool opened: popup.visible
     readonly property var options: [settingsOption, lockOption, logoutOption, switchOption,
                                     sleepOption, hibernateOption, shutdownOption, rebootOption]
@@ -69,18 +64,11 @@ Item {
         }
     }
 
-    Connections {
-        target: root.blurProvider
-        ignoreUnknownSignals: true
-        function onPopupBlurPreferencesChanged() { Qt.callLater(popup.syncMaterial); }
-    }
-    onAllowAcrylicChanged: Qt.callLater(popup.syncMaterial)
-    onBlurProviderChanged: Qt.callLater(popup.syncMaterial)
-
     QQC2.Popup {
         id: popup
+        objectName: "wmStartFooterPopup"
         parent: root
-        popupType: root.windowPopupAllowed && root.blurProvider ? QQC2.Popup.Window : QQC2.Popup.Item
+        popupType: QQC2.Popup.Item
         modal: true
         dim: false
         focus: true
@@ -90,29 +78,13 @@ Item {
         enter: Transition {}
         exit: Transition {}
 
-        property bool materialActive: false
-        readonly property bool nativeSurface: !!menuSurface.Window.window
-            && menuSurface.Window.window !== root.Window.window
         readonly property var visibleOptions: root.options.filter(option => option && option.shownForMenu)
-        function syncMaterial() {
-            if (!visible || !nativeSurface || !root.blurProvider) {
-                materialActive = false;
-                return;
-            }
-            materialActive = root.blurProvider.setSplitPopupBlur(
-                menuContent, menuSurface, menuSurface, menuSurface.radius, root.allowAcrylic);
-        }
-        onNativeSurfaceChanged: Qt.callLater(syncMaterial)
         onOpened: {
             powerColumn.forceLayout();
             powerScroll.contentY = 0;
             menuContent.forceActiveFocus();
-            Qt.callLater(syncMaterial);
         }
-        onClosed: {
-            materialActive = false;
-            root.closed();
-        }
+        onClosed: root.closed()
 
         width: Math.max(0, Math.min(root.width - 2 * Metrics.popupEdgeInset,
             Metrics.accountMenuMaximumWidth,
@@ -122,14 +94,12 @@ Item {
             + (!root.accountMode && !root.hasAnyPowerOption ? noOptionsLabel.implicitHeight : 0)
             + 2 * Metrics.menuInset, Math.max(0, root.height - 2 * Metrics.popupEdgeInset))
 
-        background: StartMenuBackground {
-            id: menuSurface
-            acrylic: popup.materialActive
-            shadow.size: popup.nativeSurface ? 0 : 16
-        }
+        // Like ViewModeMenu and ContextMenu, use the elevated WinUI surface
+        // over the parent's existing Acrylic. Do not expose unblurred rows
+        // underneath or register a second blur mask on the Start window.
+        background: StartMenuBackground {}
         contentItem: FocusScope {
             id: menuContent
-            property alias wmPopupAcrylicActive: popup.materialActive
             focus: true
         Flickable {
             id: powerScroll
@@ -301,26 +271,18 @@ Item {
     function open() {
         if (!root.visualParent || !root.visualParent.visible || root.width <= 16 || root.height <= 16) return
 
-        // Measure requested rows before mapping the popup window.
-        var popupW = popup.width
-        var popupH = popup.height
-        var gap = Metrics.shutdownMenuAnchorGap
-
-        // Account opens at the leading edge; Power stays at the trailing edge.
-        const alignLeft = root.accountMode !== root.visualParent.LayoutMirroring.enabled;
-        var pos = root.visualParent.mapToItem(root, alignLeft ? 0 : root.visualParent.width - popupW, -popupH - gap)
-
-        // If the popup would go above the top of the dialog, open below
-        // the button instead.
-        if (pos.y < gap) {
-            pos.y = root.visualParent.mapToItem(root, 0, root.visualParent.height + gap).y
-        }
-
-        // Clamp horizontally — keep the popup within the dialog bounds.
-        pos.x = Math.max(gap, Math.min(pos.x, root.width - popupW - gap))
-
-        popup.x = pos.x
-        popup.y = Math.max(gap, Math.min(pos.y, root.height - popupH - gap))
+        // Both the anchor and the bounds are in the Start scene's logical
+        // coordinates, independent of global output position and DPR.
+        const topLeft = root.visualParent.mapToItem(root, 0, 0);
+        const bottomRight = root.visualParent.mapToItem(root,
+            root.visualParent.width, root.visualParent.height);
+        const anchor = Qt.rect(topLeft.x, topLeft.y,
+            bottomRight.x - topLeft.x, bottomRight.y - topLeft.y);
+        const pos = FooterNavigation.popupPosition(anchor, root.width, root.height,
+            popup.width, popup.height, Metrics.shutdownMenuAnchorGap, Metrics.popupEdgeInset,
+            root.accountMode !== root.visualParent.LayoutMirroring.enabled);
+        popup.x = pos.x;
+        popup.y = pos.y;
         popup.open();
     }
 

@@ -6,6 +6,41 @@ import "../../plasma/applets/org.kde.windowsmodern.startmenu/contents/ui/code/fo
 TestCase {
     name: "StartFooterNavigation"
 
+    function test_footerPopupPosition_data() {
+        return [
+            {tag: "account 100%", w: 626, h: 734, left: true, rtl: false},
+            {tag: "power 125%", w: 626, h: 734, left: false, rtl: false},
+            {tag: "account 160%", w: 626, h: 622, left: true, rtl: false},
+            {tag: "power 200%", w: 430, h: 262, left: false, rtl: false},
+            {tag: "RTL account", w: 626, h: 622, left: true, rtl: true},
+            {tag: "RTL power", w: 430, h: 262, left: false, rtl: true}
+        ];
+    }
+
+    function test_footerPopupPosition(data) {
+        const gap = 8;
+        const edge = 8;
+        const alignLeft = data.left !== data.rtl;
+        const anchor = {x: alignLeft ? 32 : data.w - 72, y: data.h - 48,
+                        width: 40, height: 32};
+        const p = FooterNavigation.popupPosition(anchor, data.w, data.h,
+            168, 120, gap, edge, alignLeft);
+        compare(p.y + 120, anchor.y - gap);
+        compare(alignLeft ? p.x : p.x + 168, alignLeft ? anchor.x : anchor.x + anchor.width);
+        verify(p.x >= edge && p.x + 168 <= data.w - edge);
+        verify(p.y >= edge && p.y + 120 <= data.h - edge);
+    }
+
+    function test_footerPopupClampsWhenSpaceIsLimited() {
+        const p = FooterNavigation.popupPosition({x: 8, y: 10, width: 40, height: 24},
+            200, 240, 168, 120, 8, 8, false);
+        compare(p.x, 8);
+        compare(p.y, 42);
+        const cramped = FooterNavigation.popupPosition({x: 8, y: 30, width: 40, height: 24},
+            200, 150, 168, 120, 8, 8, true);
+        compare(cramped.y, 8);
+    }
+
     function test_nextEnabledIndex_data() {
         return [
             { tag: "first", available: [false, true, false, true], current: -1, direction: 1, expected: 1 },

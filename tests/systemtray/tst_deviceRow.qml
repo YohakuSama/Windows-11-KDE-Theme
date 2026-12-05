@@ -82,6 +82,14 @@ Item {
             compare(mockActions.requested, "open");
         }
 
+        function test_knownDeviceActionsUseDistinctIcons() {
+            compare(row.actionIconRole("Check", "tools-wizard"), "edit-find-symbolic");
+            compare(row.actionIconRole("Mount", "media-mount"), "media-mount-symbolic");
+            compare(row.actionIconRole("open_in_partitionmanager.desktop", "partitionmanager"),
+                "preferences-system-disks-symbolic");
+            compare(row.actionIconRole("third-party.desktop", "third-party-icon"), "third-party-icon");
+        }
+
         function test_additionalActionLabelAlignmentWithMissingIcon() {
             mockActions.append({Name: "check", Text: "Check errors", Icon: ""});
             row.expanded = true;
@@ -95,6 +103,10 @@ Item {
             const al = findChild(a, "wmNativeButtonLabel");
             const bl = findChild(b, "wmNativeButtonLabel");
             verify(al && bl);
+            const ag = findChild(a, "wmNativeButtonGlyph");
+            const bg = findChild(b, "wmNativeButtonGlyph");
+            verify(ag && bg && ag.visible && bg.visible);
+            verify(String(bg.source).length > 0);
             compare(al.horizontalAlignment, bl.horizontalAlignment);
             tryVerify(() => Math.abs(al.mapToItem(a, 0, 0).x - bl.mapToItem(b, 0, 0).x) <= 1);
             mockActions.remove(1);

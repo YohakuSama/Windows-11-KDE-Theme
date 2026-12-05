@@ -19,12 +19,17 @@ RowLayout {
     property string roleName: ""
     // Only full-width action lists request a consistent leading text edge.
     property bool leadingAligned: false
+    // Opt in only for external device actions. Shell controls continue
+    // using private Windows glyphs exclusively.
+    property bool preserveActionIcon: false
     readonly property string nativeSource: glyph.nativeSource
+    readonly property string displayedSource: nativeSource
+        || (preserveActionIcon ? (roleName || "tools-symbolic") : "")
     readonly property string labelText: button.Kirigami.MnemonicData.richTextLabel
     readonly property bool usingFocusBackground: !button.flat && buttonSvg.hasElement("hint-focus-highlighted-background")
         && button.visualFocus && !(button.pressed || button.checked)
     readonly property int defaultIconSize: button.flat ? Kirigami.Units.iconSizes.smallMedium : Kirigami.Units.iconSizes.small
-    readonly property bool iconShown: nativeSource.length > 0 && button.display !== T.Button.TextOnly
+    readonly property bool iconShown: displayedSource.length > 0 && button.display !== T.Button.TextOnly
     readonly property bool labelShown: labelText.length > 0 && button.display !== T.Button.IconOnly
     readonly property bool leadingRow: leadingAligned && button.display === T.Button.TextBesideIcon
     readonly property bool iconSlotShown: iconShown || leadingRow
@@ -52,6 +57,9 @@ RowLayout {
             implicitHeight: content.button.icon.height > 0 ? content.button.icon.height : content.defaultIconSize
             visible: content.iconSlotShown
             roleName: content.roleName
+            source: content.displayedSource
+            fallback: content.preserveActionIcon ? "tools-symbolic" : ""
+            isMask: nativeSource.length > 0
             foreground: content.button.icon.color.a > 0 ? content.button.icon.color
                 : content.usingFocusBackground ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
         }

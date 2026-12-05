@@ -29,6 +29,18 @@ Rectangle {
     readonly property bool hasOtherActions: additionalActionCount > 0
     readonly property bool dark: ColorType.isDark(Kirigami.Theme.backgroundColor)
 
+    // ActionsInfo uses stable action names, not translated labels. Reuse
+    // the existing Windows Search and Disk Management glyphs for these
+    // two KDE-specific roles, and preserve other actions' declared icons.
+    function actionIconRole(name, icon) {
+        switch (name) {
+        case "Check": return "edit-find-symbolic";
+        case "Mount": return "media-mount-symbolic";
+        case "open_in_partitionmanager.desktop": return "preferences-system-disks-symbolic";
+        default: return icon || "";
+        }
+    }
+
     function triggerAction(name) {
         if (canOperate && name && name.length > 0)
             actions.actionTriggered(name);
@@ -160,8 +172,9 @@ Rectangle {
                 contentItem: NativeButtonContent {
                     id: otherActionPaint
                     button: otherAction
-                    roleName: otherAction.model.Icon || ""
+                    roleName: row.actionIconRole(otherAction.model.Name, otherAction.model.Icon)
                     leadingAligned: true
+                    preserveActionIcon: true
                 }
                 PlasmaComponents3.ToolTip { text: otherAction.text }
                 onClicked: row.triggerAction(model.Name)
