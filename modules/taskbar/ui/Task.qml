@@ -415,7 +415,7 @@ FloatingToolTipArea {
         // The thumbnail takes the window's shape (ToolTipInstance.thumbnailAspect).
         mainItem.windowGeometry = Qt.binding(() => model.Geometry ?? Qt.rect(0, 0, 0, 0));
 
-        mainItem.smartLauncherCountVisible = Qt.binding(() => smartLauncherItem?.countVisible ?? false);
+        mainItem.smartLauncherCountVisible = Qt.binding(() => !task.tasksRoot.focusSessionActive && (smartLauncherItem?.countVisible ?? false));
         mainItem.smartLauncherCount = Qt.binding(() => mainItem.smartLauncherCountVisible ? (smartLauncherItem?.count ?? 0) : 0);
 
         mainItem.blockingUpdates = false;
@@ -627,8 +627,9 @@ FloatingToolTipArea {
 
     readonly property bool darkTaskbar: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.textColor)
         === Kirigami.ColorUtils.Light
-    readonly property bool isAttentionState: Boolean(task.model?.IsDemandingAttention)
-        || Boolean(task.smartLauncherItem && task.smartLauncherItem.urgent)
+    readonly property bool isAttentionState: !task.tasksRoot.focusSessionActive
+        && (Boolean(task.model?.IsDemandingAttention)
+            || Boolean(task.smartLauncherItem && task.smartLauncherItem.urgent))
     readonly property bool multiWindowStacked: !task.inPopup && task.tasksRoot.iconsOnly
         && Boolean(task.model?.IsGroupParent) && task.childCount > 1
         && (Boolean(task.model?.IsActive) || frame.isHovered)
@@ -847,7 +848,7 @@ FloatingToolTipArea {
                  - adjustMargin(false, parent.height, task.layoutInputs.frameBottom))
 
         asynchronous: true
-        active: height >= Kirigami.Units.iconSizes.small
+        active: !task.tasksRoot.focusSessionActive && height >= Kirigami.Units.iconSizes.small
                 && Boolean(task.smartLauncherItem && task.smartLauncherItem.countVisible)
 
         function syncSource(): void {
@@ -984,7 +985,7 @@ FloatingToolTipArea {
         },
         State {
             name: "attention"
-            when: task.model.IsDemandingAttention || (task.smartLauncherItem && task.smartLauncherItem.urgent)
+            when: task.isAttentionState
 
             PropertyChanges {
                 frame.basePrefix: "attention"

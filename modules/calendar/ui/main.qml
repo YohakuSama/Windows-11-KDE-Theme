@@ -16,6 +16,7 @@ import org.kde.plasma.clock as PlasmaClock
 import org.kde.plasma.private.digitalclock as DigitalClockPrivate
 import org.kde.kirigami as Kirigami
 import org.kde.notificationmanager as NotificationManager
+import org.kde.plasma.workspace.dbus as DBus
 import "code/dateformat.js" as DateFormat
 import "code/panelCapabilities.js" as PanelCapabilities
 import "code/popupGeometry.js" as PopupGeometry
@@ -119,10 +120,32 @@ PlasmoidItem {
 
     NotificationManager.Settings { id: notificationSettings }
 
-    readonly property alias focusSession: focusSessionState
+    // All themed panels share the running clock-owned session; no second
+    // timer or separate DND state is created when another clock opens.
+    readonly property var focusSession: popupCoordinator?.activeFocusSession ?? focusSessionState
+    function publishFocusSession() {
+        if (focusSessionState && typeof popupCoordinator?.publishFocusSession === "function")
+            popupCoordinator.publishFocusSession(focusSessionState, focusSessionState.running);
+    }
+    onPopupCoordinatorChanged: publishFocusSession()
     FocusSession {
         id: focusSessionState
         settings: root.notificationsAvailable ? notificationSettings : null
+        onRunningChanged: root.publishFocusSession()
+        onSessionFinished: {
+            if (!root.notificationsAvailable) return;
+            // Send through the existing native notification service. Preserve
+            // an independent manual/automatic DND rule on completion.
+            DBus.SessionBus.asyncCall({
+                service: "org.freedesktop.Notifications",
+                path: "/org/freedesktop/Notifications",
+                iface: "org.freedesktop.Notifications",
+                member: "Notify",
+                signature: "(susssasa{sv}i)",
+                arguments: [i18n("Focus"), 0, "preferences-system-time",
+                    i18n("Focus session complete"), i18n("Your focus session has ended."), [], {}, -1]
+            });
+        }
     }
 
     NotificationManager.Notifications {

@@ -417,12 +417,15 @@ bool PopupEffects::applyTrackedBlur(QQuickWindow *window, bool force)
     return enabled;
 }
 
-void PopupEffects::scheduleReassert(QQuickWindow *window)
+void PopupEffects::scheduleReassert(QQuickWindow *window, bool reassertSlide)
 {
     auto it = m_trackedWindows.find(window);
-    if (it == m_trackedWindows.end() || (!it->blurEnabled && !it->hasSlide) || it->reassertQueued) {
+    if (it == m_trackedWindows.end() || (!it->blurEnabled && !it->hasSlide)) {
         return;
     }
+    it->slideReassertPending |= reassertSlide;
+    if (it->reassertQueued)
+        return;
     it->reassertQueued = true;
     it->forceNextFrameBlur = true;
     QPointer<QQuickWindow> guarded(window);
@@ -436,8 +439,10 @@ void PopupEffects::scheduleReassert(QQuickWindow *window)
             return;
         }
         entry->reassertQueued = false;
+        const bool reassertSlide = std::exchange(entry->slideReassertPending, false);
         if (win->isVisible()) {
-            applyTrackedSlide(win);
+            if (reassertSlide)
+                applyTrackedSlide(win);
             if (entry->blurEnabled) {
                 // Force=true because libplasma's DialogPrivate::updateTheme clears
                 // KWindowEffects::enableBlurBehind on NoBackground dialogs (Win+A / Win+N)
@@ -463,7 +468,7 @@ bool PopupEffects::eventFilter(QObject *watched, QEvent *event)
                 it->hasAppliedBlurState = false;
                 it->lastAppliedMask = QRegion();
                 it->forceNextFrameBlur = true;
-                scheduleReassert(window);
+                scheduleReassert(window, true);
             }
             break;
         }
@@ -487,7 +492,10 @@ bool PopupEffects::eventFilter(QObject *watched, QEvent *event)
                     m_forwardingSlideEvent.remove(win);
                     auto it = m_trackedWindows.find(win);
                     if (it != m_trackedWindows.end()) {
-                        applyTrackedSlide(win);
+                        // Dialog resize updates its blur/theme, not its slide.
+                        // Keep the existing animation hint during a content resize.
+                        if (event->type() != QEvent::Resize)
+                            applyTrackedSlide(win);
                         if (event->type() == QEvent::Hide) {
                             it->hasAppliedBlurState = false;
                             it->lastAppliedMask = QRegion();
@@ -497,7 +505,7 @@ bool PopupEffects::eventFilter(QObject *watched, QEvent *event)
                             if (it->blurEnabled) {
                                 applyTrackedBlur(win, true);
                             }
-                            scheduleReassert(win);
+                            scheduleReassert(win, event->type() != QEvent::Resize);
                         }
                         win->installEventFilter(this);
                     }

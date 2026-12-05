@@ -72,6 +72,7 @@ constexpr float kInactiveShadowPeakAlpha = 0.16f;
 constexpr float kMenuShadowSpreadDip = 16.0f;
 constexpr float kMenuShadowOffsetYDip = 3.0f;
 constexpr float kPopupShadowPeakAlpha = 0.22f;
+constexpr float kTooltipShadowPeakAlpha = 0.16f; // Match the lower elevation tooltip profile.
 constexpr float kSmokeDimPeakAlpha = float(0x4D) / 255.0f; // 26H2 SmokeFillColorDefault #4D000000
 constexpr double kTransitionDurationMs = 120.0;
 constexpr double kSnapEdgeToleranceDip = 2.0;
@@ -2999,7 +3000,8 @@ bool WindowsModernCornersEffect::drawWindowImpl(
                 su.mvp = mvp;
                 su.frameCenterAndHalfExtentsPx = QVector4D(0.5f * frameW, 0.5f * frameH, 0.5f * frameW, 0.5f * frameH);
                 su.cornerRadiusPx = QVector4D(rPx, rPx, rPx, rPx);
-                su.shadowParams = QVector3D(float(spreadDip * scale), kPopupShadowPeakAlpha, float(offYPx));
+                su.shadowParams = QVector3D(float(spreadDip * scale),
+                    w->isTooltip() ? kTooltipShadowPeakAlpha : kPopupShadowPeakAlpha, float(offYPx));
                 su.windowOpacity = effOpacity;
 
                 m_shaders->drawFramelessShadow(quadLocalScaled, su, renderTarget.colorDescription(), scissorRegion, clip);

@@ -8,6 +8,7 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import QtQuick.Window
+import org.kde.kirigami as Kirigami
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.components as PlasmaComponents
 import org.kde.kcmutils as KCMUtils
@@ -269,26 +270,9 @@ Item {
             event.accepted = true;
         }
 
-        // Soft ambient + key elevation shadow for in-scene overlay parity with 26H2 MenuFlyoutPresenter
-        Rectangle {
-            visible: menuRoot.inlineOverlay
-            anchors.fill: frameRect
-            anchors.margins: -3
-            anchors.topMargin: -1
-            anchors.bottomMargin: -5
-            radius: ControlMetrics.overlayCornerRadius + 3
-            color: menuRoot.themePalette.isDark ? Qt.rgba(0, 0, 0, 0.36) : Qt.rgba(0, 0, 0, 0.14)
-        }
-        Rectangle {
-            visible: menuRoot.inlineOverlay
-            anchors.fill: frameRect
-            anchors.margins: -1
-            anchors.bottomMargin: -2
-            radius: ControlMetrics.overlayCornerRadius + 1
-            color: menuRoot.themePalette.isDark ? Qt.rgba(0, 0, 0, 0.24) : Qt.rgba(0, 0, 0, 0.08)
-        }
-
-        Rectangle {
+        // In-scene menus own their shadow. Native menu windows use the
+        // compositor/theme instead, so the two paths never stack.
+        Kirigami.ShadowedRectangle {
             id: frameRect
             anchors.fill: parent
             radius: ControlMetrics.overlayCornerRadius
@@ -297,6 +281,9 @@ Item {
                 : Qt.rgba(0.976, 0.976, 0.976, 0.98)
             border.width: 1
             border.color: menuRoot.themePalette.surfaceBorder
+            shadow.size: menuRoot.inlineOverlay ? ControlMetrics.popupShadowSpread : 0
+            shadow.yOffset: menuRoot.inlineOverlay ? ControlMetrics.popupShadowOffsetY : 0
+            shadow.color: Qt.rgba(0, 0, 0, menuRoot.inlineOverlay ? ControlMetrics.popupShadowOpacity : 0)
 
             ColumnLayout {
                 id: menuColumn

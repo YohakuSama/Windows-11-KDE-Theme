@@ -45,6 +45,10 @@ MouseArea {
     readonly property rect effectiveScreenGeometry: PopupGeometry.resolveScreenGeometry(
         panelWindow, plasmoidItem.panelContainment, Plasmoid.screenGeometry)
     onPanelGeometryChanged: if (clockDialog && clockDialog.visible) clockDialog.visible = false
+    // Keep the clock and flyout anchor stable while notifications or DND
+    // toggle the glyph. The glyph itself still follows the native visibility rule.
+    readonly property bool reserveBellCell: Plasmoid.configuration.showNotificationButton
+        && Plasmoid.formFactor !== PlasmaCore.Types.Vertical && plasmoidItem.notificationsAvailable
     readonly property bool showBell: NotificationPresentation.showBell(
         Plasmoid.configuration.showNotificationButton,
         Plasmoid.formFactor !== PlasmaCore.Types.Vertical,
@@ -181,13 +185,10 @@ MouseArea {
             }
         }
         onWidthChanged: if (visible) {
-            applyNotificationSlide();
             if (clockPopupContent) clockPopupContent.scheduleSplitBlurGeometry();
             clockGeometryProbe.restart();
         }
         onHeightChanged: if (visible) {
-            clockPopupAnchor.sync();
-            applyNotificationSlide();
             if (clockPopupContent) clockPopupContent.scheduleSplitBlurGeometry();
             clockGeometryProbe.restart();
         }
@@ -230,7 +231,7 @@ MouseArea {
     // The panel sizes applets from their Layout hints; without them the
     // clock got a square cell and a full-year date overflowed it.
     readonly property int leadingInset: 5
-    readonly property int trailingInset: showBell ? 2 : Kirigami.Units.smallSpacing
+    readonly property int trailingInset: reserveBellCell ? 2 : Kirigami.Units.smallSpacing
     readonly property int bellCellWidth: 28
     // SegoeIcons bell/snooze glyphs fill 0.875-0.938em of their 2048 viewBox;
     // panelProminentGlyphExtent (18 DIP -> 23x25px ink at 150%) preserves Windows 11
@@ -449,7 +450,10 @@ MouseArea {
         PlasmaComponents.ToolButton {
             id: notificationButton
             objectName: "wmTaskbarNotificationButton"
-            visible: main.showBell
+            visible: main.reserveBellCell
+            opacity: main.showBell ? 1 : 0
+            enabled: main.showBell
+            Accessible.ignored: !main.showBell
             Layout.alignment: Qt.AlignVCenter
             // Keep the final cell fixed. The six-pixel Show Desktop
             // sliver supplies the trailing gap; don't add another inset.

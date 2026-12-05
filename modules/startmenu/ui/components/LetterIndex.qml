@@ -44,8 +44,6 @@ FocusScope {
     StartMenuBackground {
         anchors.fill: parent
         radius: ControlMetrics.cardSurfaceRadius
-        shadow.size: 16
-        shadow.yOffset: 4
     }
 
     MouseArea {

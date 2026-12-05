@@ -463,9 +463,11 @@ FocusScope {
                         objectName: "wmFocusRunningLabel"
                         visible: focusRow.running
                         Layout.fillWidth: true
-                        text: i18n("Focusing")
+                        text: i18n("Focusing") + "  " + (expandedRoot.focusSession?.countdown ?? "")
                         color: palette.text
                         font.pixelSize: 14
+                        font.features: { "tnum": 1 }
+                        elide: Text.ElideRight
                         Accessible.description: expandedRoot.focusSession ? expandedRoot.focusSession.countdown : ""
                         HoverHandler { id: focusRemainingHover }
                         PlasmaComponents.ToolTip {

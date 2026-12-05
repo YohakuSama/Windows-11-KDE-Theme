@@ -15,6 +15,7 @@ Item {
     property double ownedInhibition: 0
     property double previousInhibition: 0
     property var ownedSettings: null
+    signal sessionFinished()
 
     function adjust(delta) {
         if (!running)
@@ -36,8 +37,8 @@ Item {
             settings.notificationsInhibitedUntil = new Date(deadline);
             settings.save();
         }
-        endTime = deadline;
         remainingSeconds = durationMinutes * 60;
+        endTime = deadline;
         return true;
     }
 
@@ -63,7 +64,10 @@ Item {
     function tick(now = Date.now()) {
         if (!running) return;
         remainingSeconds = Math.max(0, Math.ceil((endTime - now) / 1000));
-        if (remainingSeconds === 0) stop(now);
+        if (remainingSeconds === 0) {
+            stop(now);
+            sessionFinished();
+        }
     }
 
     readonly property string countdown: {

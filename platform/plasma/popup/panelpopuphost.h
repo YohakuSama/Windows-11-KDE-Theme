@@ -2,6 +2,7 @@
 #pragma once
 
 #include <QAction>
+#include <QPointer>
 #include <QQuickItem>
 #include <QString>
 #include <QWindow>
@@ -23,6 +24,7 @@ class Corona;
 class Q_DECL_HIDDEN PanelPopupHost final : public QAction
 {
     Q_OBJECT
+    Q_PROPERTY(QObject *activeFocusSession READ activeFocusSession NOTIFY activeFocusSessionChanged)
 
 public:
     explicit PanelPopupHost(QObject *parent = nullptr);
@@ -30,8 +32,11 @@ public:
     static Plasma::Containment *panelForApplet(Plasma::Applet *applet);
     static QAction *ensureForPanel(Plasma::Containment *panel);
     static void installForShell(Plasma::Corona *shell);
+    QObject *activeFocusSession() const { return m_focusSession.data(); }
 
 public Q_SLOTS:
+    void publishFocusSession(QObject *session, bool active);
+    void updateFocusSession(QObject *session, bool active);
     void prepareShellPopup(const QString &role, QWindow *window);
     void restoreShellPopupFocus();
     void setPanelPopupSlide(QQuickItem *content, int plasmaLocation, int offset);
@@ -43,8 +48,11 @@ public Q_SLOTS:
 
 Q_SIGNALS:
     void popupBlurPreferencesChanged();
+    void activeFocusSessionChanged();
 
 private:
+    QPointer<QObject> m_focusSession;
+    QMetaObject::Connection m_focusSessionDestroyed;
     PanelPopupController m_popupController;
     PopupEffects m_popupEffects;
 };

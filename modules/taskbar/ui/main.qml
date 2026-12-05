@@ -34,6 +34,16 @@ PlasmoidItem {
     readonly property bool vertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
     readonly property bool iconsOnly: true
 
+    property int focusHostRevision: 0
+    readonly property var focusHost: {
+        const revision = focusHostRevision;
+        void revision;
+        const containment = Plasmoid.containment;
+        return typeof containment?.internalAction === "function"
+            ? containment.internalAction("windowsModernPanelPopups") : null;
+    }
+    readonly property bool focusSessionActive: !!focusHost?.activeFocusSession?.running
+
     // Keep individual inputs as live QML bindings: callers only read the
     // dimensions they need, including during panel resize and theme changes.
     readonly property QtObject layoutInputs: QtObject {
@@ -371,6 +381,9 @@ PlasmoidItem {
 
     Connections {
         target: Plasmoid.containment
+        ignoreUnknownSignals: true
+        function onInternalActionsChanged() { ++tasks.focusHostRevision; }
+        function onAppletsChanged() { ++tasks.focusHostRevision; }
 
         function onScreenGeometryChanged(): void {
             iconGeometryTimer.start();
@@ -418,7 +431,7 @@ PlasmoidItem {
         Binding {
             target: Plasmoid
             property: "status"
-            value: (tasksModel.anyTaskDemandsAttention && Plasmoid.configuration.unhideOnAttention
+            value: (!tasks.focusSessionActive && tasksModel.anyTaskDemandsAttention && Plasmoid.configuration.unhideOnAttention
                 ? PlasmaCore.Types.NeedsAttentionStatus : PlasmaCore.Types.PassiveStatus)
             restoreMode: Binding.RestoreBinding
         }

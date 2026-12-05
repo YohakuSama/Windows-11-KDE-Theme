@@ -270,7 +270,6 @@ Item {
         } else {
             toastHost.toastAcrylic = false;
         }
-        toastHost.applyToastSlide();
     }
 
     function pauseToastTimers() {
@@ -317,7 +316,10 @@ Item {
         }
     }
 
-    onPanelGeometryChanged: if (toastDialog.visible) toastAnchor.sync()
+    onPanelGeometryChanged: if (toastDialog.visible) {
+        toastAnchor.sync();
+        toastHost.applyToastSlide();
+    }
 
     PlasmaCore.Dialog {
         id: toastDialog

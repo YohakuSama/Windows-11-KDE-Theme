@@ -11,6 +11,17 @@ const overlayCornerRadius = 8;
 // Existing Start/Search/Alt+Tab card-surface target, shared without changing its value.
 // It is a project surface metric, not the equal-valued popup overlay token.
 const cardSurfaceRadius = 8;
+
+// Project calibration of Fluent elevation tiers, in logical pixels.
+// Keep these values aligned with popup-frames.py and cornerseffect.cpp.
+// Elevation itself is not a pixel radius. Native window shadows remain
+// owned by the decoration or compositor; these are for in-scene menus.
+const popupShadowSpread = 16;
+const popupShadowOffsetY = 3;
+const popupShadowOpacity = 0.22;
+const tooltipShadowSpread = 12;
+const tooltipShadowOffsetY = 2;
+const tooltipShadowOpacity = 0.16;
 // WinUI 21h1_themeresources.xbf: MenuFlyoutThemeMinHeight.
 const menuItemMinimumHeight = 32;
 // TaskbarResources.xbf: SearchBoxRoundCornerRadius.

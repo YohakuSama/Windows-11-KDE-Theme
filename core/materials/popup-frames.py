@@ -38,9 +38,13 @@ def render(template, mode, role, variant):
     a, b, far = 4+r, 4+r+48, 4+2*r+48
     # Match the elevated shell/menu shadow while preserving tooltip geometry.
     shadow = 16 if dialog else 12
+    # Same menu/tooltip peak and falloff as the compositor. The native
+    # nine-slice frame remains symmetric to preserve its existing geometry.
+    shadow_peak = 0.22 if dialog else 0.16
     sr, send = r+shadow, 2*(r+shadow)+48
     values = dict(R=r, I=r-1, HR=f"{r - 0.5:g}", A=a, B=b, FAR=far, SR=sr,
                   SH=shadow, SINNER=f"{shadow + 0.5:g}",
+                  SHADOWPEAK=f"{shadow_peak:g}", SHADOWMID=f"{shadow_peak * 0.3:g}",
                   SA=84+sr, SB=84+send-sr, SX=send-sr,
                   SEND=send, SYEND=84+send,
                   CO=f"{(r - 0.5) / sr:g}", CM=f"{(r + shadow * 0.45) / sr:g}",

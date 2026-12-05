@@ -11,6 +11,7 @@ Item {
         function save() { saves++; }
     }
     FocusSession { id: session; settings: dnd }
+    SignalSpy { id: finished; target: session; signalName: "sessionFinished" }
 
     TestCase {
         name: "FocusSession"
@@ -19,6 +20,7 @@ Item {
             session.durationMinutes = 30;
             dnd.notificationsInhibitedUntil = undefined;
             dnd.saves = 0;
+            finished.clear();
         }
         function cleanup() { session.stop(); }
         function test_durationBounds() {
@@ -39,6 +41,15 @@ Item {
             session.tick(now + 1800000);
             verify(!session.running);
             compare(dnd.notificationsInhibitedUntil, undefined);
+            compare(finished.count, 1);
+            session.tick(now + 1801000);
+            compare(finished.count, 1);
+        }
+        function test_manualStopDoesNotSignalCompletion() {
+            const now = Date.now();
+            verify(session.start(now));
+            session.stop(now + 1000);
+            compare(finished.count, 0);
         }
         function test_unavailableBackend() {
             session.settings = null;

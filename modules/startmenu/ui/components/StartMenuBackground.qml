@@ -3,6 +3,7 @@ import QtQuick
 import org.kde.kirigami as Kirigami
 import "../code/theme.js" as Theme
 import "../code/startMenuMetrics.js" as Metrics
+import "../code/controlMetrics.js" as ControlMetrics
 
 Kirigami.ShadowedRectangle {
     readonly property bool dark: Theme.isDark(Kirigami.Theme.backgroundColor)
@@ -10,7 +11,7 @@ Kirigami.ShadowedRectangle {
     color: Theme.menuSurface(Kirigami.Theme.backgroundColor)
     border.width: Metrics.menuBorderWidth
     border.color: Theme.menuBorder(Kirigami.Theme.backgroundColor)
-    shadow.size: 16
-    shadow.yOffset: 4
-    shadow.color: Qt.rgba(0, 0, 0, dark ? 0.36 : 0.18)
+    shadow.size: ControlMetrics.popupShadowSpread
+    shadow.yOffset: ControlMetrics.popupShadowOffsetY
+    shadow.color: Qt.rgba(0, 0, 0, ControlMetrics.popupShadowOpacity)
 }

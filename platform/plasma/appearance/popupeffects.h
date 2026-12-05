@@ -61,6 +61,7 @@ private:
         KWindowEffects::SlideFromLocation slideLocation = KWindowEffects::BottomEdge;
         int slideOffset = 0;
         bool reassertQueued = false;
+        bool slideReassertPending = false;
         bool forceNextFrameBlur = false;
     };
 
@@ -71,7 +72,7 @@ private:
     void refreshTransparencyWatch();
     void applyTrackedSlide(QQuickWindow *window);
     bool applyTrackedBlur(QQuickWindow *window, bool force = true);
-    void scheduleReassert(QQuickWindow *window);
+    void scheduleReassert(QQuickWindow *window, bool reassertSlide = false);
 
     KConfigWatcher::Ptr m_blurConfigWatcher;
     QFileSystemWatcher m_transparencyWatcher;

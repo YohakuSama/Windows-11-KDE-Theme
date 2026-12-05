@@ -322,6 +322,7 @@ Item {
             tryCompare(increase, "visible", false);
             tryCompare(duration, "visible", false);
             tryCompare(running, "visible", true);
+            verify(running.text.includes(focusState.countdown));
             compare(button.text, "End session");
             mouseClick(button);
             tryCompare(focusState, "running", false);
