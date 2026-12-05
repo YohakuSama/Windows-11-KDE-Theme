@@ -71,6 +71,29 @@ TestCase {
         }
     }
 
+    function test_fullApplicationArtPrecedesActionAcrossBreezeVariants() {
+        const app = "icons/breeze/apps/48/kmenuedit.svg";
+        const action = "icons/breeze-dark/actions/22/kmenuedit.svg";
+        const locate = relative => [app, action].includes(relative) ? "/usr/share/" + relative : "";
+        compare(Tools.applicationIconSource({favoriteId: "org.kde.kmenuedit.desktop",
+            decoration: "kmenuedit"}, locate, true), "/usr/share/" + app);
+    }
+
+    function test_welcomeUsesDeclaredPlasmaLogo() {
+        const logo = "icons/breeze/places/64/start-here-kde-plasma.svg";
+        const locate = relative => relative === logo ? "/usr/share/" + relative : "";
+        compare(Tools.applicationIconSource({favoriteId: "org.kde.plasma-welcome.desktop",
+            decoration: "go-home"}, locate, false), "/usr/share/" + logo);
+    }
+
+    function test_resolvedSmallStockIconDoesNotOverrideApplicationArtwork() {
+        const app = "icons/breeze/apps/48/hwinfo.svg";
+        const locate = relative => relative === app ? "/usr/share/" + relative : "";
+        compare(Tools.applicationIconSource({favoriteId: "org.kde.kinfocenter",
+            decoration: "/usr/share/icons/breeze/actions/22/hwinfo.svg"}, locate, false),
+            "/usr/share/" + app);
+    }
+
     function test_folderUsesWindowsColorAsset() {
         const relative = "windows-modern/native-assets/icons/places/folder.svg";
         const locate = path => path === relative ? "/usr/share/" + path : "";

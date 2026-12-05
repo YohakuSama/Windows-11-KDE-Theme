@@ -44,11 +44,27 @@ MouseArea {
         ? Qt.rect(panelWindow.x, panelWindow.y, panelWindow.width, panelWindow.height) : Qt.rect(0, 0, 0, 0)
     readonly property rect effectiveScreenGeometry: PopupGeometry.resolveScreenGeometry(
         panelWindow, plasmoidItem.panelContainment, Plasmoid.screenGeometry)
-    onPanelGeometryChanged: if (clockDialog && clockDialog.visible) clockDialog.visible = false
-    // Keep the clock and flyout anchor stable while notifications or DND
-    // toggle the glyph. The glyph itself still follows the native visibility rule.
-    readonly property bool reserveBellCell: Plasmoid.configuration.showNotificationButton
-        && Plasmoid.formFactor !== PlasmaCore.Types.Vertical && plasmoidItem.notificationsAvailable
+    property rect previousPanelGeometry: Qt.rect(0, 0, 0, 0)
+    onPanelGeometryChanged: {
+        const previous = previousPanelGeometry;
+        previousPanelGeometry = panelGeometry;
+        if (!clockDialog || !clockDialog.visible) return;
+        const horizontal = Plasmoid.location === PlasmaCore.Types.BottomEdge
+            || Plasmoid.location === PlasmaCore.Types.TopEdge;
+        // A fit-content panel can change length when the bell becomes visible.
+        // Keep the open calendar and its selected month on that same edge.
+        if (previous.width > 0 && previous.height > 0
+                && (horizontal
+                    ? previous.y === panelGeometry.y && previous.height === panelGeometry.height
+                    : previous.x === panelGeometry.x && previous.width === panelGeometry.width)) {
+            clockPopupAnchor.sync();
+            clockDialog.applyNotificationSlide();
+        } else {
+            clockDialog.visible = false;
+        }
+    }
+    onEffectiveScreenGeometryChanged: if (clockDialog && clockDialog.visible) clockDialog.visible = false
+    // The hidden notification glyph must not reserve layout width.
     readonly property bool showBell: NotificationPresentation.showBell(
         Plasmoid.configuration.showNotificationButton,
         Plasmoid.formFactor !== PlasmaCore.Types.Vertical,
@@ -88,8 +104,16 @@ MouseArea {
     // Start. A null/reparented representation must never map a popup at (0,0).
     Item {
         id: clockPopupAnchor
-        width: main.width
+        // Use the outside edge of the clock as the horizontal anchor. Its
+        // width changes when the notification bell appears/disappears.
+        readonly property bool horizontal: Plasmoid.location === PlasmaCore.Types.BottomEdge
+            || Plasmoid.location === PlasmaCore.Types.TopEdge
+        property real normalX: 0
+        property real normalY: 0
+        width: horizontal ? 1 : main.width
         height: main.height
+        x: horizontal ? (Qt.application.layoutDirection === Qt.RightToLeft ? 0 : Math.max(0, main.width - width)) : normalX
+        y: normalY
         function sync() {
             const edge = Plasmoid.location === PlasmaCore.Types.BottomEdge ? "bottom"
             : Plasmoid.location === PlasmaCore.Types.TopEdge ? "top"
@@ -98,8 +122,8 @@ MouseArea {
             const pos = main.mapToGlobal(0, 0);
             const offset = PopupGeometry.normalOffset(edge, main.panelGeometry,
                 {x: pos.x, y: pos.y, width: main.width, height: main.height});
-            x = offset.x;
-            y = offset.y;
+            normalX = offset.x;
+            normalY = offset.y;
         }
     }
 
@@ -231,7 +255,7 @@ MouseArea {
     // The panel sizes applets from their Layout hints; without them the
     // clock got a square cell and a full-year date overflowed it.
     readonly property int leadingInset: 5
-    readonly property int trailingInset: reserveBellCell ? 2 : Kirigami.Units.smallSpacing
+    readonly property int trailingInset: showBell ? 2 : Kirigami.Units.smallSpacing
     readonly property int bellCellWidth: 28
     // SegoeIcons bell/snooze glyphs fill 0.875-0.938em of their 2048 viewBox;
     // panelProminentGlyphExtent (18 DIP -> 23x25px ink at 150%) preserves Windows 11
@@ -450,13 +474,11 @@ MouseArea {
         PlasmaComponents.ToolButton {
             id: notificationButton
             objectName: "wmTaskbarNotificationButton"
-            visible: main.reserveBellCell
-            opacity: main.showBell ? 1 : 0
+            visible: main.showBell
             enabled: main.showBell
             Accessible.ignored: !main.showBell
             Layout.alignment: Qt.AlignVCenter
-            // Keep the final cell fixed. The six-pixel Show Desktop
-            // sliver supplies the trailing gap; don't add another inset.
+            // Allocate this cell only when the glyph is visible.
             Layout.minimumWidth: main.bellCellWidth
             Layout.preferredWidth: main.bellCellWidth
             Layout.maximumWidth: main.bellCellWidth

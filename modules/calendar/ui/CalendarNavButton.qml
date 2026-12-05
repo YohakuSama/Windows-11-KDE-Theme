@@ -29,9 +29,9 @@ MouseArea {
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.onPressAction: root.clicked(null)
-    Keys.onReturnPressed: root.clicked(null)
-    Keys.onEnterPressed: root.clicked(null)
-    Keys.onSpacePressed: root.clicked(null)
+    Keys.onReturnPressed: event => { if (!event.isAutoRepeat) root.clicked(null); }
+    Keys.onEnterPressed: event => { if (!event.isAutoRepeat) root.clicked(null); }
+    Keys.onSpacePressed: event => { if (!event.isAutoRepeat) root.clicked(null); }
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
 
@@ -60,6 +60,9 @@ MouseArea {
             function onGlyphColorChanged() { glyph.requestPaint(); }
             function onUpChanged() { glyph.requestPaint(); }
         }
+
+        onAvailableChanged: if (available) requestPaint()
+        onVisibleChanged: if (visible) requestPaint()
 
         onPaint: {
             const ctx = getContext("2d");

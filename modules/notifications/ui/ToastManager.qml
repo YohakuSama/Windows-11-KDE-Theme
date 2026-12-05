@@ -394,11 +394,37 @@ Item {
                     return -1;
                 for (let row = 0; row < popupModel.count; ++row) {
                     const idx = popupModel.index(row, 0);
-                    if (popupModel.data(idx, NotificationManager.Notifications.IdRole) === target.id
-                            && popupModel.data(idx, NotificationManager.Notifications.TypeRole) === target.type)
+                    if (idx.valid && Number(popupModel.data(idx, NotificationManager.Notifications.IdRole)) === Number(target.id)
+                            && Number(popupModel.data(idx, NotificationManager.Notifications.TypeRole)) === Number(target.type))
                         return row;
                 }
                 return -1;
+            }
+
+            // KDE distinguishes expiring normal banners from minimizing live
+            // jobs and resident notifications. Never cancel a background job.
+            function dismissTarget(target) {
+                const row = rowForTarget(target);
+                if (row < 0) return;
+                const idx = popupModel.index(row, 0);
+                if (!idx.valid) return;
+                const job = Number(target.type) === Number(NotificationManager.Notifications.JobType);
+                const running = job && popupModel.data(idx, NotificationManager.Notifications.JobStateRole)
+                    !== NotificationManager.Notifications.JobStateStopped;
+                const resident = !!popupModel.data(idx, NotificationManager.Notifications.ResidentRole);
+                const dismissable = running || (!job && resident
+                    && Number(popupModel.data(idx, NotificationManager.Notifications.TimeoutRole)) === 0);
+                if (dismissable) {
+                    if (popupModel.setData(idx, true, NotificationManager.Notifications.DismissedRole))
+                        return;
+                    if (running) {
+                        console.warn("Windows Modern: native job dismissal was rejected", target.id);
+                        return;
+                    }
+                }
+                const remainingRow = rowForTarget(target);
+                if (remainingRow >= 0)
+                    popupModel.expire(popupModel.index(remainingRow, 0));
             }
 
             NotificationActionMenu {
@@ -653,26 +679,19 @@ Item {
                         }
 
                         function dismissToast() {
-                            const target = {id: notificationId, type: model.type};
-                            const row = toastRoot.rowForTarget(target);
-                            if (row < 0) return;
+                            const idx = popupModel.index(index, 0);
+                            if (!idx.valid) return;
+                            const target = {
+                                id: Number(popupModel.data(idx, NotificationManager.Notifications.IdRole)),
+                                type: Number(popupModel.data(idx, NotificationManager.Notifications.TypeRole))
+                            };
+                            if (!Number.isFinite(target.id) || !Number.isFinite(target.type)) return;
                             if (menuOpenForThis)
                                 toastActionMenu.close();
-                            // Closing a banner is not clearing notification history
-                            // or cancelling a running transfer. Resolve the ID
-                            // again because a menu or model update can move rows.
-                            const currentRow = toastRoot.rowForTarget(target);
-                            if (currentRow < 0) return;
-                            const idx = popupModel.index(currentRow, 0);
-                            if (!idx.valid) return;
                             expireTimer.stop();
-                            const ordinaryNotification = !isJob && !model.resident;
-                            if (!popupModel.setData(idx, true, NotificationManager.Notifications.DismissedRole)) {
-                                if (ordinaryNotification)
-                                    popupModel.expire(idx);
-                                else
-                                    resumeExpireTimer();
-                            }
+                            // Removing the row destroys its delegate. Defer until
+                            // the button release/swipe handler has returned.
+                            Qt.callLater(toastRoot.dismissTarget, target);
                         }
 
                         function invoke(actionName) {
@@ -750,6 +769,7 @@ Item {
 
                         DragHandler {
                             enabled: !toastCard.swipingOut && !toastCard.menuOpenForThis
+                                && !toastCloseBtn.pressed && !toastMoreBtn.pressed
                             target: null
                             xAxis.enabled: true
                             yAxis.enabled: false
@@ -893,7 +913,8 @@ Item {
                                         }
                                         PlasmaComponents.ToolTip {
                                             text: toastMoreBtn.text
-                                            visible: toastMoreBtn.hovered
+                                            delay: Kirigami.Units.toolTipDelay
+                                            visible: toastMoreBtn.hovered && !toastMoreBtn.pressed
                                         }
                                     }
 
@@ -932,7 +953,8 @@ Item {
                                         onClicked: toastCard.dismissToast()
                                         PlasmaComponents.ToolTip {
                                             text: toastCloseBtn.text
-                                            visible: toastCloseBtn.hovered
+                                            delay: Kirigami.Units.toolTipDelay
+                                            visible: toastCloseBtn.hovered && !toastCloseBtn.pressed
                                         }
                                     }
                                 }

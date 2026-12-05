@@ -29,15 +29,6 @@ Item {
     readonly property real cellWidth: (width - (columns - 1) * spacing) / columns
     readonly property real cellHeight: (height - (columns - 1) * spacing) / columns
 
-    function crossfade() {
-        if (Kirigami.Units.shortDuration <= 0) {
-            grid.opacity = 1;
-            return;
-        }
-        grid.opacity = 0;
-        fadeIn.restart();
-    }
-
     Win11Palette { id: wmColors }
 
     Grid {
@@ -96,15 +87,6 @@ Item {
                     }
                 }
 
-                scale: containsPress ? 0.96 : 1.0
-
-                Behavior on scale {
-                    NumberAnimation {
-                        duration: Kirigami.Units.shortDuration
-                        easing.type: Easing.InOutQuad
-                    }
-                }
-
                 readonly property color textColor: {
                     if (modelData.isCurrent) {
                         return wmColors.accentText;
@@ -137,12 +119,4 @@ Item {
         }
     }
 
-    NumberAnimation {
-        id: fadeIn
-        target: grid
-        property: "opacity"
-        to: 1
-        duration: Kirigami.Units.shortDuration
-        easing.type: Easing.InOutQuad
-    }
 }

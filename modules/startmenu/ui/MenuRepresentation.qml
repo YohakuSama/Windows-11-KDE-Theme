@@ -440,6 +440,7 @@ Item {
             recommendationReturnY = allAppsPage.activeScroller.contentY;
             modeMenu.close();
             sharedContextMenu.close();
+            powerMenu.close();
             leftColumnState = 3;
             recommendedPage.reset();
         }
@@ -459,6 +460,8 @@ Item {
         onSearchingChanged: {
             if (searching) {
                 modeMenu.close();
+                sharedContextMenu.close();
+                powerMenu.close();
                 allAppsPage.resetCategory();
                 allAppsPage.closeLetterIndex(false);
                 leftColumnState = 2;
@@ -698,6 +701,8 @@ Item {
                 onSearchEscapePressed: {
                     if (sharedContextMenu.opened) {
                         sharedContextMenu.close();
+                    } else if (modeMenu.visible) {
+                        modeMenu.close();
                     } else if (powerMenu.opened) {
                         powerMenu.close();
                     } else if (startSearch.searchText !== "") {
@@ -752,7 +757,7 @@ Item {
                             entry.favoriteId || "", entry.url || "", entry.actionList || null);
                         if (!actions.length) return;
                         const pos = allAppsPage.mapToItem(sharedContextMenu, x, y);
-                        sharedContextMenu.open(actions, pos.x, pos.y, {
+                        rootItem.openContextMenu(actions, pos.x, pos.y, {
                             model: sortedAppsModel, index: entry.index
                         });
                     }
@@ -782,7 +787,7 @@ Item {
                                         entry.favoriteId || "", entry.url || "", entry.actionList || null);
                                     if (!actions.length) return;
                                     const pos = pinnedSection.mapToItem(sharedContextMenu, x, y);
-                                    sharedContextMenu.open(actions, pos.x, pos.y, {
+                                    rootItem.openContextMenu(actions, pos.x, pos.y, {
                                         model: main.launcherFavorites, index: row
                                     });
                                 }
@@ -847,7 +852,7 @@ Item {
                                             data.favoriteId || "", data.url || "", data.actionList || null);
                                         if (!actions.length) return;
                                         const pos = recentEntry.mapToItem(sharedContextMenu, x, y);
-                                        sharedContextMenu.open(actions, pos.x, pos.y, {
+                                        rootItem.openContextMenu(actions, pos.x, pos.y, {
                                             model: recentUsage, index: row
                                         });
                                     }
@@ -911,7 +916,7 @@ Item {
                                                 : (viewSelector.hovered || viewSelector.visualFocus
                                                     || (modeMenu.visible && modeMenu.anchorItem === viewSelector)) ? 0.06 : 0)
                                     }
-                                    onClicked: modeMenu.openAt(viewSelector)
+                                    onClicked: rootItem.openViewMode(viewSelector)
 
                                 }
                             }
@@ -942,7 +947,7 @@ Item {
                             entry.favoriteId || "", entry.url || "", entry.actionList || null);
                         if (!actions.length) return;
                         const pos = recommendedPage.mapToItem(sharedContextMenu, x, y);
-                        sharedContextMenu.open(actions, pos.x, pos.y, {model: recentUsage, index: row});
+                        rootItem.openContextMenu(actions, pos.x, pos.y, {model: recentUsage, index: row});
                     }
                 }
 
@@ -995,7 +1000,7 @@ Item {
                     onFocusSearchRequested: startSearch.focusSearch()
                     onContextMenuRequested: function(actions, x, y, context) {
                         var pos = searchPage.mapToItem(sharedContextMenu, x, y);
-                        sharedContextMenu.open(actions, pos.x, pos.y, context);
+                        rootItem.openContextMenu(actions, pos.x, pos.y, context);
                     }
                 }
             }
@@ -1043,7 +1048,7 @@ Item {
                         Layout.alignment: Qt.AlignVCenter
                         Accessible.name: i18n("Account")
                         Accessible.description: accountButton.text || i18n("Account")
-                        onClicked: powerMenu.toggleAt(accountButton, true)
+                        onClicked: rootItem.toggleFooterMenu(accountButton, true)
                         contentItem: RowLayout {
                             spacing: Kirigami.Units.smallSpacing
                             Item {
@@ -1127,7 +1132,7 @@ Item {
                                 roleName: "system-shutdown-symbolic"
                             }
                         }
-                        onClicked: powerMenu.toggleAt(powerButton, false)
+                        onClicked: rootItem.toggleFooterMenu(powerButton, false)
                         PlasmaComponents3.ToolTip {
                             text: parent.text
                             visible: powerButton.hovered && !powerMenu.opened && !sharedContextMenu.opened && !modeMenu.opened
@@ -1174,6 +1179,25 @@ Item {
                 onActionTriggered: function(actionId, argument, context) {
                     rootItem.handleContextAction(actionId, argument, context)
                 }
+            }
+
+            // Every entry point participates in the same scene-local menu
+            // exclusivity rule, including mouse clicks received during a
+            // modal popup's close transition.
+            function openContextMenu(actions, x, y, context) {
+                modeMenu.close();
+                powerMenu.close();
+                sharedContextMenu.open(actions, x, y, context);
+            }
+            function openViewMode(button) {
+                sharedContextMenu.close();
+                powerMenu.close();
+                modeMenu.openAt(button);
+            }
+            function toggleFooterMenu(button, account) {
+                sharedContextMenu.close();
+                modeMenu.close();
+                powerMenu.toggleAt(button, account);
             }
 
             function handleContextAction(actionId, argument, context) {
@@ -1279,6 +1303,11 @@ Item {
                 if (sharedContextMenu.opened) {
                     event.accepted = true;
                     if (event.key === Qt.Key_Escape) sharedContextMenu.close();
+                    return;
+                }
+                if (modeMenu.visible) {
+                    event.accepted = true;
+                    if (event.key === Qt.Key_Escape) modeMenu.close();
                     return;
                 }
                 if (powerMenu.opened) {

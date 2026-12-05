@@ -9,8 +9,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 
-import org.kde.kirigami as Kirigami
-
 import "Calendar.js" as Calendar
 
 Item {
@@ -30,15 +28,6 @@ Item {
     Layout.preferredHeight: cellHeight * rows + spacing * (rows - 1)
     Layout.minimumHeight: Layout.preferredHeight
 
-    function crossfade() {
-        if (Kirigami.Units.shortDuration <= 0) {
-            grid.opacity = 1;
-            return;
-        }
-        grid.opacity = 0;
-        fadeIn.restart();
-    }
-
     Grid {
         id: grid
         anchors.fill: parent
@@ -49,12 +38,12 @@ Item {
         Repeater {
             id: gridRepeater
 
-            model: Calendar.generateMonthGrid(
-                calendarGrid.calendarController.displayedYear,
-                calendarGrid.calendarController.displayedMonth,
-                calendarGrid.calendarController.today,
-                null,
-                calendarGrid.calendarController.firstDayOfWeek)
+            model: {
+                const monthIndex = calendarGrid.calendarController.displayedMonthIndex;
+                return Calendar.generateMonthGrid(Math.floor(monthIndex / 12),
+                    monthIndex % 12, calendarGrid.calendarController.today,
+                    null, calendarGrid.calendarController.firstDayOfWeek);
+            }
 
             delegate: CalendarDayDelegate {
                 required property var modelData
@@ -64,27 +53,12 @@ Item {
 
                 calendarController: calendarGrid.calendarController
                 colors: calendarGrid.calendarController.calendarPalette
-                // Selection changes must not rebuild all 42 MouseAreas and
-                // discard their hover/press state or native event tooltips.
-                dayData: {
-                    const selected = calendarGrid.calendarController.selectedDate;
-                    return Object.assign({}, modelData, {
-                        isSelected: selected.getFullYear() === modelData.year
-                            && selected.getMonth() === modelData.month
-                            && selected.getDate() === modelData.day
-                    });
-                }
+                // Keep day data stable: selection only changes the ring,
+                // not the lunar calculation or calendar-plugin lookup.
+                dayData: modelData
             }
         }
 
     }
 
-    NumberAnimation {
-        id: fadeIn
-        target: grid
-        property: "opacity"
-        to: 1
-        duration: Kirigami.Units.shortDuration
-        easing.type: Easing.InOutQuad
-    }
 }

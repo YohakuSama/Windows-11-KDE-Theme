@@ -24,7 +24,23 @@ MouseArea {
 
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
+    property point pressedOrigin: Qt.point(0, 0)
+    property double pressedDate: NaN
+    onPressed: mouse => {
+        pressedDate = NaN;
+        if (calendarController.inputBlocked) {
+            mouse.accepted = false;
+            return;
+        }
+        pressedOrigin = mapToGlobal(0, 0);
+        pressedDate = dayData.date.getTime();
+    }
 
+    readonly property bool isSelected: {
+        const selected = calendarController.selectedDate;
+        return !!selected && selected.getFullYear() === dayData.year
+            && selected.getMonth() === dayData.month && selected.getDate() === dayData.day;
+    }
     readonly property bool showLunar: !!calendarController.showLunarCalendar
     readonly property var lunarInfo: showLunar
         ? LunarCalendar.cellSubtitle(dayData.date, calendarController.calendarLocale.name,
@@ -54,10 +70,18 @@ MouseArea {
         + (showLunar && lunarInfo.text ? " " + lunarInfo.text : "")
         + (eventNames.length > 0 ? " " + eventNames : "")
         + (dayData.isToday ? i18n(", today") : "")
-        + (dayData.isSelected ? i18n(", selected") : "")
-    Accessible.onPressAction: dayDelegate.calendarController.selectDate(dayData.date)
+        + (dayDelegate.isSelected ? i18n(", selected") : "")
+    Accessible.onPressAction: if (!calendarController.inputBlocked)
+        dayDelegate.calendarController.selectDate(dayData.date)
 
-    onClicked: dayDelegate.calendarController.selectDate(dayData.date)
+    onClicked: {
+        // Ignore a release if a panel resize moved this cell under the pointer.
+        const origin = mapToGlobal(0, 0);
+        if (!calendarController.inputBlocked && pressedDate === dayData.date.getTime()
+                && Math.abs(origin.x - pressedOrigin.x) < 1
+                && Math.abs(origin.y - pressedOrigin.y) < 1)
+            dayDelegate.calendarController.selectDate(dayData.date);
+    }
     onPressAndHold: mouse => {
         if (!dayDelegate.detailText) {
             mouse.accepted = false;
@@ -66,7 +90,10 @@ MouseArea {
         dayDelegate.holdingDetails = true;
     }
     onReleased: dayDelegate.holdingDetails = false
-    onCanceled: dayDelegate.holdingDetails = false
+    onCanceled: {
+        dayDelegate.holdingDetails = false;
+        dayDelegate.pressedDate = NaN;
+    }
 
     PlasmaComponents.ToolTip {
         visible: dayDelegate.detailText.length > 0 && (dayDelegate.holdingDetails
@@ -97,7 +124,7 @@ MouseArea {
             }
             return "transparent";
         }
-        border.color: dayData.isSelected && !dayData.isToday ? dayDelegate.colors.accent : "transparent"
+        border.color: dayDelegate.isSelected && !dayData.isToday ? dayDelegate.colors.accent : "transparent"
         border.width: 2
 
         Behavior on color {
@@ -105,15 +132,6 @@ MouseArea {
                 duration: Kirigami.Units.shortDuration
                 easing.type: Easing.InOutQuad
             }
-        }
-    }
-
-    scale: dayDelegate.containsPress ? 0.96 : 1.0
-
-    Behavior on scale {
-        NumberAnimation {
-            duration: Kirigami.Units.shortDuration
-            easing.type: Easing.InOutQuad
         }
     }
 

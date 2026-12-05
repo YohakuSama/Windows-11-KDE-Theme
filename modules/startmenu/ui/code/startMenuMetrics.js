@@ -36,9 +36,10 @@ const viewModeMenuFallbackHeight = 120;
 const viewModeMenuIconGap = 8;
 const viewModeMenuRightReserve = 24;
 
-const shutdownMenuMinimumWidth = 168;
+// StartResources.xbf Metrics_AccountBadgeMenuFlyout_MaxWidth = 278.
+// No native minimum width was extracted; use the actual content width.
 const accountMenuMaximumWidth = 278;
-const shutdownMenuTextWidthPadding = 64;
+const shutdownMenuTextWidthPadding = 2 * menuInset + 2 * menuTextInset + menuGlyphSize + menuIconGap;
 const shutdownMenuAnchorGap = 8;
 
 // Dialog background.svg has 8px outer margins per side; 8 + 25 = 33px matches

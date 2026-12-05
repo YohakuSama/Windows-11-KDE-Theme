@@ -46,9 +46,15 @@ ColumnLayout {
     readonly property int naturalHeight: Math.ceil(chromeHeight + 6 * zoomHost.dayCellHeight)
 
     // Year/month currently displayed by the calendar (0-based month).
-    property int displayedYear: today.getFullYear()
-    property int displayedMonth: today.getMonth()
+    // One month index avoids publishing two intermediate months at year boundaries.
+    property int displayedMonthIndex: today.getFullYear() * 12 + today.getMonth()
+    readonly property int displayedYear: Math.floor(displayedMonthIndex / 12)
+    readonly property int displayedMonth: displayedMonthIndex - displayedYear * 12
     property date selectedDate: today
+    property bool inputBlocked: false
+    function showMonth(year, month) {
+        displayedMonthIndex = year * 12 + month;
+    }
     property int zoom: CalendarView.Zoom.Month
 
     // A wheel event is not necessarily a physical detent. Wayland can
@@ -76,6 +82,10 @@ ColumnLayout {
     }
 
     function handleWheel(angleX, angleY, pixelX, pixelY, isDiscreteWheel = false) {
+        if (inputBlocked) {
+            resetWheelInput();
+            return;
+        }
         // On Wayland, physical discrete mouse wheels also populate pixelDelta
         // (~15 px/notch). Honor PointerDevice.Mouse via angleDelta so every
         // physical wheel notch flips one page without touchpad inertia lockout.
@@ -150,7 +160,8 @@ ColumnLayout {
         weeks: 6
         firstDayOfWeek: calendarView.firstDayOfWeek
         today: calendarView.today
-        displayedDate: new Date(calendarView.displayedYear, calendarView.displayedMonth, 1)
+        displayedDate: new Date(Math.floor(calendarView.displayedMonthIndex / 12),
+            calendarView.displayedMonthIndex % 12, 1)
 
         Component.onCompleted: {
             calendarBackend.daysModel.setPluginsManager(calendarView.eventPluginsManager);
@@ -198,36 +209,24 @@ ColumnLayout {
     }
 
     function selectDate(date) {
-        displayedYear = date.getFullYear();
-        displayedMonth = date.getMonth();
-        selectedDate = date;
+        showMonth(date.getFullYear(), date.getMonth());
+        if (selectedDate.getTime() !== date.getTime())
+            selectedDate = date;
     }
 
     function previousMonth() {
-        let newMonth = calendarView.displayedMonth - 1;
-        let newYear = calendarView.displayedYear;
-        if (newMonth < 0) {
-            newMonth = 11;
-            newYear--;
-        }
-        calendarView.displayedMonth = newMonth;
-        calendarView.displayedYear = newYear;
+        --displayedMonthIndex;
     }
 
     function nextMonth() {
-        let newMonth = calendarView.displayedMonth + 1;
-        let newYear = calendarView.displayedYear;
-        if (newMonth > 11) {
-            newMonth = 0;
-            newYear++;
-        }
-        calendarView.displayedMonth = newMonth;
-        calendarView.displayedYear = newYear;
+        ++displayedMonthIndex;
     }
 
     // The chevrons, Page Up/Down and the wheel page by month, year or
     // decade, depending on the zoom level.
     function page(step) {
+        if (inputBlocked)
+            return;
         switch (zoom) {
         case CalendarView.Zoom.Month:
             if (step < 0) {
@@ -237,18 +236,16 @@ ColumnLayout {
             }
             break;
         case CalendarView.Zoom.Year:
-            displayedYear += step;
-            yearGrid.crossfade();
+            displayedMonthIndex += 12 * step;
             break;
         case CalendarView.Zoom.Decade:
-            displayedYear += 10 * step;
-            decadeGrid.crossfade();
+            displayedMonthIndex += 120 * step;
             break;
         }
     }
 
     function zoomOut() {
-        if (zoom < CalendarView.Zoom.Decade) {
+        if (!inputBlocked && zoom < CalendarView.Zoom.Decade) {
             zoom++;
         }
     }
@@ -263,10 +260,11 @@ ColumnLayout {
         }
     }
 
-    onDisplayedMonthChanged: calendarGrid.crossfade()
-    onDisplayedYearChanged: calendarGrid.crossfade()
-
     Keys.onPressed: event => {
+        if (inputBlocked) {
+            event.accepted = true;
+            return;
+        }
         if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
             calendarView.page(event.key === Qt.Key_PageUp ? -1 : 1);
             event.accepted = true;
@@ -559,9 +557,9 @@ ColumnLayout {
                 tiles: Calendar.generateYearGrid(calendarView.displayedYear, calendarView.today,
                     [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(m => calendarView.calendarLocale.standaloneMonthName(m, Locale.ShortFormat)))
                 onPicked: index => {
+                    if (calendarView.inputBlocked) return;
                     const tile = tiles[index];
-                    calendarView.displayedYear = tile.year;
-                    calendarView.displayedMonth = tile.month;
+                    calendarView.showMonth(tile.year, tile.month);
                     calendarView.zoom = CalendarView.Zoom.Month;
                 }
             }
@@ -576,7 +574,8 @@ ColumnLayout {
                 anchors.fill: parent
                 tiles: Calendar.generateDecadeGrid(calendarView.displayedYear, calendarView.today)
                 onPicked: index => {
-                    calendarView.displayedYear = tiles[index].year;
+                    if (calendarView.inputBlocked) return;
+                    calendarView.showMonth(tiles[index].year, calendarView.displayedMonth);
                     calendarView.zoom = CalendarView.Zoom.Year;
                 }
             }

@@ -56,7 +56,10 @@ const nativeApplicationIcons = Object.freeze({
     "org.kde.kmenuedit": "kmenuedit",
     "org.kde.kcharselect": "accessories-character-map",
     "org.kde.kdebugsettings": "kdebugsettings",
-    "org.kde.kjournaldbrowser": "org.kde.kjournaldbrowser"
+    "org.kde.kjournaldbrowser": "org.kde.kjournaldbrowser",
+    "org.kde.plasma-welcome": "start-here-kde-plasma",
+    "org.kde.kdeconnect.app": "kdeconnect",
+    "org.kde.kdeconnect.sms": "kdeconnect"
 });
 
 function desktopApplicationId(entry) {
@@ -69,6 +72,8 @@ function desktopApplicationId(entry) {
         if (/^[A-Za-z0-9_][A-Za-z0-9_.+-]*\.desktop$/i.test(name))
             return name.slice(0, -8);
         if (applicationUrl && /^[A-Za-z0-9_][A-Za-z0-9_.+-]*$/.test(name))
+            return name;
+        if (/^(org|com|net|io)\.[A-Za-z0-9_.+-]+$/.test(name) && raw === name)
             return name;
     }
     return "";
@@ -140,22 +145,39 @@ function originalApplicationIcon(id, declared, locate, dark) {
         if (path) break;
         path = at("icons/hicolor/" + size + "x" + size + "/apps", ["png", "svg", "svgz"]);
     }
-    if (!path) path = at("icons/hicolor/symbolic/apps", ["svg", "svgz"]);
+    // Plasma Welcome declares a distribution/desktop logo in Places,
+    // not a home/navigation action. Recover that exact upstream role.
+    if (!path && nativeName === "start-here-kde-plasma") {
+        path = at("icons/hicolor/scalable/places", ["svg", "svgz", "png"]);
+        for (const size of [64, 128, 48, 256, 32, 96]) {
+            if (path) break;
+            path = at("icons/hicolor/" + size + "x" + size + "/places", ["png", "svg", "svgz"]);
+        }
+    }
     if (!path) path = at("pixmaps", ["svg", "png", "xpm"]);
     // Some KDE tools declare a stock Breeze application icon rather
     // than installing one in hicolor. Use their installed default only,
     // with the matching light/dark variant, not a bundled replacement.
-    for (const theme of (dark ? ["breeze-dark", "breeze"] : ["breeze"])) {
-        // Include stock application names such as kdeconnect, which KDE
-        // places in preferences rather than the apps directory.
-        for (const directory of ["apps/48", "apps/32", "apps/64", "apps/24", "apps/22", "apps/16", "apps/scalable",
-                                 "preferences/32", "preferences/22", "devices/48",
-                                 "actions/32", "actions/22", "actions/16"]) {
+    const themes = dark ? ["breeze-dark", "breeze"] : ["breeze"];
+    // Search actual application artwork in both theme variants before any
+    // small action glyph. A missing dark app asset must not select a dark
+    // action icon while a full-size stock app asset exists in Breeze.
+    const appDirectories = ["apps/48", "apps/64", "apps/32", "apps/scalable", "apps/96", "apps/128"];
+    if (nativeName === "start-here-kde-plasma")
+        appDirectories.push("places/64", "places/48", "places/32", "places/scalable");
+    for (const directories of [appDirectories,
+            ["apps/24", "apps/22", "apps/16", "preferences/32", "preferences/22",
+                "devices/48", "places/32", "places/22", "actions/32", "actions/22", "actions/16"]]) {
+        for (const theme of themes) {
+            for (const directory of directories) {
+                if (path) break;
+                path = at("icons/" + theme + "/" + directory, ["svg", "svgz", "png"]);
+            }
             if (path) break;
-            path = at("icons/" + theme + "/" + directory, ["svg", "svgz", "png"]);
         }
         if (path) break;
     }
+    if (!path) path = at("icons/hicolor/symbolic/apps", ["svg", "svgz"]);
 
     // Bound the shared cache; refresh the model on install/remove.
     if (originalIconCache.size >= 512) originalIconCache.clear();
@@ -185,7 +207,7 @@ function applicationFallbackSource(entry, locate) {
 }
 
 function isWindowsThemeIconPath(path) {
-    return /\/(?:icons\/windows-modern(?:-light)?|windows-modern\/native-assets\/icons(?:-light)?)\//.test(path);
+    return /\/(?:icons\/windows-modern(?:-light)?|windows-modern\/native-assets\/icons(?:-light)?)\//i.test(path);
 }
 
 function applicationIconSource(entry, locate, dark) {
@@ -207,7 +229,8 @@ function applicationIconSource(entry, locate, dark) {
     // An absolute app-owned path is authoritative, but an absolute path
     // to our global icon theme is still an override, not an app identity.
     const explicit = localIconPath(declared);
-    if (explicit && !isWindowsThemeIconPath(explicit)) return explicit;
+    const resolvedStockIcon = !!id && /\/icons\/breeze(?:-dark)?\//i.test(explicit);
+    if (explicit && !isWindowsThemeIconPath(explicit) && !resolvedStockIcon) return explicit;
     const name = namedApplicationIcon(declared)
         || (explicit ? explicit.split("/").pop().replace(/\.(svgz?|png|xpm)$/i, "") : "");
     if (typeof declared === "string" && /^(qrc:|image:|https?:)/.test(declared))
@@ -226,6 +249,7 @@ function applicationIconSource(entry, locate, dark) {
         const native = originalApplicationIcon(id, name, locate, dark);
         if (native) return native;
     }
+    if (resolvedStockIcon) return explicit;
     // Never fall back to a Windows action glyph for a non-core app.
     // For known desktop roles, failure to find the original is a genuine
     // missing-artwork case. Otherwise preserve app-provided pixmaps and

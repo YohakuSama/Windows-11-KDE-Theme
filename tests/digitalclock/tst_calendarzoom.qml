@@ -129,9 +129,23 @@ Item {
             const cells = days();
             const next = Calendar.dateAfterDays(view.today, 1);
             view.selectDate(next);
-            tryVerify(() => days().some(cell => cell.dayData.day === next.getDate() && cell.dayData.isCurrentMonth && cell.dayData.isSelected));
+            tryVerify(() => days().some(cell => cell.dayData.day === next.getDate() && cell.dayData.isCurrentMonth && cell.isSelected));
             compare(days()[0], cells[0]);
             view.resetToToday();
+        }
+
+        function test_yearBoundaryPublishesOneMonth() {
+            view.showMonth(2026, 11);
+            settle();
+            view.nextMonth();
+            compare(view.displayedYear, 2027);
+            compare(view.displayedMonth, 0);
+            settle();
+            compare(days().length, 42);
+            view.previousMonth();
+            compare(view.displayedYear, 2026);
+            compare(view.displayedMonth, 11);
+            settle();
         }
 
         function test_sameDayTimeChangePreservesGrid() {

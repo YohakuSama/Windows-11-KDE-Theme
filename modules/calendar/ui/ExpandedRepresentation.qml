@@ -42,7 +42,7 @@ FocusScope {
     readonly property bool showLunarHeader: LunarCalendar.isChineseLunarActive(
         Plasmoid.configuration.alternateCalendar, regionalLocale.name)
     readonly property string lunarDateSubtitle: showLunarHeader
-        ? LunarCalendar.headerSubtitle(clockApplet.currentTime, calendarLocale.name)
+        ? LunarCalendar.headerSubtitle(calendarView.today, calendarLocale.name)
         : ""
 
     Win11Palette { id: wmColors }
@@ -133,6 +133,31 @@ FocusScope {
     readonly property int focusFooterHeight: 44
     readonly property int bodyInset: 10
     readonly property var focusSession: clockApplet.focusSession
+    property bool focusChangePending: false
+    function applyFocusChange(session, stop) {
+        try {
+            if (session && session === focusSession && session.running === stop) {
+                if (stop)
+                    session.stop();
+                else
+                    session.start();
+            }
+        } finally {
+            Qt.callLater(finishFocusChange);
+        }
+    }
+    function finishFocusChange() {
+        focusChangePending = false;
+    }
+    function toggleFocusSession() {
+        if (focusChangePending || !focusSession)
+            return;
+        focusChangePending = true;
+        calendarView.resetWheelInput();
+        // The popup may resize when DND changes. Do not do that inside the
+        // button release event; leave the countdown with its existing owner.
+        Qt.callLater(applyFocusChange, focusSession, focusSession.running);
+    }
     readonly property var panelScreen: clockApplet.popupScreenGeometry
     readonly property real rawScreenWidth: Number(panelScreen?.width || 0)
     readonly property real rawScreenHeight: Number(panelScreen?.height || 0)
@@ -281,36 +306,10 @@ FocusScope {
                     height: expandedRoot.calendarHeaderHeight
                     spacing: 8
 
-                    MouseArea {
-                        id: todayHeaderButton
+                    Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        activeFocusOnTab: true
-                        Accessible.role: Accessible.Button
-                        Accessible.name: dateHeader.text + (lunarHeaderLabel.visible ? " " + lunarHeaderLabel.text : "")
-                        function goToToday() {
-                            if (!expandedRoot.calendarExpanded && expandedRoot.calendarCanExpand)
-                                expandedRoot.calendarExpanded = true;
-                            calendarView.resetToToday();
-                        }
-                        Accessible.onPressAction: goToToday()
-                        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) goToToday(); }
-                        Keys.onEnterPressed: event => { if (!event.isAutoRepeat) goToToday(); }
-                        Keys.onSpacePressed: event => { if (!event.isAutoRepeat) goToToday(); }
-                        onClicked: goToToday()
-
-                        Rectangle {
-                            anchors.verticalCenter: parent.verticalCenter
-                            x: -6
-                            width: Math.min(parent.width + 8, dateHeaderColumn.implicitWidth + 12)
-                            height: parent.height - 10
-                            radius: ControlMetrics.controlCornerRadius
-                            color: todayHeaderButton.containsPress ? wmColors.pressed
-                                : (todayHeaderButton.containsMouse || todayHeaderButton.activeFocus ? wmColors.hover : "transparent")
-                        }
-
+                        // Date heading is passive; the adjacent chevron expands the calendar.
                         ColumnLayout {
                             id: dateHeaderColumn
                             anchors.left: parent.left
@@ -326,7 +325,7 @@ FocusScope {
                                 textFormat: Text.PlainText
                                 elide: Text.ElideRight
                                 text: DateFormat.calendarLongDate(expandedRoot.calendarLocale,
-                                    expandedRoot.clockApplet.currentTime, Locale.LongFormat)
+                                    calendarView.today, Locale.LongFormat)
                                 color: wmColors.text
                                 font.pixelSize: 14
                             }
@@ -394,6 +393,7 @@ FocusScope {
                         regionalLocale: expandedRoot.regionalLocale
                         applet: expandedRoot.clockApplet
                         focus: expandedRoot.calendarBodyShown
+                        inputBlocked: expandedRoot.focusChangePending
                         dayHeightLimit: Math.max(24, Math.min(expandedRoot.targetDayRowHeight, Math.floor(
                             (expandedRoot.calendarBodyBudget - chromeHeight) / 6)))
                     }
@@ -494,7 +494,8 @@ FocusScope {
                     FlyoutButton {
                         id: focusButton
                         objectName: "wmFocusButton"
-                        enabled: !!expandedRoot.focusSession && (focusRow.running || expandedRoot.focusSession.canStart)
+                        enabled: !!expandedRoot.focusSession
+                            && (focusRow.running || expandedRoot.focusSession.canStart)
                         Layout.alignment: Qt.AlignVCenter
                         Layout.minimumWidth: 0
                         Layout.preferredWidth: Math.min(implicitWidth, Math.max(0, focusRow.width * 0.48))
@@ -509,12 +510,7 @@ FocusScope {
                             visible: focusButton.hovered && focusButton.textTruncated
                             text: focusButton.text
                         }
-                        onClicked: {
-                            if (focusRow.running)
-                                expandedRoot.focusSession.stop();
-                            else
-                                expandedRoot.focusSession.start();
-                        }
+                        onClicked: expandedRoot.toggleFocusSession()
                     }
                 }
             }

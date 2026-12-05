@@ -1897,8 +1897,14 @@ class WindowMaterialTests(unittest.TestCase):
                 for side in ('top', 'bottom', 'left', 'right'):
                     self.assertIn('frame.' + side + '=8', menu)
                 items = config.split('[MenuItem]\n', 1)[1].split('[MenuBar]', 1)[0]
-                self.assertIn('text.margin.top=3', items)
-                self.assertIn('text.margin.bottom=3', items)
+                # WinUI MenuFlyoutItemThemePaddingNarrow = [11, 4, 11, 5].
+                self.assertIn('text.margin.top=0', items)
+                self.assertIn('text.margin.bottom=1', items)
+                self.assertIn('text.margin.left=3', items)
+                self.assertIn('text.margin.right=3', items)
+                self.assertIn('frame.top=4', items)
+                self.assertIn('frame.bottom=4', items)
+                self.assertIn('min_height=32', items)
 
     def test_kvantum_shared_artwork_geometry_and_states(self):
         paint = {'fill', 'stroke', 'opacity', 'fill-opacity', 'stroke-opacity',

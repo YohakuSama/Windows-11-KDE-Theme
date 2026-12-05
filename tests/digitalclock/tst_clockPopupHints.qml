@@ -334,11 +334,34 @@ Item {
             tryCompare(running, "visible", true);
             verify(running.text.includes(focusState.countdown));
             compare(button.text, "End session");
+            tryCompare(popup, "focusChangePending", false);
             mouseClick(button);
             tryCompare(focusState, "running", false);
             tryCompare(decrease, "visible", true);
             tryCompare(running, "visible", false);
             compare(mockSettings.notificationsInhibitedUntil, undefined);
+        }
+        function test_focusDoesNotChangeDisplayedMonth() {
+            focusState.stop();
+            const calendar = findChild(popup, "wmCalendarSection");
+            const button = findChild(popup, "wmFocusButton");
+            verify(calendar && button);
+            calendar.nextMonth();
+            const month = calendar.displayedMonthIndex;
+            const selection = calendar.selectedDate.getTime();
+            mouseClick(button);
+            tryCompare(focusState, "running", true);
+            clock.notificationsInhibited = true;
+            tryCompare(popup, "focusChangePending", false);
+            compare(calendar.displayedMonthIndex, month);
+            compare(calendar.selectedDate.getTime(), selection);
+            mouseClick(button);
+            tryCompare(focusState, "running", false);
+            clock.notificationsInhibited = false;
+            tryCompare(popup, "focusChangePending", false);
+            compare(calendar.displayedMonthIndex, month);
+            compare(calendar.selectedDate.getTime(), selection);
+            calendar.resetToToday();
         }
         function test_focusSurvivesPopupClosing() {
             focusState.durationMinutes = 30;

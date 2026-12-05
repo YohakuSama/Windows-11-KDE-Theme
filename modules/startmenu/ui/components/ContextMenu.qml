@@ -119,6 +119,8 @@ Item {
         padding: Metrics.menuInset
         // Consume the whole outside click, just like the footer and view menus.
         closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnReleaseOutside
+        enter: Transition {}
+        exit: Transition {}
         onOpened: {
             list.forceActiveFocus();
             list.currentIndex = -1;
