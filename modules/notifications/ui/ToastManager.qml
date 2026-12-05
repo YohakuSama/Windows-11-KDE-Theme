@@ -131,7 +131,7 @@ Item {
         showAddedDuringInhibition: false
         ignoreBlacklistDuringInhibition: false
         sortMode: NotificationManager.Notifications.SortByDate
-        // Sort by creation time, not urgency buckets, so waiting cards are FIFO.
+        // Oldest creation/update time first, without urgency buckets.
         sortOrder: Qt.AscendingOrder
         groupMode: NotificationManager.Notifications.GroupDisabled
         window: toastHost.anchorItem ? toastHost.anchorItem.Window.window : null
@@ -182,16 +182,34 @@ Item {
         && popupModel.count > 0
 
     // KDE restarts its native timeout when a notification is replaced.
-    // Stop it for queued rows as well as visible rows.
+    // Keep queued rows paused and restart the visible card's own timeout.
     Connections {
         target: popupModel
         function onDataChanged(topLeft, bottomRight, roles) {
-            if (roles && roles.length && !roles.includes(NotificationManager.Notifications.TimeoutRole))
+            if (roles && roles.length
+                    && !roles.includes(NotificationManager.Notifications.TimeoutRole)
+                    && !roles.includes(NotificationManager.Notifications.UpdatedRole))
                 return;
             for (let row = topLeft.row; row <= bottomRight.row; ++row) {
                 const idx = popupModel.index(row, 0);
-                if (idx.valid)
-                    popupModel.stopTimeout(idx);
+                if (!idx.valid || popupModel.data(idx, NotificationManager.Notifications.TypeRole)
+                        !== NotificationManager.Notifications.NotificationType)
+                    continue;
+                popupModel.stopTimeout(idx);
+                const notificationId = popupModel.data(idx, NotificationManager.Notifications.IdRole);
+                // A replacement may reorder the model. Match the card by ID
+                // after delegate bindings have caught up, not by its old row.
+                Qt.callLater(() => {
+                    for (let i = 0; i < Math.min(toastRepeater.count, toastHost.visibleToastLimit); ++i) {
+                        const card = toastRepeater.itemAt(i)?.item;
+                        if (card && !card.isJob && card.notificationId === notificationId) {
+                            card.remainingToastTime = -1;
+                            card.expireDeadline = 0;
+                            card.restartExpireTimer();
+                            break;
+                        }
+                    }
+                });
             }
         }
     }
