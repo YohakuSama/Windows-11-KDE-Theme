@@ -40,7 +40,13 @@ Item {
     readonly property int visibleToastLimit: 3
     readonly property bool queueWaiting: popupModel.count > visibleToastLimit
 
-    Win11Palette { id: palette }
+    Win11Palette { id: wmColors }
+    readonly property alias themePalette: wmColors
+    readonly property bool verticalPanel: Plasmoid.location === PlasmaCore.Types.LeftEdge
+        || Plasmoid.location === PlasmaCore.Types.RightEdge
+    readonly property rect outputGeometry: PopupGeometry.resolveScreenGeometry(
+        anchorItem ? anchorItem.Window.window : null,
+        clockApplet ? clockApplet.panelContainment : null, Plasmoid.screenGeometry)
 
     function isSystemDaemon(appName, iconName) {
         const rawName = String(appName || "").trim().toLowerCase();
@@ -237,12 +243,8 @@ Item {
             : Plasmoid.location === PlasmaCore.Types.LeftEdge ? "left"
             : Plasmoid.location === PlasmaCore.Types.RightEdge ? "right" : "";
         const mirrored = Qt.application.layoutDirection === Qt.RightToLeft;
-        const screen = PopupGeometry.resolveScreenGeometry(
-            toastHost.anchorItem ? toastHost.anchorItem.Window.window : null,
-            toastHost.clockApplet ? toastHost.clockApplet.panelContainment : null,
-            Plasmoid.screenGeometry);
         const offset = PopupGeometry.notificationSlideOffset(
-            edge, screen, toastHost.panelGeometry, mirrored);
+            edge, toastHost.outputGeometry, toastHost.panelGeometry, mirrored);
         toastHost.splitBlurProvider.setNotificationPopupSlide(toastRoot, offset, mirrored);
     }
 
@@ -330,7 +332,10 @@ Item {
         objectName: "wmToastPopupDialog"
         visualParent: toastAnchor
         location: Plasmoid.location
-        floating: PopupGeometry.popupGap()
+        // Reserve room for a card-owned shadow without doubling the
+        // existing floating gap between the notification and the panel.
+        floating: Math.max(0, PopupGeometry.popupGap()
+            - (toastHost.verticalPanel ? toastRoot.shadowInsetX : toastRoot.shadowInsetY))
         type: PlasmaCore.Dialog.Notification
         // Keep window flags constant while mapped so Wayland never destroys and
         // recreates the surface when opening/closing the inline ··· action menu.
@@ -356,12 +361,29 @@ Item {
         mainItem: FocusScope {
             id: toastRoot
             property alias wmPopupAcrylicActive: toastHost.toastAcrylic
-            readonly property int toastWidth: 364
-            implicitWidth: toastWidth
-            implicitHeight: Math.max(toastActionMenu.menuOpen ? 168 : 1, Math.ceil(toastColumn.implicitHeight))
-            Layout.minimumWidth: toastWidth
-            Layout.preferredWidth: toastWidth
-            Layout.maximumWidth: toastWidth
+            // NoBackground has no native window shadow. Reserve transparent
+            // room outside the cards; keep the blur mask on the card itself.
+            readonly property int shadowInsetLimit: Math.ceil(ControlMetrics.popupShadowSpread
+                + Math.abs(ControlMetrics.popupShadowOffsetY))
+            readonly property int availableWidth: PopupGeometry.availableExtent(
+                toastHost.outputGeometry.width, toastHost.verticalPanel ? toastHost.panelGeometry.width : 0,
+                2 * PopupGeometry.popupGap(), 364 + 2 * shadowInsetLimit)
+            readonly property int availableHeight: PopupGeometry.availableExtent(
+                toastHost.outputGeometry.height, toastHost.verticalPanel ? 0 : toastHost.panelGeometry.height,
+                2 * PopupGeometry.popupGap(), 900)
+            readonly property int shadowInsetX: Math.min(shadowInsetLimit, Math.floor(availableWidth / 4))
+            readonly property int toastWidth: Math.max(1, Math.min(364, availableWidth - 2 * shadowInsetX))
+            readonly property int stackHeight: Math.max(toastActionMenu.menuOpen ? 168 : 1,
+                Math.ceil(toastColumn.implicitHeight))
+            readonly property int shadowInsetY: Math.min(shadowInsetLimit,
+                Math.max(0, Math.floor((availableHeight - stackHeight) / 2)))
+            readonly property real cardShadowSize: Math.max(0, Math.min(ControlMetrics.popupShadowSpread,
+                Math.min(shadowInsetX, shadowInsetY) - Math.abs(ControlMetrics.popupShadowOffsetY)))
+            implicitWidth: toastWidth + 2 * shadowInsetX
+            implicitHeight: stackHeight + 2 * shadowInsetY
+            Layout.minimumWidth: implicitWidth
+            Layout.preferredWidth: implicitWidth
+            Layout.maximumWidth: implicitWidth
             Layout.minimumHeight: implicitHeight
             Layout.preferredHeight: implicitHeight
             Layout.maximumHeight: implicitHeight
@@ -413,6 +435,9 @@ Item {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
+                anchors.leftMargin: toastRoot.shadowInsetX
+                anchors.rightMargin: toastRoot.shadowInsetX
+                anchors.bottomMargin: toastRoot.shadowInsetY
                 spacing: 8
 
                 Repeater {
@@ -678,6 +703,9 @@ Item {
                                 canToggleExpand: canExpand,
                                 isExpanded: toastCard.bodyExpanded
                             });
+                            // Recover the expiry timer if the overlay could not open.
+                            if (!menuOpenForThis)
+                                restartExpireTimer();
                         }
 
                         onMenuOpenForThisChanged: restartExpireTimer()
@@ -732,7 +760,7 @@ Item {
                             }
                         }
 
-                        Rectangle {
+                        Kirigami.ShadowedRectangle {
                             id: surface
                             objectName: "wmToastCardSurface"
                             x: toastCard.swipeOffset
@@ -741,10 +769,13 @@ Item {
                             height: implicitHeight
                             radius: ClockMetrics.flyoutCardRadius
                             color: toastHost.toastAcrylic
-                                ? palette.acrylicPanel
-                                : palette.detachedPanel
-                            border.width: 1
-                            border.color: palette.surfaceBorder
+                                ? toastHost.themePalette.acrylicPanel
+                                : toastHost.themePalette.detachedPanel
+                            border.width: ClockMetrics.flyoutCardBorderWidth
+                            border.color: toastHost.themePalette.surfaceBorder
+                            shadow.size: toastRoot.cardShadowSize
+                            shadow.yOffset: toastRoot.cardShadowSize > 0 ? ControlMetrics.popupShadowOffsetY : 0
+                            shadow.color: Qt.rgba(0, 0, 0, toastRoot.cardShadowSize > 0 ? ControlMetrics.popupShadowOpacity : 0)
                             opacity: Math.max(0.08, 1.0 - Math.abs(toastCard.swipeOffset) / Math.max(140, width * 0.85))
                             onHeightChanged: if (toastDialog.visible) Qt.callLater(toastHost.applyToastEffects)
 
@@ -796,7 +827,7 @@ Item {
                                         visible: String(source).length > 0 && valid
                                         roundToIconSize: false
                                         isMask: !useReq && !useSys
-                                        color: palette.text
+                                        color: toastHost.themePalette.text
                                     }
 
                                     PlasmaComponents.Label {
@@ -804,7 +835,7 @@ Item {
                                         text: toastCard.senderDisplayName
                                         textFormat: Text.PlainText
                                         font.pixelSize: 12
-                                        color: palette.text
+                                        color: toastHost.themePalette.text
                                         elide: Text.ElideRight
                                     }
 
@@ -814,8 +845,8 @@ Item {
                                         Layout.preferredWidth: 28
                                         Layout.preferredHeight: 24
                                         radius: ControlMetrics.controlCornerRadius
-                                        color: moreTap.pressed ? palette.pressed
-                                            : (moreHover.hovered ? palette.hover : "transparent")
+                                        color: moreTap.pressed ? toastHost.themePalette.pressed
+                                            : (moreHover.hovered ? toastHost.themePalette.hover : "transparent")
                                         HoverHandler { id: moreHover }
                                         TapHandler {
                                             id: moreTap
@@ -827,7 +858,7 @@ Item {
                                             width: 14
                                             height: 14
                                             glyph: "more"
-                                            color: palette.textSecondary
+                                            color: toastHost.themePalette.textSecondary
                                         }
                                         PlasmaComponents.ToolTip {
                                             text: i18n("More options")
@@ -842,8 +873,8 @@ Item {
                                         Layout.preferredHeight: 24
                                         radius: ControlMetrics.controlCornerRadius
                                         visible: !!toastCard.model.closable || toastCard.runningJob
-                                        color: closeTap.pressed ? palette.pressed
-                                            : (closeHover.hovered ? palette.hover : "transparent")
+                                        color: closeTap.pressed ? toastHost.themePalette.pressed
+                                            : (closeHover.hovered ? toastHost.themePalette.hover : "transparent")
                                         HoverHandler { id: closeHover }
                                         TapHandler {
                                             id: closeTap
@@ -855,7 +886,7 @@ Item {
                                             width: 11
                                             height: 11
                                             glyph: "close"
-                                            color: palette.textSecondary
+                                            color: toastHost.themePalette.textSecondary
                                         }
                                         PlasmaComponents.ToolTip {
                                             text: i18n("Dismiss notification")
@@ -899,7 +930,7 @@ Item {
                                             textFormat: Text.PlainText
                                             font.pixelSize: 14
                                             font.weight: Font.DemiBold
-                                            color: palette.text
+                                            color: toastHost.themePalette.text
                                             wrapMode: Text.Wrap
                                             maximumLineCount: toastCard.bodyExpanded ? 6 : 2
                                             elide: Text.ElideRight
@@ -913,7 +944,7 @@ Item {
                                             textFormat: Text.StyledText
                                             onLinkActivated: link => Qt.openUrlExternally(link)
                                             font.pixelSize: 14
-                                            color: palette.textSecondary
+                                            color: toastHost.themePalette.textSecondary
                                             wrapMode: Text.Wrap
                                             maximumLineCount: toastCard.bodyExpanded ? 10 : 3
                                             elide: Text.ElideRight
@@ -937,20 +968,20 @@ Item {
                                         value: Math.max(0, Math.min(100, Number(toastCard.model.percentage) || 0))
                                         background: Rectangle {
                                             radius: 2
-                                            color: palette.progressTrack
+                                            color: toastHost.themePalette.progressTrack
                                         }
                                         contentItem: Item {
                                             Rectangle {
                                                 width: parent.width * jobBar.position
                                                 height: parent.height
                                                 radius: 2
-                                                color: palette.accent
+                                                color: toastHost.themePalette.accent
                                             }
                                         }
                                     }
                                     PlasmaComponents.Label {
                                         text: Math.round(Number(toastCard.model.percentage) || 0) + "%"
-                                        color: palette.textSecondary
+                                        color: toastHost.themePalette.textSecondary
                                         font.pixelSize: 12
                                     }
                                 }

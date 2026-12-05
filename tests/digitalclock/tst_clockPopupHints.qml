@@ -104,6 +104,11 @@ Item {
             verify(calendarPanel !== null);
             compare(calendarPanel.radius, ClockMetrics.flyoutCardRadius);
             compare(calendarPanel.border.width, ClockMetrics.flyoutCardBorderWidth);
+            // Check the actual bound colors, not only the border geometry.
+            verify(["#dcdcdc", "#383838"].includes(String(panel.border.color).toLowerCase()));
+            compare(calendarPanel.border.color, panel.border.color);
+            verify(["#f2f2f2", "#1c1c1c"].includes(String(panel.color).toLowerCase()));
+            compare(calendarPanel.color, panel.color);
             compare(missingGlyphAction.implicitHeight, ClockMetrics.flyoutButtonExtent);
             compare(missingGlyphAction.background.radius, ClockMetrics.flyoutButtonRadius);
         }
@@ -244,6 +249,11 @@ Item {
             tryCompare(clear, "visible", true);
             tryCompare(empty, "visible", false);
             tryVerify(() => panel.height > emptyHeight + 24 && panel.height < 260);
+            tryVerify(() => findChild(popup, "wmNotificationCard") !== null);
+            const card = findChild(popup, "wmNotificationCard");
+            // Model delegates must retain the shared colors, not Item.palette.
+            verify(card.color.a < 0.9);
+            verify(card.border.color.a > 0 && card.border.color.a < 0.1);
             waitForRendering(popup);
             compare(calendar.height, calendarHeight);
             const singleHeight = panel.height;

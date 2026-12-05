@@ -38,7 +38,7 @@ Item {
         fadeIn.restart();
     }
 
-    Win11Palette { id: palette }
+    Win11Palette { id: wmColors }
 
     Grid {
         id: grid
@@ -77,13 +77,13 @@ Item {
                     radius: width / 2       // a circle in every state, like the day cells
                     color: {
                         if (tile.modelData.isCurrent) {
-                            return tile.containsPress ? palette.accentPressed
-                                : tile.containsMouse || tile.activeFocus ? palette.accentHovered
-                                : palette.accent;
+                            return tile.containsPress ? wmColors.accentPressed
+                                : tile.containsMouse || tile.activeFocus ? wmColors.accentHovered
+                                : wmColors.accent;
                         } else if (tile.containsPress) {
-                            return palette.pressed;
+                            return wmColors.pressed;
                         } else if (tile.containsMouse || tile.activeFocus) {
-                            return palette.hover;
+                            return wmColors.hover;
                         }
                         return "transparent";
                     }
@@ -107,11 +107,11 @@ Item {
 
                 readonly property color textColor: {
                     if (modelData.isCurrent) {
-                        return palette.accentText;
+                        return wmColors.accentText;
                     } else if (modelData.isDimmed) {
-                        return palette.textDisabled;
+                        return wmColors.textDisabled;
                     }
-                    return palette.text;
+                    return wmColors.text;
                 }
 
                 PlasmaComponents.Label {

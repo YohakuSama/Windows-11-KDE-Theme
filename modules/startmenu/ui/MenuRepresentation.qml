@@ -75,6 +75,12 @@ Item {
     }
     // A mapped popup must not retain the focus group of a replaced host.
     onPopupCoordinatorChanged: closePopup()
+    onSplitBlurProviderChanged: {
+        if (root && root.visible) {
+            root.applyDialogSlide();
+            root.scheduleDialogBlur();
+        }
+    }
     Connections {
         target: main.panelContainment
         ignoreUnknownSignals: true
@@ -213,7 +219,7 @@ Item {
             { text: i18n("File Manager"), icon: "system-file-manager", command: "dolphin" },
             { text: i18n("Terminal"), icon: "utilities-terminal", command: "konsole" },
             { text: i18n("Search"), icon: "edit-find", command: "", search: true }
-        ].filter(entry => entry.search || StandardPaths.findExecutable(entry.command.split(" ")[0]).toString().length > 0);
+        ].filter(entry => entry.search || String(StandardPaths.findExecutable(entry.command.split(" ")[0], [])).length > 0);
         quickLinksList.model = entries;
         if (root.visible)
             root.closeMenu();
@@ -304,11 +310,12 @@ Item {
                 onNavigationRequested: direction => quickLinksList.moveRow(direction)
                 onActivated: {
                     const entry = modelData;
-                    quickLinksDialog.visible = false;
                     if (entry.search) {
+                        quickLinksDialog.visible = false;
                         main.openSearch(null, false);
-                    } else {
-                        commandSource.exec(entry.command);
+                    } else if (commandSource.exec(entry.command)) {
+                        // Launch before releasing the popup's Wayland focus.
+                        quickLinksDialog.visible = false;
                     }
                 }
             }

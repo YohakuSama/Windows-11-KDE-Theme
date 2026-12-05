@@ -20,14 +20,14 @@ ColumnLayout {
     id: timeZoneView
     required property var applet
 
-    Win11Palette { id: palette }
+    Win11Palette { id: wmColors }
 
     spacing: Kirigami.Units.smallSpacing
 
     PlasmaComponents.Label {
         Layout.fillWidth: true
         text: i18n("Time Zones")
-        color: palette.text
+        color: wmColors.text
         font {
             weight: Font.DemiBold
             pixelSize: Kirigami.Units.gridUnit
@@ -77,7 +77,7 @@ ColumnLayout {
             PlasmaComponents.Label {
                 Layout.fillWidth: true
                 text: listItem.tzLabel
-                color: listItem.isCurrentTimeZone ? palette.text : palette.textSecondary
+                color: listItem.isCurrentTimeZone ? wmColors.text : wmColors.textSecondary
                 font.weight: listItem.isCurrentTimeZone ? Font.DemiBold : Font.Normal
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
@@ -85,7 +85,7 @@ ColumnLayout {
 
             PlasmaComponents.Label {
                 text: timeZoneView.applet.formatTime(tzClock.dateTime, Plasmoid.configuration.showSeconds === 2)
-                color: listItem.isCurrentTimeZone ? palette.text : palette.textSecondary
+                color: listItem.isCurrentTimeZone ? wmColors.text : wmColors.textSecondary
                 font.weight: listItem.isCurrentTimeZone ? Font.DemiBold : Font.Normal
                 textFormat: Text.PlainText
             }
@@ -93,7 +93,7 @@ ColumnLayout {
             PlasmaComponents.Label {
                 visible: !listItem.isCurrentTimeZone
                 text: timeZoneView.applet.formatOffset(tzClock.dateTime)
-                color: palette.textSecondary
+                color: wmColors.textSecondary
                 font.pixelSize: Kirigami.Theme.smallFont.pixelSize
                 textFormat: Text.PlainText
             }

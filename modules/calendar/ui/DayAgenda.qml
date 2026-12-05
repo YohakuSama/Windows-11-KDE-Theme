@@ -28,7 +28,7 @@ ColumnLayout {
     // Events listed before "+N more".
     property int maximumEvents: 4
 
-    Win11Palette { id: palette }
+    Win11Palette { id: wmColors }
 
     spacing: Kirigami.Units.smallSpacing
 
@@ -41,7 +41,7 @@ ColumnLayout {
         textFormat: Text.PlainText
         elide: Text.ElideRight
         text: DateFormat.calendarLongDate(agenda.calendarLocale, agenda.date, Locale.LongFormat)
-        color: palette.text
+        color: wmColors.text
         font.weight: Font.DemiBold
     }
 
@@ -55,7 +55,7 @@ ColumnLayout {
         verticalAlignment: Text.AlignTop
         textFormat: Text.PlainText
         text: i18nc("@info:status the picked day has no events", "No events")
-        color: palette.textSecondary
+        color: wmColors.textSecondary
     }
     PlasmaComponents.Label { id: titleProbe; visible: false; text: "X" }
     PlasmaComponents.Label { id: timeProbe; visible: false; text: "X"; font: Kirigami.Theme.smallFont }
@@ -75,7 +75,7 @@ ColumnLayout {
                 Layout.fillHeight: true
                 Layout.preferredWidth: 3
                 radius: 1.5
-                color: eventRow.modelData.eventColor || palette.accent
+                color: eventRow.modelData.eventColor || wmColors.accent
             }
 
             ColumnLayout {
@@ -87,7 +87,7 @@ ColumnLayout {
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     text: eventRow.modelData.title
-                    color: palette.text
+                    color: wmColors.text
                 }
 
                 PlasmaComponents.Label {
@@ -102,7 +102,7 @@ ColumnLayout {
                         return agenda.timeLocale.toString(ev.startDateTime, agenda.timeFormat) + " – "
                             + agenda.timeLocale.toString(ev.endDateTime, agenda.timeFormat);
                     }
-                    color: palette.textSecondary
+                    color: wmColors.textSecondary
                     font: Kirigami.Theme.smallFont
                 }
             }
@@ -115,6 +115,6 @@ ColumnLayout {
         textFormat: Text.PlainText
         text: i18ncp("@info more events on the picked day than are listed",
                      "+%1 more", "+%1 more", agenda.events.length - agenda.maximumEvents)
-        color: palette.textSecondary
+        color: wmColors.textSecondary
     }
 }

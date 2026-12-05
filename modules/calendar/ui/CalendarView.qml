@@ -23,8 +23,8 @@ import "code/controlMetrics.js" as ControlMetrics
 ColumnLayout {
     id: calendarView
 
-    Win11Palette { id: palette }
-    readonly property alias calendarPalette: palette
+    Win11Palette { id: wmColors }
+    readonly property alias calendarPalette: wmColors
 
     // Zoom levels: clicking the header zooms out, picking a tile zooms in.
     enum Zoom { Month, Year, Decade }
@@ -371,7 +371,7 @@ ColumnLayout {
                     calendarView.displayedYear, calendarView.displayedMonth, Locale.LongFormat);
             }
             // The decade is the last level: greyed like the dimmed years.
-            color: headerButton.enabled ? palette.text : palette.textDisabled
+            color: headerButton.enabled ? wmColors.text : wmColors.textDisabled
             font {
                 weight: Font.DemiBold
                 pixelSize: 14
@@ -404,8 +404,8 @@ ColumnLayout {
                     objectName: "wmCalendarHeaderButtonBackground"
                     anchors.fill: parent
                     radius: ControlMetrics.controlCornerRadius
-                    color: headerButton.containsPress ? palette.pressed
-                                                      : (headerButton.containsMouse || headerTitle.activeFocus ? palette.hover : "transparent")
+                    color: headerButton.containsPress ? wmColors.pressed
+                                                      : (headerButton.containsMouse || headerTitle.activeFocus ? wmColors.hover : "transparent")
 
                     Behavior on color {
                         ColorAnimation {
@@ -419,18 +419,18 @@ ColumnLayout {
 
         CalendarNavButton {
             up: true
-            glyphColor: palette.textSecondary
-            hoverColor: palette.hover
-            pressedColor: palette.pressed
+            glyphColor: wmColors.textSecondary
+            hoverColor: wmColors.hover
+            pressedColor: wmColors.pressed
             onClicked: calendarView.page(-1)
             Accessible.name: i18n("Previous")
         }
 
         CalendarNavButton {
             up: false
-            glyphColor: palette.textSecondary
-            hoverColor: palette.hover
-            pressedColor: palette.pressed
+            glyphColor: wmColors.textSecondary
+            hoverColor: wmColors.hover
+            pressedColor: wmColors.pressed
             onClicked: calendarView.page(1)
             Accessible.name: i18n("Next")
         }
@@ -484,7 +484,7 @@ ColumnLayout {
                         verticalAlignment: Text.AlignVCenter
                         textFormat: Text.PlainText
                         text: i18nc("@label week number column header", "Wk")
-                        color: palette.textSecondary
+                        color: wmColors.textSecondary
                         font.pixelSize: Kirigami.Theme.smallFont.pixelSize
                     }
 
@@ -503,7 +503,7 @@ ColumnLayout {
                                 textFormat: Text.PlainText
                                 elide: Text.ElideRight
                                 text: calendarView.calendarLocale.standaloneDayName((calendarView.firstDayOfWeek + index) % 7, Locale.ShortFormat)
-                                color: palette.text
+                                color: wmColors.text
                                 font.pixelSize: 12
                                 font.weight: Font.DemiBold
                             }
@@ -532,7 +532,7 @@ ColumnLayout {
                                 textFormat: Text.PlainText
                                 text: Calendar.isoWeekNumber(Calendar.dateAfterDays(calendarView.gridStartDate,
                                     index * 7 + (8 - calendarView.firstDayOfWeek) % 7))
-                                color: palette.textSecondary
+                                color: wmColors.textSecondary
                                 font.pixelSize: Kirigami.Theme.smallFont.pixelSize
                             }
                         }

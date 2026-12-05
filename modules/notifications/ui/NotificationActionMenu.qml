@@ -47,8 +47,8 @@ Item {
     signal togglePriorityRequested(var target)
     signal settingsOpened()
 
-    Win11Palette { id: palette }
-    readonly property alias themePalette: palette
+    Win11Palette { id: wmColors }
+    readonly property alias themePalette: wmColors
 
     FontMetrics {
         id: labelMetrics
@@ -100,13 +100,16 @@ Item {
 
         if (inlineOverlay) {
             const overlay = anchorItem.QQC2.Overlay.overlay || menuRoot.QQC2.Overlay.overlay;
-            if (!overlay || overlay.width <= 12 || overlay.height <= 12) {
+            const edgeGap = 6;
+            // A transient undersized overlay cannot show an actionable row.
+            if (!overlay || overlay.width <= 2 * edgeGap
+                    || overlay.height < 2 * edgeGap + 10 + ControlMetrics.menuItemMinimumHeight) {
+                close();
                 actionTarget = null;
                 return;
             }
             inlinePopup.parent = overlay;
             const size = computeMenuSize();
-            const edgeGap = 6;
             const popupW = Math.max(1, Math.min(overlay.width - edgeGap * 2, size.width));
             const popupH = Math.max(1, Math.min(overlay.height - edgeGap * 2, size.height));
             const mapped = anchorItem.mapToItem(overlay, localX, localY);

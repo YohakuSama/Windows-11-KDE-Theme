@@ -45,7 +45,7 @@ FocusScope {
         ? LunarCalendar.headerSubtitle(clockApplet.currentTime, calendarLocale.name)
         : ""
 
-    Win11Palette { id: palette }
+    Win11Palette { id: wmColors }
 
     property var splitBlurProvider: null
     property bool allowSplitAcrylic: false
@@ -210,14 +210,14 @@ FocusScope {
             height: expandedRoot.notificationPanelHeight
             clip: true
             radius: ClockMetrics.flyoutCardRadius
-            color: expandedRoot.splitAcrylic ? palette.acrylicPanel : palette.detachedPanel
+            color: expandedRoot.splitAcrylic ? wmColors.acrylicPanel : wmColors.detachedPanel
             onXChanged: expandedRoot.scheduleSplitBlurGeometry()
             onYChanged: expandedRoot.scheduleSplitBlurGeometry()
             onWidthChanged: expandedRoot.scheduleSplitBlurGeometry()
             onHeightChanged: expandedRoot.scheduleSplitBlurGeometry()
             onRadiusChanged: expandedRoot.scheduleSplitBlur()
             border.width: ClockMetrics.flyoutCardBorderWidth
-            border.color: palette.surfaceBorder
+            border.color: wmColors.surfaceBorder
 
             NotificationHistory {
                 id: history
@@ -248,14 +248,14 @@ FocusScope {
             anchors.bottom: parent.bottom
             height: expandedRoot.calendarPanelHeight
             radius: ClockMetrics.flyoutCardRadius
-            color: expandedRoot.splitAcrylic ? palette.acrylicPanel : palette.detachedPanel
+            color: expandedRoot.splitAcrylic ? wmColors.acrylicPanel : wmColors.detachedPanel
             onXChanged: expandedRoot.scheduleSplitBlurGeometry()
             onYChanged: expandedRoot.scheduleSplitBlurGeometry()
             onWidthChanged: expandedRoot.scheduleSplitBlurGeometry()
             onHeightChanged: expandedRoot.scheduleSplitBlurGeometry()
             onRadiusChanged: expandedRoot.scheduleSplitBlur()
             border.width: ClockMetrics.flyoutCardBorderWidth
-            border.color: palette.surfaceBorder
+            border.color: wmColors.surfaceBorder
 
             Rectangle {
                 anchors.fill: parent
@@ -264,7 +264,7 @@ FocusScope {
                 radius: Math.max(0, calendarPanel.radius - 1)
                 topLeftRadius: 0
                 topRightRadius: 0
-                color: palette.calendarBodyTint
+                color: wmColors.calendarBodyTint
             }
 
             Item {
@@ -307,8 +307,8 @@ FocusScope {
                             width: Math.min(parent.width + 8, dateHeaderColumn.implicitWidth + 12)
                             height: parent.height - 10
                             radius: ControlMetrics.controlCornerRadius
-                            color: todayHeaderButton.containsPress ? palette.pressed
-                                : (todayHeaderButton.containsMouse || todayHeaderButton.activeFocus ? palette.hover : "transparent")
+                            color: todayHeaderButton.containsPress ? wmColors.pressed
+                                : (todayHeaderButton.containsMouse || todayHeaderButton.activeFocus ? wmColors.hover : "transparent")
                         }
 
                         ColumnLayout {
@@ -327,7 +327,7 @@ FocusScope {
                                 elide: Text.ElideRight
                                 text: DateFormat.calendarLongDate(expandedRoot.calendarLocale,
                                     expandedRoot.clockApplet.currentTime, Locale.LongFormat)
-                                color: palette.text
+                                color: wmColors.text
                                 font.pixelSize: 14
                             }
 
@@ -340,7 +340,7 @@ FocusScope {
                                 textFormat: Text.PlainText
                                 elide: Text.ElideRight
                                 text: expandedRoot.lunarDateSubtitle
-                                color: palette.textSecondary
+                                color: wmColors.textSecondary
                                 font.pixelSize: 11
                             }
                         }
@@ -370,7 +370,7 @@ FocusScope {
                     anchors.right: parent.right
                     height: 1
                     visible: expandedRoot.calendarBodyShown
-                    color: palette.panelBorder
+                    color: wmColors.panelBorder
                 }
 
                 // Keep the calendar's width independent of visibility so its
@@ -404,7 +404,7 @@ FocusScope {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     height: 1
-                    color: palette.panelBorder
+                    color: wmColors.panelBorder
                 }
 
                 // Anchor the footer to the calendar card rather than laying
@@ -447,7 +447,7 @@ FocusScope {
                         elide: Text.ElideRight
                         textFormat: Text.PlainText
                         text: i18n("%1 mins", expandedRoot.focusSession ? expandedRoot.focusSession.durationMinutes : 30)
-                        color: palette.text
+                        color: wmColors.text
                         font.pixelSize: 13
                         font.features: { "tnum": 1 }
                         HoverHandler { id: focusDurationHover }
@@ -477,7 +477,7 @@ FocusScope {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
                         text: i18n("Focusing") + "  " + (expandedRoot.focusSession?.countdown ?? "")
-                        color: palette.text
+                        color: wmColors.text
                         font.pixelSize: 14
                         font.features: { "tnum": 1 }
                         elide: Text.ElideRight

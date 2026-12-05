@@ -151,7 +151,9 @@ Item {
                 case Qt.Key_Down: contextMenu.step(1); break;
                 case Qt.Key_Return:
                 case Qt.Key_Enter:
-                case Qt.Key_Space: contextMenu.activate(currentIndex); break;
+                case Qt.Key_Space:
+                    if (!event.isAutoRepeat) contextMenu.activate(currentIndex);
+                    break;
                 case Qt.Key_Escape: contextMenu.close(); break;
                 default: return;
                 }

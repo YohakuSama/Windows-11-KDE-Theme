@@ -301,8 +301,8 @@ ColumnLayout {
 
     onHighPriorityListChanged: history.modelStructureChanged()
 
-    Win11Palette { id: palette }
-    readonly property alias themePalette: palette
+    Win11Palette { id: wmColors }
+    readonly property alias themePalette: wmColors
 
     required property var notificationModel
     required property var settings
@@ -424,7 +424,7 @@ ColumnLayout {
             text: i18n("Notifications")
             font.pixelSize: 14
             font.weight: Font.DemiBold
-            color: palette.text
+            color: history.themePalette.text
             elide: Text.ElideRight
         }
 
@@ -480,7 +480,7 @@ ColumnLayout {
                     visible: dndToggle.nativeIconSource.length > 0
                     isMask: true
                     roundToIconSize: false
-                    color: palette.text
+                    color: history.themePalette.text
                 }
             }
             PlasmaComponents.Label {
@@ -488,7 +488,7 @@ ColumnLayout {
                 text: i18n("Do not disturb is on")
                 font.pixelSize: 13
                 font.weight: Font.DemiBold
-                color: palette.text
+                color: history.themePalette.text
                 elide: Text.ElideRight
             }
         }
@@ -503,7 +503,7 @@ ColumnLayout {
                 ? i18n("You'll only see banners for priority notifications and alarms.")
                 : i18n("Based on your do not disturb settings, you'll only see banners for alarms.")
             textFormat: Text.PlainText
-            color: palette.textSecondary
+            color: history.themePalette.textSecondary
             font.pixelSize: 12
             wrapMode: Text.WordWrap
         }
@@ -515,7 +515,7 @@ ColumnLayout {
             anchors.left: parent.left
             text: i18n("Notification settings")
             textFormat: Text.PlainText
-            color: palette.accentLink
+            color: history.themePalette.accentLink
             font.pixelSize: 12
             font.underline: linkHover.hovered
             activeFocusOnTab: true
@@ -539,7 +539,7 @@ ColumnLayout {
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         text: history.notificationsAvailable ? i18n("No new notifications") : i18n("Notification service not available")
-        color: palette.textSecondary
+        color: history.themePalette.textSecondary
         font.pixelSize: 12
         visible: notificationModel.count === 0
     }
@@ -563,7 +563,7 @@ ColumnLayout {
         HoverHandler { id: listHover }
         QQC2.ScrollBar.vertical: FluentScrollBar {
             objectName: "wmNotificationScrollBar"
-            dark: palette.isDark
+            dark: history.themePalette.isDark
             viewportHovered: listHover.hovered
             scrolling: list.moving || list.flicking
         }
@@ -937,7 +937,7 @@ ColumnLayout {
                             visible: !card.inGroup && String(source).length > 0 && valid
                             roundToIconSize: false
                             isMask: !useRequested && !useSystemThemeIcon
-                            color: palette.text
+                            color: history.themePalette.text
                         }
 
                         PlasmaComponents.Label {
@@ -945,7 +945,7 @@ ColumnLayout {
                             text: card.inGroup ? "" : card.senderDisplayName
                             textFormat: Text.PlainText
                             elide: Text.ElideRight
-                            color: palette.text
+                            color: history.themePalette.text
                             font.pixelSize: 12
                         }
 
@@ -986,10 +986,10 @@ ColumnLayout {
                     visible: !card.isGroup
                     implicitHeight: messageContent.implicitHeight + 24
                     radius: ControlMetrics.cardSurfaceRadius
-                    color: palette.isDark ? Qt.rgba(1, 1, 1, cardHover.hovered ? 0.065 : 0.048)
+                    color: history.themePalette.isDark ? Qt.rgba(1, 1, 1, cardHover.hovered ? 0.065 : 0.048)
                                           : Qt.rgba(1, 1, 1, cardHover.hovered ? 0.85 : 0.72)
                     border.width: ClockMetrics.flyoutCardBorderWidth
-                    border.color: palette.isDark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0, 0, 0, 0.06)
+                    border.color: history.themePalette.isDark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0, 0, 0, 0.06)
 
                     HoverHandler { id: cardHover }
                     TapHandler {
@@ -1024,7 +1024,7 @@ ColumnLayout {
                                     return (sameDay ? "" : history.timeLocale.toString(timestamp, DateFormat.shortDateFullYear(history.timeLocale.dateFormat(Locale.ShortFormat))) + " ")
                                         + DateFormat.formatClockTime(history.timeLocale, timestamp, history.timeFormat);
                                 }
-                                color: palette.textSecondary
+                                color: history.themePalette.textSecondary
                                 font.pixelSize: 11
                             }
 
@@ -1104,7 +1104,7 @@ ColumnLayout {
                                     textFormat: Text.PlainText
                                     font.weight: Font.DemiBold
                                     font.pixelSize: 13
-                                    color: palette.text
+                                    color: history.themePalette.text
                                     wrapMode: Text.Wrap
                                     maximumLineCount: card.bodyExpanded ? 6 : 2
                                     elide: Text.ElideRight
@@ -1117,7 +1117,7 @@ ColumnLayout {
                                     text: card.model.body || ""
                                     textFormat: Text.StyledText
                                     onLinkActivated: link => Qt.openUrlExternally(link)
-                                    color: palette.textSecondary
+                                    color: history.themePalette.textSecondary
                                     font.pixelSize: 13
                                     wrapMode: Text.Wrap
                                     maximumLineCount: card.bodyExpanded ? 12 : 2
@@ -1136,11 +1136,11 @@ ColumnLayout {
                             Layout.preferredWidth: Math.ceil(pillLabel.implicitWidth + 20)
                             Layout.preferredHeight: 24
                             radius: ControlMetrics.controlCornerRadius
-                            color: pillTap.pressed ? palette.pressed
-                                : (pillHover.hovered || activeFocus ? palette.hover
-                                    : (palette.isDark ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(0, 0, 0, 0.04)))
+                            color: pillTap.pressed ? history.themePalette.pressed
+                                : (pillHover.hovered || activeFocus ? history.themePalette.hover
+                                    : (history.themePalette.isDark ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(0, 0, 0, 0.04)))
                             border.width: 1
-                            border.color: palette.isDark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.08)
+                            border.color: history.themePalette.isDark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.08)
                             activeFocusOnTab: visible
                             Accessible.role: Accessible.Button
                             Accessible.name: pillLabel.text
@@ -1164,7 +1164,7 @@ ColumnLayout {
                                     : i18n("Show less")
                                 textFormat: Text.PlainText
                                 font.pixelSize: 12
-                                color: palette.text
+                                color: history.themePalette.text
                             }
                         }
 
@@ -1182,7 +1182,7 @@ ColumnLayout {
                                 Accessible.name: i18n("Transfer progress")
                                 background: Rectangle {
                                     radius: 2
-                                    color: palette.progressTrack
+                                    color: history.themePalette.progressTrack
                                 }
                                 contentItem: Item {
                                     Rectangle {
@@ -1191,13 +1191,13 @@ ColumnLayout {
                                         width: parent.width * transferProgress.position
                                         height: parent.height
                                         radius: 2
-                                        color: palette.accent
+                                        color: history.themePalette.accent
                                     }
                                 }
                             }
                             PlasmaComponents.Label {
                                 text: Math.round(Number(card.model.percentage) || 0) + "%"
-                                color: palette.textSecondary
+                                color: history.themePalette.textSecondary
                                 font.pixelSize: 12
                             }
                         }
