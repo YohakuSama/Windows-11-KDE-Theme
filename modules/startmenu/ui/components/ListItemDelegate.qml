@@ -13,11 +13,13 @@
  ***************************************************************************/
 
 import QtQuick
+import QtCore
 
 import org.kde.plasma.components as PlasmaComponents3
 import org.kde.kirigami as Kirigami
 
 import "../code/theme.js" as Theme
+import "../code/tools.js" as Tools
 import "../code/controlMetrics.js" as ControlMetrics
 
 Item {
@@ -174,12 +176,11 @@ Item {
             height: width
             animated: false
             roundToIconSize: false
-            // Keep real app/file artwork when available. Only replace missing
-            // icons with the matching bundled Windows file/application role.
-            readonly property string missingIcon: String(item.appData.url || "").startsWith("file:")
-                ? "text-plain" : "application-x-executable"
-            source: item.appData.decoration || missingIcon
-            fallback: missingIcon
+            source: Tools.applicationIconSource(item.appData,
+                    relative => StandardPaths.locate(StandardPaths.GenericDataLocation,
+                        relative, StandardPaths.LocateFile),
+                    Theme.isDark(Kirigami.Theme.backgroundColor))
+            fallback: Tools.entryFallbackIcon(item.appData)
         }
 
         Column {

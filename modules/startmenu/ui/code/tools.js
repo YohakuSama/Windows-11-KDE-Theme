@@ -33,6 +33,123 @@ function findAppByUrls(entries, urls) {
     return matches.length === 1 ? matches[0] : null;
 }
 
+// Application identity, not a translated name or a generic icon role,
+// controls the small set of Windows app replacements. These six roles
+// all have verified Windows artwork in the installed theme.
+const windowsApplicationIcons = Object.freeze({
+    "org.kde.dolphin": "org.kde.dolphin",
+    "org.kde.systemsettings": "org.kde.systemsettings",
+    "systemsettings": "org.kde.systemsettings",
+    "org.kde.konsole": "org.kde.konsole",
+    "org.kde.discover": "org.kde.discover",
+    "org.kde.gwenview": "org.kde.gwenview",
+    "org.kde.plasma-systemmonitor": "org.kde.plasma-systemmonitor"
+});
+
+// Only for applications whose own artwork and declared icon cannot be
+// found. These aliases already exist in the verified resource map.
+const missingApplicationIcons = Object.freeze({
+    "org.kde.kjournaldbrowser": "org.kde.kjournaldbrowser",
+    "org.kde.kcharselect": "org.kde.kcharselect",
+    "org.kde.kdebugsettings": "org.kde.kdebugsettings"
+});
+
+function desktopApplicationId(entry) {
+    if (!entry) return "";
+    for (const value of [entry.favoriteId, entry.url]) {
+        const raw = String(value || "");
+        const name = raw.replace(/^applications:\/*/i, "")
+            .replace(/[?#].*$/, "").split("/").pop();
+        if (/^[A-Za-z0-9_][A-Za-z0-9_.+-]*\.desktop$/i.test(name))
+            return name.slice(0, -8);
+    }
+    return "";
+}
+
+function entryFallbackIcon(entry) {
+    const id = desktopApplicationId(entry);
+    if (id && Object.prototype.hasOwnProperty.call(missingApplicationIcons, id))
+        return missingApplicationIcons[id];
+    return !id && String(entry?.url || "").startsWith("file:")
+        ? "text-plain" : "application-x-executable";
+}
+
+// Kicker's decoration role is the desktop entry's icon name. Resolve
+// installed originals by an explicit path so the global Windows theme
+// cannot replace non-core application identities. No artwork is copied,
+// no icon theme is changed, and no external process is started.
+const originalIconCache = new Map();
+function clearApplicationIconCache() {
+    originalIconCache.clear();
+}
+
+function originalApplicationIcon(id, declared, locate, dark) {
+    const names = Array.from(new Set([declared, id].filter(name =>
+        typeof name === "string" && /^[A-Za-z0-9_][A-Za-z0-9_.+-]*$/.test(name))));
+    if (!names.length) return "";
+    const key = (dark ? "dark:" : "light:") + names.join("|");
+    if (originalIconCache.has(key)) return originalIconCache.get(key);
+
+    function at(directory, extensions) {
+        for (const name of names) {
+            for (const ext of extensions) {
+                const found = String(locate(directory + "/" + name + "." + ext) || "");
+                if (found) return found;
+            }
+        }
+        return "";
+    }
+
+    // Scalable native assets first, then raster sizes suitable for both
+    // the 24/32 DIP lists and high-DPI grids. Respect XDG data directories.
+    let path = at("icons/hicolor/scalable/apps", ["svg", "svgz", "png"]);
+    for (const size of [64, 128, 48, 256, 32, 96, 24, 22, 16, 512]) {
+        if (path) break;
+        path = at("icons/hicolor/" + size + "x" + size + "/apps", ["png", "svg", "svgz"]);
+    }
+    if (!path) path = at("pixmaps", ["svg", "png", "xpm"]);
+    // Some KDE tools declare a stock Breeze application icon rather
+    // than installing one in hicolor. Use their installed default only,
+    // with the matching light/dark variant, not a bundled replacement.
+    for (const theme of (dark ? ["breeze-dark", "breeze"] : ["breeze"])) {
+        // Include stock application names such as kdeconnect, which KDE
+        // places in preferences rather than the apps directory.
+        for (const directory of ["apps/48", "apps/32", "apps/64", "preferences/32",
+                                 "devices/48", "apps/24", "actions/32", "actions/22"]) {
+            if (path) break;
+            path = at("icons/" + theme + "/" + directory, ["svg", "svgz", "png"]);
+        }
+        if (path) break;
+    }
+
+    // Bound the shared cache; refresh the model on install/remove.
+    if (originalIconCache.size >= 512) originalIconCache.clear();
+    originalIconCache.set(key, path);
+    return path;
+}
+
+function applicationIconSource(entry, locate, dark) {
+    if (!entry) return "application-x-executable";
+    const id = desktopApplicationId(entry);
+    const declared = entry.decoration;
+    if (!id) return declared || entryFallbackIcon(entry);
+    if (Object.prototype.hasOwnProperty.call(windowsApplicationIcons, id))
+        return windowsApplicationIcons[id];
+
+    // Preserve explicit file/URL and QIcon sources supplied by the model.
+    if (declared && (typeof declared !== "string"
+        || !/^[A-Za-z0-9_][A-Za-z0-9_.+-]*$/.test(declared)))
+        return declared;
+
+    const native = originalApplicationIcon(id, declared, locate, dark);
+    if (native) return native;
+
+    // Let the current theme resolve other installed icons and use the
+    // verified per-app alias (or a generic placeholder) if that fails.
+    return declared || (Object.prototype.hasOwnProperty.call(missingApplicationIcons, id)
+        ? missingApplicationIcons[id] : id);
+}
+
 // Build the full context-menu action list for an app: the app's own
 // actions (Run in terminal, Uninstall, …) followed by a pin/unpin
 // favorite action.  Used by both the All Apps list and search results so

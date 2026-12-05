@@ -5,6 +5,59 @@ import "../../plasma/applets/org.kde.windowsmodern.startmenu/contents/ui/code/to
 
 TestCase {
     name: "StartSearchIdentity"
+    function init() { Tools.clearApplicationIconCache(); }
+
+    function test_coreApplicationsUseVerifiedWindowsRoles() {
+        const locate = path => "";
+        for (const id of ["org.kde.dolphin", "org.kde.konsole", "org.kde.discover",
+                          "org.kde.gwenview", "org.kde.plasma-systemmonitor", "org.kde.systemsettings"]) {
+            compare(Tools.applicationIconSource({favoriteId: "applications:" + id + ".desktop",
+                decoration: "other"}, locate, false), id);
+        }
+        compare(Tools.applicationIconSource({favoriteId: "systemsettings.desktop"}, locate, true),
+            "org.kde.systemsettings");
+        compare(Tools.applicationIconSource({favoriteId: "org.example.editor.desktop",
+            decoration: "utilities-terminal"}, locate, false), "utilities-terminal");
+    }
+
+    function test_nonCoreAppUsesInstalledOriginalAndCaches() {
+        let calls = 0;
+        const path = "icons/hicolor/scalable/apps/kdeconnect.svg";
+        const locate = relative => { calls++; return relative === path ? "/usr/share/" + path : ""; };
+        const entry = {favoriteId: "applications:org.kde.kdeconnect.desktop", decoration: "kdeconnect"};
+        compare(Tools.applicationIconSource(entry, locate, false), "/usr/share/" + path);
+        const previous = calls;
+        compare(Tools.applicationIconSource(entry, locate, false), "/usr/share/" + path);
+        compare(calls, previous);
+        Tools.clearApplicationIconCache();
+        Tools.applicationIconSource(entry, locate, false);
+        verify(calls > previous);
+    }
+
+    function test_appOwnedArtworkPrecedesStockTheme() {
+        const paths = ["icons/breeze/apps/48/krdc.svg",
+                       "icons/hicolor/64x64/apps/org.kde.krdc.png"];
+        const locate = relative => paths.includes(relative) ? "/usr/share/" + relative : "";
+        compare(Tools.applicationIconSource({favoriteId: "org.kde.krdc.desktop",
+            decoration: "krdc"}, locate, false), "/usr/share/" + paths[1]);
+    }
+
+    function test_missingIconsAndDarkStockFallback() {
+        const locate = relative => relative === "icons/breeze-dark/apps/48/accessories-character-map.svg"
+            ? "/usr/share/" + relative : "";
+        const entry = {favoriteId: "org.kde.kcharselect.desktop", decoration: "accessories-character-map"};
+        compare(Tools.applicationIconSource(entry, locate, true),
+            "/usr/share/icons/breeze-dark/apps/48/accessories-character-map.svg");
+        compare(Tools.entryFallbackIcon(entry), "org.kde.kcharselect");
+        const missing = {url: "file:///usr/share/applications/org.kde.kjournaldbrowser.desktop"};
+        compare(Tools.applicationIconSource(missing, relative => "", false), "org.kde.kjournaldbrowser");
+        compare(Tools.entryFallbackIcon(missing), "org.kde.kjournaldbrowser");
+        compare(Tools.entryFallbackIcon({url: "file:///usr/share/applications/other.desktop"}), "application-x-executable");
+        compare(Tools.applicationIconSource({url: "file:///home/user/document.txt"}, locate, false), "text-plain");
+        compare(Tools.applicationIconSource({favoriteId: "org.example.app.desktop", decoration: "/tmp/app.png"},
+            locate, false), "/tmp/app.png");
+    }
+
     function test_resolveOnlyStableUniqueUrl() {
         const apps = [{display: "Editor", url: "file:///usr/share/applications/one.desktop", index: 0},
                       {display: "Editor", url: "file:///usr/share/applications/two.desktop", index: 1}];

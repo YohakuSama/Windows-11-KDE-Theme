@@ -7,6 +7,7 @@
  ***************************************************************************/
 
 import QtQuick
+import QtCore
 import QtQuick.Layouts
 
 import org.kde.plasma.components as PlasmaComponents3
@@ -14,6 +15,7 @@ import org.kde.kirigami as Kirigami
 
 import "../components"
 import "../code/tools.js" as Tools
+import "../code/theme.js" as Theme
 import "../code/controlMetrics.js" as ControlMetrics
 import "../code/startMenuMetrics.js" as Metrics
 
@@ -25,7 +27,8 @@ Item {
     function lookupAppByUrls(urls) {
         const item = Tools.findAppByUrls(alphabeticalView.sourceEntries, urls);
         return item ? { row: item.index, favoriteId: item.favoriteId || "",
-            url: item.url || "", actionList: item.actionList || null } : null;
+            url: item.url || "", decoration: item.decoration,
+            actionList: item.actionList || null } : null;
     }
     property Component homeHeader: null
     property var flatModel: null
@@ -278,7 +281,15 @@ Item {
                 readonly property int appCount: childModel.length
 
                 function appIcon(row) {
-                    return row >= 0 && row < appCount ? childModel[row].decoration || "application-x-executable" : "";
+                    if (row < 0 || row >= appCount) return "";
+                    return Tools.applicationIconSource(childModel[row],
+                        relative => StandardPaths.locate(StandardPaths.GenericDataLocation,
+                            relative, StandardPaths.LocateFile),
+                        Theme.isDark(Kirigami.Theme.backgroundColor));
+                }
+
+                function appIconFallback(row) {
+                    return row >= 0 && row < appCount ? Tools.entryFallbackIcon(childModel[row]) : "application-x-executable";
                 }
 
                 function openCategory() {
@@ -359,7 +370,7 @@ Item {
                                     roundToIconSize: false
                                     visible: slot.hasApp && !slot.cluster
                                     source: card.appIcon(slot.index)
-                                    fallback: "application-x-executable"
+                                    fallback: card.appIconFallback(slot.index)
                                 }
 
                                 Grid {
@@ -375,7 +386,7 @@ Item {
                                             height: width
                                             roundToIconSize: false
                                             source: card.appIcon(index + 3)
-                                            fallback: "application-x-executable"
+                                            fallback: card.appIconFallback(index + 3)
                                         }
                                     }
                                 }

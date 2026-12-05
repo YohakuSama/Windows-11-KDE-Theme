@@ -6,6 +6,7 @@ import org.kde.plasma.components as PlasmaComponents3
 import org.kde.kitemmodels as KItemModels
 import "../components"
 import "../code/alphabeticalApps.js" as Alphabetical
+import "../code/tools.js" as Tools
 import "../code/controlMetrics.js" as ControlMetrics
 import "../code/startMenuMetrics.js" as Metrics
 
@@ -46,6 +47,7 @@ FocusScope {
     // Keep Qt's role values (QIcon/QUrl/actionList) intact, and keep the
     // proxy's row number so actions go back through its mapToSource().
     function refresh() {
+        Tools.clearApplicationIconCache();
         const source = sourceModel;
         const next = [];
         if (source !== null && source !== undefined) {

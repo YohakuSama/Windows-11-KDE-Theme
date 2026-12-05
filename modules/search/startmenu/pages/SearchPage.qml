@@ -9,6 +9,7 @@
  ***************************************************************************/
 
 import QtQuick
+import QtCore
 import QtQuick.Layouts
 
 import org.kde.plasma.components as PlasmaComponents3
@@ -382,6 +383,8 @@ Item {
             required property var model
 
             readonly property bool isCurrent: ListView.isCurrentItem
+            readonly property var matchedApp: typeof searchPage.appLookup === "function"
+                ? searchPage.appLookup(resultDelegate.model.urls) : null
 
             Accessible.role: Accessible.ListItem
             Accessible.name: resultDelegate.model.display || ""
@@ -413,7 +416,14 @@ Item {
                     Layout.preferredWidth: StartMetrics.listAppIconSize
                     Layout.preferredHeight: StartMetrics.listAppIconSize
                     roundToIconSize: false
-                    source: resultDelegate.model.decoration || ""
+                    source: resultDelegate.matchedApp
+                        ? Tools.applicationIconSource(resultDelegate.matchedApp,
+                            relative => StandardPaths.locate(StandardPaths.GenericDataLocation,
+                                relative, StandardPaths.LocateFile),
+                            Theme.isDark(Kirigami.Theme.backgroundColor))
+                        : resultDelegate.model.decoration || ""
+                    fallback: resultDelegate.matchedApp
+                        ? Tools.entryFallbackIcon(resultDelegate.matchedApp) : "unknown"
                     animated: false
                 }
 

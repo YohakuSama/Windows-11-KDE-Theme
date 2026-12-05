@@ -2,11 +2,14 @@
 // Empty-query search landing page. The existing Kicker models own the
 // recommendations, application launch and privacy policy. No online ads.
 import QtQuick
+import QtCore
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import "../components"
 import "../code/controlMetrics.js" as ControlMetrics
+import "../code/tools.js" as Tools
+import "../code/theme.js" as Theme
 import "../code/startMenuMetrics.js" as StartMetrics
 
 Item {
@@ -44,7 +47,7 @@ Item {
 
     component EntryButton: QQC2.Button {
         id: entry
-        property var iconSource
+        property var iconEntry: null
         property bool tile: false
         padding: 0
         hoverEnabled: true
@@ -68,7 +71,11 @@ Item {
                     ? (parent.width - width) / 2
                     : parent.mirroredRow ? parent.width - width - 10 : 10
                 y: entry.tile ? 15 : (parent.height - height) / 2
-                source: entry.iconSource || "application-x-executable"
+                source: Tools.applicationIconSource(entry.iconEntry,
+                    relative => StandardPaths.locate(StandardPaths.GenericDataLocation,
+                        relative, StandardPaths.LocateFile),
+                    Theme.isDark(Kirigami.Theme.backgroundColor))
+                fallback: Tools.entryFallbackIcon(entry.iconEntry)
                 roundToIconSize: false
                 animated: false
             }
@@ -159,7 +166,7 @@ Item {
                         visible: index < 10
                         enabled: visible && !model.disabled
                         text: model.display || ""
-                        iconSource: model.decoration
+                        iconEntry: model
                         onClicked: home.launch(home.suggestedModel, index)
                     }
                 }
@@ -277,7 +284,7 @@ Item {
                             enabled: tileDelegate.visible && !tileDelegate.model.disabled
                             tile: true
                             text: tileDelegate.model.display || ""
-                            iconSource: tileDelegate.model.decoration
+                            iconEntry: tileDelegate.model
                             onClicked: home.launch(home.topAppsModel, tileDelegate.index)
                         }
                     }
