@@ -30,6 +30,48 @@ def _load_module(name: str, rel_path: str):
 distro_map = _load_module("test_distro_map", "packaging/distro-map.py")
 tarball_tool = _load_module("test_tarball_tool", "packaging/build-source-tarball.py")
 stage_tool = _load_module("test_stage_tool", "packaging/stage-install.py")
+materializer = _load_module("test_materializer", "scripts/materialize-modules.py")
+
+
+class MaterializedSourceTests(unittest.TestCase):
+    def test_archive_nested_in_checkout_uses_no_parent_index(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            outer = Path(tmp)
+            (outer / ".git").mkdir()
+            root = outer / ".rpm-build/BUILD/source"
+            for name in materializer.SOURCE_ROOTS:
+                (root / name).mkdir(parents=True)
+            source = "modules/metadata.json"
+            output = "plasma/applets/example/metadata.json"
+            guide = "plasma/applets/example/BUILD.md"
+            (root / source).write_text("{}", encoding="utf-8")
+            (root / guide).parent.mkdir(parents=True)
+            (root / guide).write_text("Build instructions", encoding="utf-8")
+            (root / "core/source-map.json").write_text(json.dumps({
+                "schema_version": 4,
+                "trees": {},
+                "files": {source: [output]},
+                "rendered": {},
+                "generated_roots": [output],
+                "linked_files": [],
+            }), encoding="utf-8")
+
+            with patch.object(materializer, "ROOT", root), patch.object(
+                    materializer.subprocess, "check_output", return_value=b"") as git:
+                expected, generated, linked = materializer.source_plan(root)
+                git.assert_not_called()
+                self.assertEqual(set(expected), {root / output})
+                self.assertEqual(generated, {root / output})
+                self.assertFalse(linked)
+
+                # A genuine linked worktree still checks tracked siblings.
+                (root / ".git").write_text("gitdir: /example/worktree", encoding="utf-8")
+                git.return_value = os.fsencode(guide) + b"\0"
+                materializer.source_plan(root)
+                git.assert_called_once()
+                (root / guide).with_name("obsolete.qml").write_text("Item {}", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "Unmapped native output: .*obsolete.qml"):
+                    materializer.source_plan(root)
 
 
 class NativeAssetDeduplicationTests(unittest.TestCase):

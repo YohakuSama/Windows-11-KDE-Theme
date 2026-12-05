@@ -163,7 +163,10 @@ def source_plan(root=ROOT, *, validate_links=True):
     # can otherwise survive a branch update and be copied by an installer.
     # Preserve tracked developer files, reject untracked extras, and never
     # delete user files automatically. Archive staging uses a temporary root.
-    if root.resolve() == ROOT.resolve():
+    # An extracted source archive can live below a developer Git checkout
+    # (e.g. .rpm-build/BUILD). Do not discover the enclosing checkout's index:
+    # only a real checkout or linked worktree has its own .git marker.
+    if root.resolve() == ROOT.resolve() and (root / ".git").exists():
         try:
             tracked_bytes = subprocess.check_output(
                 ["git", "-C", str(root), "ls-files", "-z", "--", *OUTPUT_ROOTS],
