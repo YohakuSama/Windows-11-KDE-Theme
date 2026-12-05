@@ -620,6 +620,8 @@ Item {
                         Component.onCompleted: syncLifecycle()
                         onNotificationIdChanged: {
                             if (expireTimer) expireTimer.stop();
+                            if (snapBack) snapBack.stop();
+                            if (swipeOut) swipeOut.stop();
                             bodyExpanded = false;
                             swipeOffset = 0;
                             swipingOut = false;
@@ -651,12 +653,25 @@ Item {
                         }
 
                         function dismissToast() {
-                            const idx = popupModel.index(index, 0);
-                            if (!idx || !idx.valid) return;
-                            if (runningJob || model.resident) {
-                                popupModel.setData(idx, true, NotificationManager.Notifications.DismissedRole);
-                            } else {
-                                popupModel.close(idx);
+                            const target = {id: notificationId, type: model.type};
+                            const row = toastRoot.rowForTarget(target);
+                            if (row < 0) return;
+                            if (menuOpenForThis)
+                                toastActionMenu.close();
+                            // Closing a banner is not clearing notification history
+                            // or cancelling a running transfer. Resolve the ID
+                            // again because a menu or model update can move rows.
+                            const currentRow = toastRoot.rowForTarget(target);
+                            if (currentRow < 0) return;
+                            const idx = popupModel.index(currentRow, 0);
+                            if (!idx.valid) return;
+                            expireTimer.stop();
+                            const ordinaryNotification = !isJob && !model.resident;
+                            if (!popupModel.setData(idx, true, NotificationManager.Notifications.DismissedRole)) {
+                                if (ordinaryNotification)
+                                    popupModel.expire(idx);
+                                else
+                                    resumeExpireTimer();
                             }
                         }
 
@@ -734,11 +749,14 @@ Item {
                         }
 
                         DragHandler {
-                            enabled: !!toastCard.model.closable || toastCard.runningJob
+                            enabled: !toastCard.swipingOut && !toastCard.menuOpenForThis
                             target: null
                             xAxis.enabled: true
                             yAxis.enabled: false
                             dragThreshold: 10
+                            // Do not take a pressed header button's mouse grab.
+                            grabPermissions: PointerHandler.CanTakeOverFromHandlersOfDifferentType
+                                | PointerHandler.ApprovesTakeOverByAnything
                             onActiveTranslationChanged: {
                                 if (active) {
                                     snapBack.stop();
@@ -839,58 +857,82 @@ Item {
                                         elide: Text.ElideRight
                                     }
 
-                                    Rectangle {
+                                    QQC2.AbstractButton {
                                         id: toastMoreBtn
                                         objectName: "wmToastMoreButton"
+                                        Layout.minimumWidth: 28
                                         Layout.preferredWidth: 28
+                                        Layout.maximumWidth: 28
+                                        Layout.minimumHeight: 24
                                         Layout.preferredHeight: 24
-                                        radius: ControlMetrics.controlCornerRadius
-                                        color: moreTap.pressed ? toastHost.themePalette.pressed
-                                            : (moreHover.hovered ? toastHost.themePalette.hover : "transparent")
-                                        HoverHandler { id: moreHover }
-                                        TapHandler {
-                                            id: moreTap
-                                            acceptedButtons: Qt.LeftButton
-                                            onTapped: toastCard.openContextMenu(toastMoreBtn, 0, toastMoreBtn.height + 4)
+                                        padding: 0
+                                        hoverEnabled: true
+                                        focusPolicy: Qt.TabFocus
+                                        text: i18n("More options")
+                                        Accessible.name: text
+                                        background: Rectangle {
+                                            radius: ControlMetrics.controlCornerRadius
+                                            color: toastMoreBtn.down ? toastHost.themePalette.pressed
+                                                : (toastMoreBtn.hovered || toastMoreBtn.visualFocus
+                                                    ? toastHost.themePalette.hover : "transparent")
                                         }
-                                        NotificationFluentIcon {
-                                            anchors.centerIn: parent
-                                            width: 14
-                                            height: 14
-                                            glyph: "more"
-                                            color: toastHost.themePalette.textSecondary
+                                        contentItem: Item {
+                                            NotificationFluentIcon {
+                                                anchors.centerIn: parent
+                                                width: 14
+                                                height: 14
+                                                glyph: "more"
+                                                color: toastHost.themePalette.text
+                                            }
+                                        }
+                                        onClicked: {
+                                            if (toastCard.menuOpenForThis)
+                                                toastActionMenu.close();
+                                            else
+                                                toastCard.openContextMenu(toastMoreBtn, 0, toastMoreBtn.height + 4);
                                         }
                                         PlasmaComponents.ToolTip {
-                                            text: i18n("More options")
-                                            visible: moreHover.hovered
+                                            text: toastMoreBtn.text
+                                            visible: toastMoreBtn.hovered
                                         }
                                     }
 
-                                    Rectangle {
+                                    QQC2.AbstractButton {
                                         id: toastCloseBtn
                                         objectName: "wmToastCloseButton"
+                                        // The shell always owns the banner dismiss button.
+                                        // ClosableRole describes deleting a model item,
+                                        // not whether its popup may be hidden.
+                                        Layout.minimumWidth: 28
                                         Layout.preferredWidth: 28
+                                        Layout.maximumWidth: 28
+                                        Layout.minimumHeight: 24
                                         Layout.preferredHeight: 24
-                                        radius: ControlMetrics.controlCornerRadius
-                                        visible: !!toastCard.model.closable || toastCard.runningJob
-                                        color: closeTap.pressed ? toastHost.themePalette.pressed
-                                            : (closeHover.hovered ? toastHost.themePalette.hover : "transparent")
-                                        HoverHandler { id: closeHover }
-                                        TapHandler {
-                                            id: closeTap
-                                            acceptedButtons: Qt.LeftButton
-                                            onTapped: toastCard.dismissToast()
+                                        padding: 0
+                                        hoverEnabled: true
+                                        focusPolicy: Qt.TabFocus
+                                        text: i18n("Dismiss notification")
+                                        Accessible.name: text
+                                        enabled: !toastCard.swipingOut
+                                        background: Rectangle {
+                                            radius: ControlMetrics.controlCornerRadius
+                                            color: toastCloseBtn.down ? toastHost.themePalette.pressed
+                                                : (toastCloseBtn.hovered || toastCloseBtn.visualFocus
+                                                    ? toastHost.themePalette.hover : "transparent")
                                         }
-                                        NotificationFluentIcon {
-                                            anchors.centerIn: parent
-                                            width: 11
-                                            height: 11
-                                            glyph: "close"
-                                            color: toastHost.themePalette.textSecondary
+                                        contentItem: Item {
+                                            NotificationFluentIcon {
+                                                anchors.centerIn: parent
+                                                width: 12
+                                                height: 12
+                                                glyph: "close"
+                                                color: toastHost.themePalette.text
+                                            }
                                         }
+                                        onClicked: toastCard.dismissToast()
                                         PlasmaComponents.ToolTip {
-                                            text: i18n("Dismiss notification")
-                                            visible: closeHover.hovered
+                                            text: toastCloseBtn.text
+                                            visible: toastCloseBtn.hovered
                                         }
                                     }
                                 }

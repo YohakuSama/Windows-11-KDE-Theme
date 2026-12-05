@@ -11,7 +11,7 @@ import org.kde.kirigami as Kirigami
 Item {
     id: root
     property string glyph: "more"
-    property color color: "#FFFFFF"
+    property color color: Kirigami.Theme.textColor
     implicitWidth: 14
     implicitHeight: 14
 
@@ -49,7 +49,13 @@ Item {
         anchors.fill: parent
         source: root.nativeSource
         fallback: ""
-        visible: root.nativeSource.length > 0 && valid
+        // Keep the loader alive while waiting for the native SVG. A hidden
+        // item may otherwise never acquire a painted size in the scene graph.
+        readonly property bool readyForDisplay: root.nativeSource.length > 0 && valid
+            && status === Kirigami.Icon.Ready
+            && paintedWidth > 0 && paintedHeight > 0
+        visible: root.nativeSource.length > 0
+        opacity: readyForDisplay ? 1 : 0
         isMask: true
         color: root.color
         roundToIconSize: false
@@ -59,10 +65,12 @@ Item {
     Canvas {
         id: vectorFallback
         anchors.fill: parent
-        visible: !nativeIcon.visible
+        visible: !nativeIcon.readyForDisplay
         renderTarget: Canvas.Image
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
+        onAvailableChanged: if (available) requestPaint()
+        onVisibleChanged: if (visible) requestPaint()
         Connections {
             target: root
             function onGlyphChanged() { vectorFallback.requestPaint(); }
