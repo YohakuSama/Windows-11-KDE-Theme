@@ -7,7 +7,9 @@ import "../code/startMenuMetrics.js" as Metrics
 Kirigami.ShadowedRectangle {
     readonly property bool dark: Theme.isDark(Kirigami.Theme.backgroundColor)
     radius: Metrics.menuRadius
-    color: Theme.menuSurface(Kirigami.Theme.backgroundColor)
+    property bool acrylic: false
+    color: acrylic ? (dark ? "#8C242424" : "#80FFFFFF")
+        : Theme.menuSurface(Kirigami.Theme.backgroundColor)
     border.width: Metrics.menuBorderWidth
     border.color: Theme.menuBorder(Kirigami.Theme.backgroundColor)
     shadow.size: 16

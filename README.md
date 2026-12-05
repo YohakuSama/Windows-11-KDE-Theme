@@ -64,6 +64,10 @@ windows-11-kde-theme restore          # restore original KDE desktop before/afte
 
 Switch modes in System Settings → Colors → Windows 11 Light / Windows 11 Dark. Both modes are included in the complete package. Native packages are available when the corresponding Release assets are published.
 
+### Transparency effects
+
+To switch all theme-managed Mica and Acrylic materials to solid backgrounds, run `windows-11-kde-theme transparency off` as your desktop user. Restore the effects with `windows-11-kde-theme transparency on`. Both commands preserve your light/dark mode.
+
 ### Generic Installer (Other Compatible Distributions)
 
 ```bash

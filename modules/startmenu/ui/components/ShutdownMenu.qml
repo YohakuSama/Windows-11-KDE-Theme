@@ -2,15 +2,15 @@
  *   License: GPL-3.0-or-later
  *   Author: Jeysef
  *
- *   Account and power options popup for the Start footer. Rendered as
- *   an in-dialog floating panel (NOT a separate PlasmaComponents3.Menu
- *   window) so the parent dialog's hideOnWindowDeactivate does not fire
- *   and close the whole start menu.
+ *   Account and power options popup for the Start footer.
+ *   Use native Acrylic only when the shell coordinates popup focus.
+ *   Otherwise retain an opaque in-dialog popup.
  ***************************************************************************/
 
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
+import QtQuick.Window
 
 import org.kde.plasma.plasmoid
 import org.kde.plasma.components as PlasmaComponents3
@@ -26,11 +26,14 @@ Item {
 
     property Item visualParent
     property bool accountMode: false
+    property var blurProvider: null
+    property bool windowPopupAllowed: false
+    property bool allowAcrylic: true
     readonly property bool opened: popup.visible
     readonly property var options: [settingsOption, lockOption, logoutOption, switchOption,
                                     sleepOption, hibernateOption, shutdownOption, rebootOption]
-    readonly property bool hasAnyPowerOption: sleepOption.visible || hibernateOption.visible
-        || shutdownOption.visible || rebootOption.visible
+    readonly property bool hasAnyPowerOption: sleepOption.shownForMenu || hibernateOption.shownForMenu
+        || shutdownOption.shownForMenu || rebootOption.shownForMenu
 
     signal closed
     signal accountSettingsRequested
@@ -49,7 +52,7 @@ Item {
             else if (option.y + option.height > powerScroll.contentY + powerScroll.height)
                 powerScroll.contentY = Math.max(0, option.y + option.height - powerScroll.height);
         } else {
-            popup.forceActiveFocus();
+            menuContent.forceActiveFocus();
         }
     }
 
@@ -66,31 +69,68 @@ Item {
         }
     }
 
-    // ── Invisible click-catcher that closes the popup when clicking ────
-    // outside its content.  Covers the entire parent (rootItem FocusScope).
-    MouseArea {
-        id: clickCatcher
-        anchors.fill: parent
-        visible: popup.visible
-        z: 90
-        onClicked: root.close()
+    Connections {
+        target: root.blurProvider
+        ignoreUnknownSignals: true
+        function onPopupBlurPreferencesChanged() { Qt.callLater(popup.syncMaterial); }
     }
+    onAllowAcrylicChanged: Qt.callLater(popup.syncMaterial)
+    onBlurProviderChanged: Qt.callLater(popup.syncMaterial)
 
-    // ── The floating panel ─────────────────────────────────────────────
-    StartMenuBackground {
+    QQC2.Popup {
         id: popup
-        visible: false
+        parent: root
+        popupType: root.windowPopupAllowed && root.blurProvider ? QQC2.Popup.Window : QQC2.Popup.Item
+        modal: true
+        dim: false
+        focus: true
+        padding: 0
+        closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
         z: 100
+        enter: Transition {}
+        exit: Transition {}
 
-        readonly property real panelWidth: Math.max(0, Math.min(
-            root.width - 2 * Metrics.popupEdgeInset,
+        property bool materialActive: false
+        readonly property bool nativeSurface: !!menuSurface.Window.window
+            && menuSurface.Window.window !== root.Window.window
+        readonly property var visibleOptions: root.options.filter(option => option && option.shownForMenu)
+        function syncMaterial() {
+            if (!visible || !nativeSurface || !root.blurProvider) {
+                materialActive = false;
+                return;
+            }
+            materialActive = root.blurProvider.setSplitPopupBlur(
+                menuContent, menuSurface, menuSurface, menuSurface.radius, root.allowAcrylic);
+        }
+        onNativeSurfaceChanged: Qt.callLater(syncMaterial)
+        onOpened: {
+            powerColumn.forceLayout();
+            powerScroll.contentY = 0;
+            menuContent.forceActiveFocus();
+            Qt.callLater(syncMaterial);
+        }
+        onClosed: {
+            materialActive = false;
+            root.closed();
+        }
+
+        width: Math.max(0, Math.min(root.width - 2 * Metrics.popupEdgeInset,
             Metrics.accountMenuMaximumWidth,
-            Math.max(Metrics.shutdownMenuMinimumWidth, ...root.options.filter(option => option && option.visible)
-                .map(option => footerMetrics.advanceWidth(option.label) + Metrics.shutdownMenuTextWidthPadding))))
-        width: panelWidth
-        height: Math.min(powerColumn.implicitHeight + 2 * Metrics.menuInset, Math.max(0, root.height - 2 * Metrics.popupEdgeInset))
+            Math.max(Metrics.shutdownMenuMinimumWidth, ...visibleOptions.map(option =>
+                footerMetrics.advanceWidth(option.label) + Metrics.shutdownMenuTextWidthPadding))))
+        height: Math.min(visibleOptions.reduce((sum, option) => sum + option.height, 0)
+            + (!root.accountMode && !root.hasAnyPowerOption ? noOptionsLabel.implicitHeight : 0)
+            + 2 * Metrics.menuInset, Math.max(0, root.height - 2 * Metrics.popupEdgeInset))
 
-
+        background: StartMenuBackground {
+            id: menuSurface
+            acrylic: popup.materialActive
+            shadow.size: popup.nativeSurface ? 0 : 16
+        }
+        contentItem: FocusScope {
+            id: menuContent
+            property alias wmPopupAcrylicActive: popup.materialActive
+            focus: true
         Flickable {
             id: powerScroll
             anchors.fill: parent
@@ -113,7 +153,8 @@ Item {
 
             PowerOption {
                 id: settingsOption
-                visible: root.accountMode
+                readonly property bool shownForMenu: root.accountMode
+                visible: shownForMenu
                 iconSource: "configure-symbolic"
                 label: i18n("Account settings")
                 onActivated: {
@@ -125,7 +166,8 @@ Item {
 
             PowerOption {
                 id: lockOption
-                visible: root.accountMode && sessionManager.canLock
+                readonly property bool shownForMenu: root.accountMode && sessionManager.canLock
+                visible: shownForMenu
                 iconSource: "system-lock-screen-symbolic"
                 label: i18n("Lock")
                 optionEnabled: sessionManager.canLock
@@ -138,7 +180,8 @@ Item {
 
             PowerOption {
                 id: logoutOption
-                visible: root.accountMode
+                readonly property bool shownForMenu: root.accountMode
+                visible: shownForMenu
                 iconSource: "system-log-out-symbolic"
                 label: i18n("Sign out")
                 optionEnabled: sessionManager.canLogout
@@ -151,7 +194,8 @@ Item {
 
             PowerOption {
                 id: switchOption
-                visible: root.accountMode
+                readonly property bool shownForMenu: root.accountMode
+                visible: shownForMenu
                 iconSource: "system-switch-user-symbolic"
                 label: i18n("Switch user")
                 optionEnabled: sessionManager.canSwitchUser && sessionManager.canLock
@@ -164,7 +208,8 @@ Item {
 
             PowerOption {
                 id: sleepOption
-                visible: !root.accountMode && sessionManager.canSuspend && Plasmoid.configuration.showSleepButton
+                readonly property bool shownForMenu: !root.accountMode && sessionManager.canSuspend && Plasmoid.configuration.showSleepButton
+                visible: shownForMenu
                 iconSource: "system-suspend-symbolic"
                 label: i18n("Sleep")
                 optionEnabled: sessionManager.canSuspend
@@ -179,7 +224,8 @@ Item {
             // Confirm the exact 26H2 shell role during desktop acceptance.
             PowerOption {
                 id: hibernateOption
-                visible: !root.accountMode && sessionManager.canHibernate
+                readonly property bool shownForMenu: !root.accountMode && sessionManager.canHibernate
+                visible: shownForMenu
                 iconSource: "system-suspend-hibernate"
                 label: i18n("Hibernate")
                 optionEnabled: sessionManager.canHibernate
@@ -192,7 +238,8 @@ Item {
 
             PowerOption {
                 id: shutdownOption
-                visible: !root.accountMode && sessionManager.canShutdown
+                readonly property bool shownForMenu: !root.accountMode && sessionManager.canShutdown
+                visible: shownForMenu
                 iconSource: "system-shutdown-symbolic"
                 label: i18n("Shut down")
                 optionEnabled: sessionManager.canShutdown
@@ -205,7 +252,8 @@ Item {
 
             PowerOption {
                 id: rebootOption
-                visible: !root.accountMode && sessionManager.canReboot && Plasmoid.configuration.showRestartButton
+                readonly property bool shownForMenu: !root.accountMode && sessionManager.canReboot && Plasmoid.configuration.showRestartButton
+                visible: shownForMenu
                 iconSource: "system-reboot-symbolic"
                 label: i18n("Restart")
                 optionEnabled: sessionManager.canReboot
@@ -217,6 +265,7 @@ Item {
             }
 
             PlasmaComponents3.Label {
+                id: noOptionsLabel
                 visible: !root.accountMode && !root.hasAnyPowerOption
                 width: powerColumn.width
                 padding: Metrics.menuTextInset
@@ -242,7 +291,7 @@ Item {
             }
         }
 
-        Behavior on opacity { NumberAnimation { duration: ControlMetrics.microInteractionDuration } }
+        }
     }
 
     // ── Positioning logic ──────────────────────────────────────────────
@@ -252,10 +301,7 @@ Item {
     function open() {
         if (!root.visualParent || !root.visualParent.visible || root.width <= 16 || root.height <= 16) return
 
-        // Lay out only the active menu's visible rows before measuring.
-        popup.visible = true;
-        powerColumn.forceLayout();
-        powerScroll.contentY = 0;
+        // Measure requested rows before mapping the popup window.
         var popupW = popup.width
         var popupH = popup.height
         var gap = Metrics.shutdownMenuAnchorGap
@@ -275,16 +321,11 @@ Item {
 
         popup.x = pos.x
         popup.y = Math.max(gap, Math.min(pos.y, root.height - popupH - gap))
-        popup.opacity = 1
-        // Mouse opening leaves every row neutral. Arrow/Tab selects the
-        // first available row; no unsolicited accent-colour selection.
-        popup.forceActiveFocus();
+        popup.open();
     }
 
     function close() {
         if (!popup.visible) return;
-        popup.visible = false
-        popup.opacity = 0
-        root.closed()
+        popup.close();
     }
 }

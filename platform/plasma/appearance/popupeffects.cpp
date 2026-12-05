@@ -42,6 +42,14 @@ bool isItemVisibleInWindow(const QQuickItem *item, const QQuickWindow *window)
     }
     return true;
 }
+// Reflect the committed blur state back to custom cards after expose/layout.
+void publishAcrylicState(QQuickItem *content, bool enabled)
+{
+    if (content && content->metaObject()->indexOfProperty("wmPopupAcrylicActive") >= 0
+        && content->property("wmPopupAcrylicActive").toBool() != enabled) {
+        content->setProperty("wmPopupAcrylicActive", enabled);
+    }
+}
 } // namespace
 
 PopupEffects::~PopupEffects()
@@ -319,11 +327,10 @@ bool PopupEffects::applyTrackedBlur(QQuickWindow *window, bool force)
     QList<QRectF> cardBounds;
     cardBounds.reserve(cards.size());
     QSet<QQuickItem *> seen;
-    bool validGeometry = !cards.isEmpty() && std::isfinite(radius) && radius >= 0;
+    const bool validGeometry = !cards.isEmpty() && std::isfinite(radius) && radius >= 0;
     for (const auto &ptr : cards) {
         QQuickItem *item = ptr.data();
         if (!isItemVisibleInWindow(item, window)) {
-            validGeometry = false;
             continue;
         }
         if (seen.contains(item))
@@ -332,7 +339,6 @@ bool PopupEffects::applyTrackedBlur(QQuickWindow *window, bool force)
         const QRectF bounds = item->mapRectToScene(item->boundingRect());
         if (!bounds.isValid() || !std::isfinite(bounds.left()) || !std::isfinite(bounds.top())
             || !std::isfinite(bounds.right()) || !std::isfinite(bounds.bottom())) {
-            validGeometry = false;
             continue;
         }
         cardBounds.append(bounds);
@@ -356,6 +362,7 @@ bool PopupEffects::applyTrackedBlur(QQuickWindow *window, bool force)
         && it->lastMaskCardBounds == cardBounds && it->lastMaskRadius == radius) {
         if (force)
             KWindowEffects::enableBlurBehind(window, it->lastAppliedBlurEnabled, it->lastAppliedMask);
+        publishAcrylicState(it->content.data(), it->lastAppliedBlurEnabled);
         return it->lastAppliedBlurEnabled;
     }
     it->lastMaskAllowed = allowed;
@@ -370,8 +377,7 @@ bool PopupEffects::applyTrackedBlur(QQuickWindow *window, bool force)
         clip.addRect(windowBounds);
         for (const QRectF &bounds : std::as_const(cardBounds)) {
             if (!bounds.intersects(windowBounds)) {
-                enabled = false;
-                break;
+                continue;
             }
             // Use window-local logical pixels, including fractional scales.
             // Inset by 1.0px before integer polygonization (qRound) so KWin's
@@ -389,8 +395,7 @@ bool PopupEffects::applyTrackedBlur(QQuickWindow *window, bool force)
             const QRegion card = QRegion(path.toFillPolygon().toPolygon(), Qt::WindingFill)
                 .intersected(effectiveWindowRect);
             if (card.isEmpty()) {
-                enabled = false;
-                break;
+                continue;
             }
             mask |= card;
         }
@@ -401,12 +406,14 @@ bool PopupEffects::applyTrackedBlur(QQuickWindow *window, bool force)
     const QRegion targetMask = enabled ? mask : QRegion();
     if (!force && it->hasAppliedBlurState
         && it->lastAppliedBlurEnabled == enabled && it->lastAppliedMask == targetMask) {
+        publishAcrylicState(it->content.data(), enabled);
         return enabled;
     }
     it->hasAppliedBlurState = true;
     it->lastAppliedBlurEnabled = enabled;
     it->lastAppliedMask = targetMask;
     KWindowEffects::enableBlurBehind(window, enabled, targetMask);
+    publishAcrylicState(it->content.data(), enabled);
     return enabled;
 }
 
@@ -555,15 +562,15 @@ bool PopupEffects::setPopupCardsBlur(QQuickItem *content, const QVariantList &ra
             it->lastAppliedMask = QRegion();
             releaseIfUntracked(window);
         }
-        if (window->isVisible()) {
+        if (window->isVisible() && !content->property("wmNativePopupBackground").toBool()) {
             KWindowEffects::enableBlurBehind(window, false);
         }
+        publishAcrylicState(content, false);
         return false;
     }
     TrackedWindow &entry = ensureTrackedWindow(window);
     const bool registrationChanged = !entry.blurEnabled || entry.content.data() != content
         || entry.cards != parsedCards;
-    const bool radiusChanged = entry.radius != radius;
     entry.content = content;
     entry.radius = radius;
     entry.blurEnabled = true;
@@ -571,17 +578,15 @@ bool PopupEffects::setPopupCardsBlur(QQuickItem *content, const QVariantList &ra
         entry.cards = std::move(parsedCards);
         rebuildCardConnections(window, entry);
     }
-    const bool reassert = registrationChanged || radiusChanged || !entry.hasAppliedBlurState;
     if (!window->isVisible()) {
         entry.hasAppliedBlurState = false;
         scheduleReassert(window);
         return m_transparencyAllowed && m_blurConfigured
             && KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind);
     }
-    const bool applied = applyTrackedBlur(window, reassert);
-    if (reassert) {
-        window->installEventFilter(this);
-        scheduleReassert(window);
-    }
+    // A Plasma NoBackground update can clear even an unchanged mask.
+    const bool applied = applyTrackedBlur(window, true);
+    window->installEventFilter(this);
+    scheduleReassert(window);
     return applied;
 }

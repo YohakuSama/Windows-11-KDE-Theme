@@ -394,7 +394,7 @@ def plan_transparency(kvantum_dir, plasma_dir, popup_source, enabled, owned_file
         theme = plasma_dir / ("Windows-modern-" + mode)
         source = popup_source / theme.name
         for variant in ("", "translucent"):
-            for role in ("dialogs/background.svg", "widgets/panel-background.svg"):
+            for role in ("dialogs/background.svg", "widgets/panel-background.svg", "widgets/tooltip.svg"):
                 target = theme / variant / role
                 # These are exact generated selectors, not arbitrary SVGs.
                 # Refuse externally managed ancestors before reading/writing.

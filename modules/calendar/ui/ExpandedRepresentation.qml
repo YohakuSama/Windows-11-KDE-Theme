@@ -49,6 +49,7 @@ FocusScope {
     property var splitBlurProvider: null
     property bool allowSplitAcrylic: false
     property bool splitAcrylic: false
+    property alias wmPopupAcrylicActive: expandedRoot.splitAcrylic
 
     function applySplitBlur(preOpen = false) {
         if (!expandedRoot.splitBlurProvider) {

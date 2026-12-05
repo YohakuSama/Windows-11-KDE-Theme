@@ -66,8 +66,7 @@ FocusScope {
     readonly property bool warmBluetoothActive: activeApplet !== null && activeRouteName === "bluetooth"
 
     // Whether the active applet is one we render a themed flyout for.
-    readonly property bool themedActive: warmNetworkActive || warmBluetoothActive
-        || !!(themedPages && themedPages[activeRouteName])
+    readonly property bool themedActive: activeRouteName !== ""
     readonly property Item currentItem: warmNetworkActive ? warmNetworkPage
         : warmBluetoothActive ? warmBluetoothPage
         : innerStack.currentItem

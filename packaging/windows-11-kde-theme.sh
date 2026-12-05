@@ -633,7 +633,7 @@ apply_transparency_offline() {
         for variant in dark light; do
             dt="$DATA_HOME/plasma/desktoptheme/Windows-modern-$variant"
             [ -d "$dt" ] || continue
-            for role in dialogs/background.svg widgets/panel-background.svg; do
+            for role in dialogs/background.svg widgets/panel-background.svg widgets/tooltip.svg; do
                 for sub in "" translucent/; do
                     dst_svg="$dt/$sub$role"
                     if [ "$SHARE_ROOT" != "$DATA_HOME" ]; then
@@ -662,7 +662,7 @@ apply_transparency_offline() {
         for variant in dark light; do
             dt="$DATA_HOME/plasma/desktoptheme/Windows-modern-$variant"
             [ -d "$dt" ] || continue
-            for role in dialogs/background.svg widgets/panel-background.svg; do
+            for role in dialogs/background.svg widgets/panel-background.svg widgets/tooltip.svg; do
                 for sub in "" translucent/; do
                     if [ -f "$dt/solid/$role" ] && [ -f "$dt/$sub$role" ]; then
                         if [ "$SHARE_ROOT" = "$DATA_HOME" ] && [ ! -f "$dt/.orig-translucent/$sub$role" ]; then

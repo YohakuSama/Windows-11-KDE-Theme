@@ -571,14 +571,16 @@ ContainmentItem {
         Item {
             id: trayPopupAnchor
             readonly property Item target: systemTrayState.overflowMode && expander.visible ? expander
-                : systemTrayState.quickSettingsRoute || !systemTrayState.activeApplet ? quickSettingsAnchor
+                : systemTrayState.quickSettingsRoute || !systemTrayState.activeApplet
+                    || expandedRepresentation.quickDetail ? quickSettingsAnchor
                 : root.panelAnchorForApplet(systemTrayState.activeApplet) || quickSettingsAnchor
-            parent: target || root
-            width: target ? target.width : 0
-            height: target ? target.height : 0
+            parent: root
+            width: 0
+            height: 0
 
             function sync() {
-                if (!target || !target.Window.window) return;
+                if (!target || !target.Window.window || !target.visible
+                        || target.width <= 0 || target.height <= 0) return false;
                 const edge = Plasmoid.location === PlasmaCore.Types.BottomEdge ? "bottom"
                     : Plasmoid.location === PlasmaCore.Types.TopEdge ? "top"
                     : Plasmoid.location === PlasmaCore.Types.LeftEdge ? "left"
@@ -586,10 +588,29 @@ ContainmentItem {
                 const pos = target.mapToGlobal(0, 0);
                 const offset = PopupGeometry.normalOffset(edge, root.panelGeometry,
                     {x: pos.x, y: pos.y, width: target.width, height: target.height});
-                x = offset.x;
-                y = offset.y;
+                const local = target.mapToItem(root, 0, 0);
+                const nextX = local.x + offset.x;
+                const nextY = local.y + offset.y;
+                const changed = x !== nextX || y !== nextY
+                    || width !== target.width || height !== target.height;
+                x = nextX;
+                y = nextY;
+                width = target.width;
+                height = target.height;
+                if (changed && dialog.visible)
+                    dialog.useAlternateAnchor = !dialog.useAlternateAnchor;
+                return true;
             }
-            onTargetChanged: Qt.callLater(() => trayPopupAnchor.sync())
+            function syncVisible() {
+                if (dialog.visible && systemTrayState.expanded && !systemTrayState.overflowOpen)
+                    sync();
+            }
+            onTargetChanged: Qt.callLater(syncVisible)
+        }
+        Item {
+            id: trayPopupAnchorAlt
+            parent: root
+            anchors.fill: trayPopupAnchor
         }
 
         Item {
@@ -698,6 +719,7 @@ ContainmentItem {
                     & PlasmaCore.Types.ContainmentPrefersOpaqueBackground) === 0
                 readonly property bool darkPopup: ColorType.isDark(Kirigami.Theme.backgroundColor)
                 property bool splitAcrylic: false
+                property alias wmPopupAcrylicActive: overflowContent.splitAcrylic
 
                 implicitWidth: popupWidth
                 implicitHeight: popupHeight
@@ -779,7 +801,8 @@ ContainmentItem {
             objectName: "popupWindow"
             type: PlasmaCore.Dialog.AppletPopup
             flags: Qt.Dialog
-            visualParent: trayPopupAnchor
+            property bool useAlternateAnchor: false
+            visualParent: useAlternateAnchor ? trayPopupAnchorAlt : trayPopupAnchor
             location: Plasmoid.location
             floating: PopupGeometry.popupGap()
             // The native tray coordinates focus with Start/Search and clock.
@@ -809,12 +832,11 @@ ContainmentItem {
             }
             function openForState() {
                 if (systemTrayState.expanded && !systemTrayState.overflowOpen) {
-                    if (!dialog.visualParent || !dialog.visualParent.Window.window || !dialog.visualParent.visible
-                            || dialog.visualParent.width <= 0 || dialog.visualParent.height <= 0) {
+                    if (!trayPopupAnchor.sync() || !dialog.visualParent
+                            || !dialog.visualParent.Window.window || !dialog.visualParent.visible) {
                         systemTrayState.expanded = false;
                         return;
                     }
-                    trayPopupAnchor.sync();
                     expandedSync.stop();
                     if (dialog.coordinatedPopup)
                         Plasmoid.prepareShellPopup("tray", dialog);

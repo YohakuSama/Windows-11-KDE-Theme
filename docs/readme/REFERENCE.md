@@ -22,6 +22,10 @@
 
 ---
 
+## Transparency effects
+
+Run `windows-11-kde-theme transparency off` to use solid theme-managed backgrounds, including shell popups and tooltips. Run `windows-11-kde-theme transparency on` to restore materials. Use your desktop user, not root. For declarative NixOS installations, set `windowsModern.transparency.enable = false` in your configuration instead.
+
 ## 1. Native Package Installation, Upgrade & Removal
 
 ### NixOS

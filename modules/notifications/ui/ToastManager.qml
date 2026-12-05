@@ -181,6 +181,12 @@ Item {
         && popupModel.count > 0
 
     property bool toastAcrylic: false
+    onAllowSplitAcrylicChanged: Qt.callLater(toastHost.applyToastEffects)
+    Connections {
+        target: toastHost.splitBlurProvider
+        ignoreUnknownSignals: true
+        function onPopupBlurPreferencesChanged() { Qt.callLater(toastHost.applyToastEffects); }
+    }
     property bool wantsKeyboardFocus: false
 
     function applyToastSlide() {
@@ -289,13 +295,14 @@ Item {
         // Keep window flags constant while mapped so Wayland never destroys and
         // recreates the surface when opening/closing the inline ··· action menu.
         flags: Qt.ToolTip | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint
-        backgroundHints: PlasmaCore.Types.NoBackground
+        backgroundHints: PlasmaCore.Dialog.NoBackground
         hideOnWindowDeactivate: false
         outputOnly: false
         onVisibleChanged: {
-            if (visible)
+            if (visible) {
+                Qt.callLater(toastHost.applyToastEffects);
                 Qt.callLater(toastHost.resumeToastTimers);
-            else
+            } else
                 toastHost.pauseToastTimers();
         }
         onActiveChanged: {
@@ -308,6 +315,7 @@ Item {
 
         mainItem: FocusScope {
             id: toastRoot
+            property alias wmPopupAcrylicActive: toastHost.toastAcrylic
             readonly property int toastWidth: 364
             implicitWidth: toastWidth
             implicitHeight: Math.max(toastActionMenu.menuOpen ? 168 : 1, Math.ceil(toastColumn.implicitHeight))
@@ -317,7 +325,7 @@ Item {
             Layout.minimumHeight: implicitHeight
             Layout.preferredHeight: implicitHeight
             Layout.maximumHeight: implicitHeight
-            onHeightChanged: if (toastDialog.visible) toastHost.applyToastEffects()
+            onHeightChanged: if (toastDialog.visible) Qt.callLater(toastHost.applyToastEffects)
 
             function rowForTarget(target) {
                 if (!target || target.id === undefined || target.id === null)
@@ -658,11 +666,11 @@ Item {
                             radius: ClockMetrics.flyoutCardRadius
                             color: toastHost.toastAcrylic
                                 ? palette.acrylicPanel
-                                : (palette.isDark ? Qt.rgba(0.125, 0.125, 0.125, 0.96) : Qt.rgba(0.976, 0.976, 0.976, 0.97))
+                                : palette.detachedPanel
                             border.width: 1
                             border.color: palette.surfaceBorder
                             opacity: Math.max(0.08, 1.0 - Math.abs(toastCard.swipeOffset) / Math.max(140, width * 0.85))
-                            onHeightChanged: if (toastDialog.visible) toastHost.applyToastEffects()
+                            onHeightChanged: if (toastDialog.visible) Qt.callLater(toastHost.applyToastEffects)
 
                             HoverHandler {
                                 id: cardHover

@@ -817,7 +817,7 @@ apply_popup_materials() (
         target="$PLASMA_DIR/Windows-modern-$mode"
         [ -d "$target" ] || continue
         for variant in "" translucent/; do
-            for role in dialogs/background.svg widgets/panel-background.svg; do
+            for role in dialogs/background.svg widgets/panel-background.svg widgets/tooltip.svg; do
                 [ -f "$target/$variant$role" ] || continue
                 if [ "$1" = false ]; then
                     cp "$source/solid/$role" "$target/$variant$role" || return 1

@@ -1006,10 +1006,13 @@ Item {
                 }
             }
 
-            // ── Account / power popup (reuse one in-dialog menu) ───────────
+            // ── Account / power popup ────────────────────────────────────
             ShutdownMenu {
                 id: powerMenu
                 anchors.fill: parent
+                blurProvider: main.splitBlurProvider
+                windowPopupAllowed: !!main.popupCoordinator
+                allowAcrylic: root.backgroundHints !== PlasmaCore.Dialog.SolidBackground
                 onClosed: {
                     if (root.visible && powerMenu.visualParent)
                         powerMenu.visualParent.forceActiveFocus();

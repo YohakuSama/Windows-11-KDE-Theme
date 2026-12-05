@@ -64,6 +64,10 @@ windows-11-kde-theme restore          # 卸载前恢复原始 KDE 桌面（卸�
 
 深浅色切换：系统设置 → 颜色 → Windows 11 Light / Windows 11 Dark。完整软件包包含两种模式。各发行版原生软件包以 Release 中实际提供的文件为准。
 
+### 透明效果
+
+以普通桌面用户身份运行 `windows-11-kde-theme transparency off`，统一关闭主题管理的云母和亚克力材质。运行 `windows-11-kde-theme transparency on` 恢复效果。深浅色模式保持不变。
+
 ### 通用安装脚本（其他兼容发行版）
 
 ```bash

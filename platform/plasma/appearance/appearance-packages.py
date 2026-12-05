@@ -494,7 +494,7 @@ def lookfeel(root, destination):
         for theme_mode in ("dark", "light"):
             theme_name = "Windows-modern-" + theme_mode
             for variant in ("", "translucent", "solid"):
-                for role in ("dialogs/background.svg", "widgets/panel-background.svg"):
+                for role in ("dialogs/background.svg", "widgets/panel-background.svg", "widgets/tooltip.svg"):
                     dst = selectors / theme_name / variant / role
                     dst.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(sibling_desktop / theme_name / variant / role, dst)
@@ -506,7 +506,7 @@ def lookfeel(root, destination):
                 desktoptheme(root, tmp_dt_path, theme_mode)
                 theme_name = "Windows-modern-" + theme_mode
                 for variant in ("", "translucent", "solid"):
-                    for role in ("dialogs/background.svg", "widgets/panel-background.svg"):
+                    for role in ("dialogs/background.svg", "widgets/panel-background.svg", "widgets/tooltip.svg"):
                         dst = selectors / theme_name / variant / role
                         dst.parent.mkdir(parents=True, exist_ok=True)
                         shutil.copy2(tmp_dt_path / theme_name / variant / role, dst)

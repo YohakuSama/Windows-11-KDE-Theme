@@ -49,8 +49,11 @@ Item {
     readonly property bool quickHome: !trayState.activeApplet && !trayState.overflowMode
     // One rounded settings card for home and all themed detail pages.
     // Never switch between KSVG frame insets and our card when navigating.
-    readonly property bool customCard: quickHome || themedActive
-    readonly property bool quickDetail: themedActive && trayState.quickSettingsRoute
+    readonly property bool customCard: !trayState.activeApplet || themedActive
+    readonly property bool wmNativePopupBackground: !customCard
+    readonly property bool quickDetail: themedActive && (trayState.quickSettingsRoute
+        || (!trayState.overflowMode && ["network", "bluetooth", "volume", "battery", "brightness"]
+            .includes(container.activeRouteName)))
     readonly property int frameWidth: customCard ? 0 : Math.round(popupDialog.margins.left + popupDialog.margins.right)
     readonly property int frameHeight: customCard ? 0 : Math.round(popupDialog.margins.top + popupDialog.margins.bottom)
     readonly property int popupWidth: TrayMetrics.flyoutWidth(availableWidth, uiScale,
@@ -81,58 +84,41 @@ Item {
     // The native Dialog suppresses its rectangular blur when NoBackground
     // is selected. Enable only the two rounded card regions after layout.
     property bool splitAcrylic: false
-    property string lastSplitBlurSignature: ""
+    property alias wmPopupAcrylicActive: popup.splitAcrylic
     readonly property bool allowSplitAcrylic: (Plasmoid.containmentDisplayHints
         & PlasmaCore.Types.ContainmentPrefersOpaqueBackground) === 0
 
     function applySplitBlur(force = false, preOpen = false) {
-        if (!popup.customCard || (!popup.popupDialog.visible && !preOpen)) {
-            if (!popup.allowSplitAcrylic || !popup.customCard)
-                popup.splitAcrylic = false;
-            popup.lastSplitBlurSignature = "";
+        if (!popup.popupDialog || (!popup.popupDialog.visible && !preOpen))
+            return;
+        if (!popup.customCard || !popup.allowSplitAcrylic) {
+            popup.splitAcrylic = Plasmoid.setSplitPopupBlur(popup,
+                settingsSurface, settingsSurface, mediaCard.radius, false);
             return;
         }
         const firstCard = popup.separatedMedia ? mediaCard : settingsSurface;
-        const sig = [
-            popup.width, popup.height,
-            Math.round(firstCard.x), Math.round(firstCard.y), Math.round(firstCard.width), Math.round(firstCard.height),
-            Math.round(settingsSurface.x), Math.round(settingsSurface.y), Math.round(settingsSurface.width), Math.round(settingsSurface.height),
-            Math.round(mediaCard.radius * 10), popup.allowSplitAcrylic ? 1 : 0
-        ].join(":");
-        if (!force && sig === popup.lastSplitBlurSignature && popup.splitAcrylic === popup.allowSplitAcrylic)
-            return;
-        popup.lastSplitBlurSignature = sig;
-        // Reuse the same compositor region helper for one or two
-        // cards. Unioning the settings card with itself is intentional.
         popup.splitAcrylic = Plasmoid.setSplitPopupBlur(popup,
-            firstCard, settingsSurface,
-            mediaCard.radius, popup.allowSplitAcrylic);
+            firstCard, settingsSurface, mediaCard.radius, true);
     }
 
+    function refreshSplitBlur() { popup.applySplitBlur(true, false); }
+
     function scheduleSplitBlur(force = false) {
-        if (popup.customCard && popup.popupDialog.visible) {
-            popup.applySplitBlur(force, false);
-        } else {
-            popup.lastSplitBlurSignature = "";
-            if (!popup.allowSplitAcrylic || !popup.customCard) {
-                popup.splitAcrylic = false;
-                Plasmoid.setSplitPopupBlur(popup, settingsSurface, settingsSurface, mediaCard.radius, false);
-            }
-        }
+        // Coalesce the route, native frame and card geometry updates.
+        Qt.callLater(popup.refreshSplitBlur);
     }
     onSeparatedMediaChanged: popup.scheduleSplitBlur()
     onCustomCardChanged: popup.scheduleSplitBlur()
-    onAllowSplitAcrylicChanged: {
-        if (!popup.allowSplitAcrylic) popup.splitAcrylic = false;
-        popup.scheduleSplitBlur();
+    onQuickDetailChanged: popup.scheduleSplitBlur()
+    onQuickHomeChanged: popup.scheduleSplitBlur()
+    onAllowSplitAcrylicChanged: popup.scheduleSplitBlur()
+    Connections {
+        target: popup.trayState
+        function onActiveAppletChanged() { popup.scheduleSplitBlur(); }
     }
     Connections {
         target: Plasmoid
-        function onPopupBlurPreferencesChanged() {
-            popup.splitAcrylic = false;
-            popup.lastSplitBlurSignature = "";
-            popup.scheduleSplitBlur(true);
-        }
+        function onPopupBlurPreferencesChanged() { popup.scheduleSplitBlur(); }
     }
     onWidthChanged: popup.scheduleSplitBlur()
     onHeightChanged: popup.scheduleSplitBlur()

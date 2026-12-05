@@ -2349,7 +2349,7 @@ class WindowMaterialTests(unittest.TestCase):
                                   "translucent_windows=true\ntransparent_dolphin_view=true\n"
                                   "transparent_pcmanfm_sidepane=true\ntransparent_pcmanfm_view=true\nuntouched=1\n")
                 for variant in ("", "translucent", "solid"):
-                    for role in ("dialogs/background.svg", "widgets/panel-background.svg"):
+                    for role in ("dialogs/background.svg", "widgets/panel-background.svg", "widgets/tooltip.svg"):
                         src = source / ("Windows-modern-" + mode) / variant / role
                         src.parent.mkdir(parents=True, exist_ok=True)
                         src.write_text('<svg xmlns="http://www.w3.org/2000/svg" id="' + (variant or "normal") + '"/>')
@@ -2359,7 +2359,7 @@ class WindowMaterialTests(unittest.TestCase):
                             dst.write_bytes(src.read_bytes())
             sync = runpy.run_path(str(ROOT / "scripts/theme/sync-accent.py"))
             pending = frames.plan_transparency(kvantum, plasma, source, False, sync["owned_file"])
-            self.assertEqual(len(pending), 10)
+            self.assertEqual(len(pending), 14)
             sync["write_pending"](pending)
             for mode, name in (("dark", "Windows-modernDark"), ("light", "Windows-modern")):
                 self.assertEqual((kvantum / (name + ".kvconfig")).read_text(),
@@ -2368,7 +2368,7 @@ class WindowMaterialTests(unittest.TestCase):
                                  "transparent_pcmanfm_sidepane=false\ntransparent_pcmanfm_view=false\nuntouched=1\n")
                 self.assertEqual((plasma / ("Windows-modern-" + mode) / "dialogs/background.svg").read_bytes(),
                                  (source / ("Windows-modern-" + mode) / "solid/dialogs/background.svg").read_bytes())
-            self.assertEqual(len(frames.plan_transparency(kvantum, plasma, source, True, sync["owned_file"])), 10)
+            self.assertEqual(len(frames.plan_transparency(kvantum, plasma, source, True, sync["owned_file"])), 14)
             changed = plasma / "Windows-modern-light/dialogs/background.svg"
             changed.write_text("<svg/>")
             with self.assertRaisesRegex(ValueError, "differs from the generated selector"):
@@ -2585,7 +2585,7 @@ class WindowMaterialTests(unittest.TestCase):
                 deco.parent.mkdir(parents=True)
                 deco.write_text(frames.render(mode), encoding="utf-8")
                 for variant in ("", "translucent", "solid"):
-                    for role in ("dialogs/background.svg", "widgets/panel-background.svg"):
+                    for role in ("dialogs/background.svg", "widgets/panel-background.svg", "widgets/tooltip.svg"):
                         src = stage / f"Windows-modern-{mode}" / variant / role
                         src.parent.mkdir(parents=True, exist_ok=True)
                         src.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" id="{variant or "normal"}"/>',
@@ -2634,10 +2634,10 @@ class WindowMaterialTests(unittest.TestCase):
                 elements((aurorae / "windows-modern-dark-aurorae/decoration.svg").read_text())["decoration-center"][0].get("fill"),
                 expected_tint)
 
-            # Transparency staging without user-local Kvantum updates all 8 Plasma selectors.
+            # Transparency staging without user-local Kvantum updates all 12 Plasma selectors.
             absent_kvantum = config / "Kvantum/Windows-modern"
             pending = frames.plan_transparency(absent_kvantum, plasma, stage, False)
-            self.assertEqual(len(pending), 8)
+            self.assertEqual(len(pending), 12)
 
             # A half-installed local Kvantum SVG pair must be rejected rather than ignored.
             absent_kvantum.mkdir(parents=True)
