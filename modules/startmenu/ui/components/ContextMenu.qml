@@ -117,7 +117,8 @@ Item {
         dim: false
         focus: true
         padding: Metrics.menuInset
-        closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
+        // Consume the whole outside click, just like the footer and view menus.
+        closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnReleaseOutside
         onOpened: {
             list.forceActiveFocus();
             list.currentIndex = -1;
@@ -152,7 +153,7 @@ Item {
                 case Qt.Key_Enter:
                 case Qt.Key_Space: contextMenu.activate(currentIndex); break;
                 case Qt.Key_Escape: contextMenu.close(); break;
-                default: break;
+                default: return;
                 }
                 event.accepted = true;
             }

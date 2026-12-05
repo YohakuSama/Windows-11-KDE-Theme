@@ -52,6 +52,7 @@ Item {
 
     FontMetrics {
         id: labelMetrics
+        font.family: Kirigami.Theme.defaultFont.family
         font.pixelSize: 13
     }
 
@@ -99,12 +100,15 @@ Item {
 
         if (inlineOverlay) {
             const overlay = anchorItem.QQC2.Overlay.overlay || menuRoot.QQC2.Overlay.overlay;
-            if (!overlay) return;
+            if (!overlay || overlay.width <= 12 || overlay.height <= 12) {
+                actionTarget = null;
+                return;
+            }
             inlinePopup.parent = overlay;
             const size = computeMenuSize();
             const edgeGap = 6;
-            const popupW = Math.min(Math.max(180, overlay.width - edgeGap * 2), size.width);
-            const popupH = Math.min(Math.max(44, overlay.height - edgeGap * 2), size.height);
+            const popupW = Math.max(1, Math.min(overlay.width - edgeGap * 2, size.width));
+            const popupH = Math.max(1, Math.min(overlay.height - edgeGap * 2, size.height));
             const mapped = anchorItem.mapToItem(overlay, localX, localY);
             inlinePopup.width = popupW;
             inlinePopup.height = popupH;
@@ -191,9 +195,9 @@ Item {
         Accessible.role: Accessible.MenuItem
         Accessible.name: labelText
         Accessible.onPressAction: rowItem.triggered()
-        Keys.onReturnPressed: event => { rowItem.triggered(); event.accepted = true; }
-        Keys.onEnterPressed: event => { rowItem.triggered(); event.accepted = true; }
-        Keys.onSpacePressed: event => { rowItem.triggered(); event.accepted = true; }
+        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) rowItem.triggered(); event.accepted = true; }
+        Keys.onEnterPressed: event => { if (!event.isAutoRepeat) rowItem.triggered(); event.accepted = true; }
+        Keys.onSpacePressed: event => { if (!event.isAutoRepeat) rowItem.triggered(); event.accepted = true; }
 
         HoverHandler { id: rowHover }
         TapHandler {
@@ -217,13 +221,21 @@ Item {
             }
 
             PlasmaComponents.Label {
+                id: actionLabel
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
                 text: rowItem.labelText
                 textFormat: Text.PlainText
-                font.pixelSize: 13
+                font.family: labelMetrics.font.family
+                font.pixelSize: labelMetrics.font.pixelSize
                 color: menuRoot.themePalette.text
                 elide: Text.ElideRight
                 verticalAlignment: Text.AlignVCenter
+                PlasmaComponents.ToolTip {
+                    text: "<span>" + rowItem.labelText.replace(/&/g, "&amp;")
+                        .replace(/</g, "&lt;").replace(/>/g, "&gt;") + "</span>"
+                    visible: rowHover.hovered && actionLabel.truncated
+                }
             }
         }
     }
@@ -235,6 +247,7 @@ Item {
         focus: true
 
         function focusFirstRow() {
+            menuViewport.contentY = 0;
             const rows = [toggleRow, disableRow, settingsRow, priorityRow];
             for (const r of rows) {
                 if (r.visible) {
@@ -254,7 +267,12 @@ Item {
             } else {
                 idx = (idx + delta + rows.length) % rows.length;
             }
-            rows[idx].forceActiveFocus();
+            const row = rows[idx];
+            row.forceActiveFocus();
+            if (row.y < menuViewport.contentY)
+                menuViewport.contentY = row.y;
+            else if (row.y + row.height > menuViewport.contentY + menuViewport.height)
+                menuViewport.contentY = Math.max(0, row.y + row.height - menuViewport.height);
         }
 
         Keys.onUpPressed: event => {
@@ -285,47 +303,58 @@ Item {
             shadow.yOffset: menuRoot.inlineOverlay ? ControlMetrics.popupShadowOffsetY : 0
             shadow.color: Qt.rgba(0, 0, 0, menuRoot.inlineOverlay ? ControlMetrics.popupShadowOpacity : 0)
 
-            ColumnLayout {
-                id: menuColumn
+            Flickable {
+                id: menuViewport
                 anchors.fill: parent
                 anchors.margins: 5
-                spacing: 2
+                clip: true
+                contentWidth: width
+                contentHeight: menuColumn.implicitHeight
+                interactive: contentHeight > height
+                boundsBehavior: Flickable.StopAtBounds
 
-                MenuRow {
-                    id: toggleRow
-                    objectName: "wmMenuToggleExpand"
-                    visible: !menuRoot.isGroupMenu && menuRoot.canToggleExpand
-                    iconGlyph: menuRoot.isExpanded ? "chevron-up" : "chevron-down"
-                    labelText: menuRoot.isExpanded ? i18n("Collapse notification") : i18n("Expand notification")
-                    onTriggered: menuRoot.triggerToggleExpand()
-                }
+                ColumnLayout {
+                    id: menuColumn
+                    width: menuViewport.width
+                    height: implicitHeight
+                    spacing: 2
 
-                MenuRow {
-                    id: disableRow
-                    objectName: "wmMenuDisableSender"
-                    visible: menuRoot.canDisableSender
-                    iconGlyph: "prohibit"
-                    labelText: i18n("Turn off all notifications for %1", menuRoot.senderName)
-                    onTriggered: menuRoot.triggerDisableSender()
-                }
+                    MenuRow {
+                        id: toggleRow
+                        objectName: "wmMenuToggleExpand"
+                        visible: !menuRoot.isGroupMenu && menuRoot.canToggleExpand
+                        iconGlyph: menuRoot.isExpanded ? "chevron-up" : "chevron-down"
+                        labelText: menuRoot.isExpanded ? i18n("Collapse notification") : i18n("Expand notification")
+                        onTriggered: menuRoot.triggerToggleExpand()
+                    }
 
-                MenuRow {
-                    id: settingsRow
-                    objectName: "wmMenuNotificationSettings"
-                    iconGlyph: "settings"
-                    labelText: i18n("Go to notification settings")
-                    onTriggered: menuRoot.triggerOpenSettings()
-                }
+                    MenuRow {
+                        id: disableRow
+                        objectName: "wmMenuDisableSender"
+                        visible: menuRoot.canDisableSender
+                        iconGlyph: "prohibit"
+                        labelText: i18n("Turn off all notifications for %1", menuRoot.senderName)
+                        onTriggered: menuRoot.triggerDisableSender()
+                    }
 
-                MenuRow {
-                    id: priorityRow
-                    objectName: "wmMenuTogglePriority"
-                    visible: menuRoot.isGroupMenu && menuRoot.canTogglePriority
-                    iconGlyph: "priority"
-                    labelText: menuRoot.isHighPriority
-                        ? i18n("Remove priority for %1", menuRoot.senderName)
-                        : i18n("Make %1 high priority", menuRoot.senderName)
-                    onTriggered: menuRoot.triggerTogglePriority()
+                    MenuRow {
+                        id: settingsRow
+                        objectName: "wmMenuNotificationSettings"
+                        iconGlyph: "settings"
+                        labelText: i18n("Go to notification settings")
+                        onTriggered: menuRoot.triggerOpenSettings()
+                    }
+
+                    MenuRow {
+                        id: priorityRow
+                        objectName: "wmMenuTogglePriority"
+                        visible: menuRoot.isGroupMenu && menuRoot.canTogglePriority
+                        iconGlyph: "priority"
+                        labelText: menuRoot.isHighPriority
+                            ? i18n("Remove priority for %1", menuRoot.senderName)
+                            : i18n("Make %1 high priority", menuRoot.senderName)
+                        onTriggered: menuRoot.triggerTogglePriority()
+                    }
                 }
             }
         }
@@ -339,7 +368,7 @@ Item {
         dim: false
         focus: true
         padding: 0
-        closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
+        closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnReleaseOutside
         background: Item {}
         contentItem: MenuSurface {
             id: inlineSurface

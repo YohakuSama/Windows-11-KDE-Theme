@@ -7,6 +7,8 @@ rest to where Windows has them:
 
   Win+Up / Win+Down   maximize / restore / minimize / quarter-snap (KWin script)
   Win+Tab             Task View (KWin Overview), not window cycling
+  Win+Z               Snap Layouts (when the themed KWin action is registered)
+  Win+X               Start quick links (when the themed Start applet is installed)
   Win+R               themed Run dialog, native KRunner fallback
   Win+M, Win+Home     minimize all / all others
   Win+A / Win+N       Quick Settings / notifications (tray, see "tray" below)
@@ -22,6 +24,7 @@ Usage: windows-shortcuts.py apply   [--group shortcuts|apps] [--dry-run]
        windows-shortcuts.py restore [--group shortcuts|apps]
        windows-shortcuts.py tray-apply | tray-restore   (Plasma Shell must be stopped)
        windows-shortcuts.py clipboard-apply | clipboard-release | run-apply | run-release [--dry-run]
+       windows-shortcuts.py shell-extras-apply [--dry-run]
        windows-shortcuts.py show
 """
 import argparse
@@ -56,6 +59,7 @@ CHANGES = [
     ("shortcuts", "kwin", "Windows Modern: Maximize or Snap Up", "", "", ("set", ["Meta+Up"])),
     ("shortcuts", "kwin", "Windows Modern: Restore, Minimize or Snap Down", "", "", ("set", ["Meta+Down"])),
     ("shortcuts", "kwin", "Overview", "", "", ("add", ["Meta+Tab"])),
+    ("shortcuts", "kwin", "Windows Modern: Show Snap Layouts", "", "", ("add", ["Meta+Z"])),
     ("shortcuts", "kwin", "MinimizeAll", "", "", ("set", ["Meta+M"])),
     ("shortcuts", "kwin", "minimizeAllOthers", "", "", ("set", ["Meta+Home"])),
     ("shortcuts", "org.kde.krunner.desktop", "_launch", "", "", ("add", ["Meta+R"])),
@@ -144,6 +148,8 @@ THEMED_CLIPBOARD_COMPONENT = "org.kde.windowsmodern.clipboard"
 THEMED_CLIPBOARD_ACTION = "show-history"
 THEMED_RUN_COMPONENT = "org.kde.windowsmodern.run"
 THEMED_RUN_ACTION = "show-run"
+QUICKLINKS_COMPONENT = "org.kde.windowsmodern.quicklinks"
+QUICKLINKS_ACTION = "show-menu"
 NATIVE_RUN_COMPONENT = "org.kde.krunner.desktop"
 NATIVE_RUN_ACTION = "_launch"
 CAST_DESKTOP_COMPONENT = "org.gnome.NetworkDisplays.desktop"
@@ -322,6 +328,21 @@ def clipboard_apply(dry_run=False):
     return 1
 
 
+def shell_extras_apply(dry_run=False):
+    ga = GlobalAccel()
+    snap = registered_action(ga, "kwin", "Windows Modern: Show Snap Layouts")
+    failed = bind_native_shortcut(ga, snap, "Meta+Z", "Win+Z", dry_run) if snap else 0
+    # The router has no default key. Bind only after the themed Start exists.
+    if not APPLETSRC.is_file() or not any(
+            values.get("plugin") == START for values in _groups().values()):
+        return failed
+    aid = registered_action(ga, QUICKLINKS_COMPONENT, QUICKLINKS_ACTION)
+    if not aid:
+        print("  Win+X: quick links action unavailable; keeping existing binding")
+        return failed
+    return failed | bind_native_shortcut(ga, aid, "Meta+X", "Win+X", dry_run)
+
+
 def restore_clipboard(ga, backup):
     targets = [(THEMED_CLIPBOARD_COMPONENT, THEMED_CLIPBOARD_ACTION)]
     targets.extend((component, CLIPBOARD_ACTION) for component in CLIPBOARD_COMPONENTS)
@@ -352,6 +373,13 @@ def apply(group, dry_run):
     failed = 0
     for _, comp, action, fcomp, faction, change in changes:
         aid = action_id(comp, action, fcomp, faction)
+        if comp == "kwin" and action == "Windows Modern: Show Snap Layouts":
+            registered = registered_action(ga, comp, action)
+            owner = ga.key_owner(parse("Meta+Z"))
+            if not registered or (owner and owner[:2] != aid[:2]):
+                print("  Win+Z: action unavailable or shortcut already used; keeping existing binding")
+                continue
+            aid = registered
         if fcomp and not dry_run:
             ga.register(aid)  # a launcher entry for an app or our .desktop
         current = ga.keys(aid)
@@ -391,6 +419,14 @@ def restore(group):
                 print("  Could not restore the themed Run shortcut", file=sys.stderr)
                 return 1
             backup.pop(name)
+        quicklinks_name = f"{QUICKLINKS_COMPONENT}|{QUICKLINKS_ACTION}"
+        if quicklinks_name in backup:
+            aid = [QUICKLINKS_COMPONENT, QUICKLINKS_ACTION, "", ""]
+            ga.set_keys(aid, backup[quicklinks_name])
+            if sorted(ga.keys(aid)) != sorted(backup[quicklinks_name]):
+                print("  Could not restore the Quick links shortcut", file=sys.stderr)
+                return 1
+            backup.pop(quicklinks_name)
         cast_name = f"{CAST_DESKTOP_COMPONENT}|{CAST_DESKTOP_ACTION}"
         if cast_name in backup:
             cast_aid = [CAST_DESKTOP_COMPONENT, CAST_DESKTOP_ACTION,
@@ -532,7 +568,7 @@ def show():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("command", choices=["apply", "restore", "tray-apply", "tray-restore", "clipboard-apply", "clipboard-release", "run-apply", "run-release", "show"])
+    ap.add_argument("command", choices=["apply", "restore", "tray-apply", "tray-restore", "clipboard-apply", "clipboard-release", "run-apply", "run-release", "shell-extras-apply", "show"])
     ap.add_argument("--group", choices=["shortcuts", "apps"], default="shortcuts")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
@@ -547,6 +583,8 @@ def main():
             return clipboard_release(args.dry_run)
         if args.command == "run-apply":
             return run_apply(args.dry_run)
+        if args.command == "shell-extras-apply":
+            return shell_extras_apply(args.dry_run)
         if args.command == "run-release":
             return run_release(args.dry_run)
         if args.command == "apply":

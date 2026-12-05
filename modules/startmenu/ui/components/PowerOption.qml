@@ -31,9 +31,9 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.name: label
     Accessible.onPressAction: if (optionEnabled) activated()
-    Keys.onReturnPressed: if (optionEnabled) activated()
-    Keys.onEnterPressed: if (optionEnabled) activated()
-    Keys.onSpacePressed: if (optionEnabled) activated()
+    Keys.onReturnPressed: event => { if (optionEnabled && !event.isAutoRepeat) activated() }
+    Keys.onEnterPressed: event => { if (optionEnabled && !event.isAutoRepeat) activated() }
+    Keys.onSpacePressed: event => { if (optionEnabled && !event.isAutoRepeat) activated() }
     Keys.onUpPressed: navigationRequested(-1)
     Keys.onDownPressed: navigationRequested(1)
     Keys.onBacktabPressed: navigationRequested(-1)
@@ -52,7 +52,7 @@ Item {
         opacity: !option.optionEnabled ? 0
             : hoverArea.containsPress ? 0.11
             : hoverArea.containsMouse || option.activeFocus ? 0.065 : 0
-        Behavior on opacity { NumberAnimation { duration: ControlMetrics.microInteractionDuration } }
+        Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration > 0 ? ControlMetrics.microInteractionDuration : 0 } }
     }
 
     RowLayout {
@@ -77,6 +77,7 @@ Item {
         }
 
         PlasmaComponents3.Label {
+            id: optionLabel
             text: option.label
             textFormat: Text.PlainText
             color: option.optionEnabled ? Kirigami.Theme.textColor : Kirigami.Theme.disabledTextColor
@@ -93,5 +94,9 @@ Item {
         cursorShape: option.optionEnabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         enabled: option.optionEnabled
         onClicked: option.activated()
+        PlasmaComponents3.ToolTip {
+            text: option.label
+            visible: hoverArea.containsMouse && optionLabel.truncated
+        }
     }
 }

@@ -200,6 +200,7 @@ Item {
         captionWindow = null;
         captionGeometry = Qt.rect(0, 0, 0, 0);
         captionPicker.visible = false;
+        captionPicker.keyboardMode = false;
     }
 
     function fitsWindow(win, rect) {
@@ -347,13 +348,46 @@ Item {
         snapTimer.rect = null;
         snapTimer.workArea = null;
         snapTimer.captionFrame = null;
+        snapTimer.keyboard = false;
         snapTimer.layoutIndex = -1;
         snapTimer.cellIndex = -1;
     }
 
+    function keyboardCandidate(win) {
+        const active = Workspace.activeWindow;
+        return canSnap(win) && !win.move && !win.resize && presentOnCurrentDesktop(win)
+            && (active === win || (captionPicker.keyboardMode && (!active || !active.normalWindow)));
+    }
+
+    function showKeyboardPicker() {
+        if (captionPicker.visible && captionPicker.keyboardMode) {
+            hideCaptionPicker();
+            return;
+        }
+        const win = Workspace.activeWindow;
+        if (movingWindow || !keyboardCandidate(win))
+            return;
+        const frame = win.frameGeometry;
+        const output = Workspace.screenAt(Qt.point(frame.x + frame.width / 2, frame.y + frame.height / 2));
+        if (!output)
+            return;
+        hideSnapAssist();
+        hideCaptionPicker();
+        clearPendingSnap();
+        captionRequest.win = null;
+        const screen = Workspace.clientArea(KWin.FullScreenArea, output, Workspace.currentDesktop);
+        const area = Workspace.clientArea(KWin.MaximizeArea, output, Workspace.currentDesktop);
+        const anchor = Qt.rect(Math.max(screen.x, Math.min(screen.x + screen.width - 1,
+            frame.x + frame.width - 1)), Math.max(screen.y, Math.min(frame.y, screen.y + screen.height - 1)), 1, 0);
+        captionWindow = win;
+        captionGeometry = Qt.rect(frame.x, frame.y, frame.width, frame.height);
+        if (!captionPicker.showFor(screen, area, anchor, win.minSize, win.maxSize, true))
+            hideCaptionPicker();
+    }
+
     function requestCaptionPicker() {
         const win = Workspace.activeWindow;
-        if (captionRequest.pending || movingWindow || !captionCandidate(win))
+        if (captionPicker.keyboardMode || captionRequest.pending || movingWindow || !captionCandidate(win))
             return;
         captionRequest.win = win;
         captionRequest.pending = true;
@@ -362,7 +396,7 @@ Item {
     }
 
     function showCaptionPicker(win, reply) {
-        if (!captionCandidate(win) || movingWindow || !reply || reply.length !== 1 || !reply[0])
+        if (captionPicker.keyboardMode || !captionCandidate(win) || movingWindow || !reply || reply.length !== 1 || !reply[0])
             return;
         let anchor;
         try {
@@ -407,6 +441,12 @@ Item {
         onActivated: root.requestCaptionPicker()
     }
 
+    ShortcutHandler {
+        name: "Windows Modern: Show Snap Layouts"
+        text: qsTr("Windows Modern: Show Snap Layouts")
+        onActivated: root.showKeyboardPicker()
+    }
+
     DBusCall {
         id: captionRequest
         property var win: null
@@ -428,12 +468,15 @@ Item {
 
     CaptionSnapPicker {
         id: captionPicker
+        onDismissed: root.hideCaptionPicker()
         onCellChosen: (layout, cell) => {
             const win = root.captionWindow;
             const area = workArea;
             const frame = root.captionGeometry;
+            const keyboard = keyboardMode;
+            const valid = keyboard ? root.keyboardCandidate(win) : root.captionCandidate(win);
             root.hideCaptionPicker();
-            if (!root.captionCandidate(win) || !root.sameRect(frame, win.frameGeometry)
+            if (!valid || !root.sameRect(frame, win.frameGeometry)
                 || !Layouts.layouts[layout] || !Layouts.layouts[layout][cell])
                 return;
             const output = Workspace.screenAt(Qt.point(area.x + area.width / 2, area.y + area.height / 2));
@@ -443,10 +486,16 @@ Item {
             if (!root.fitsWindow(win, rect))
                 return;
             root.hideSnapAssist();
+            if (keyboard && Workspace.activeWindow !== win) {
+                if (Workspace.activeWindow && Workspace.activeWindow.normalWindow)
+                    return;
+                Workspace.activeWindow = win;
+            }
             snapTimer.win = win;
             snapTimer.rect = rect;
             snapTimer.workArea = area;
             snapTimer.captionFrame = frame;
+            snapTimer.keyboard = keyboard;
             snapTimer.layoutIndex = layout;
             snapTimer.cellIndex = cell;
             snapTimer.restart();
@@ -459,8 +508,9 @@ Item {
         running: captionPicker.visible
         onTriggered: {
             const win = root.captionWindow;
-            if (!root.captionCandidate(win) || !root.sameRect(root.captionGeometry, win.frameGeometry)
-                || !captionPicker.containsPointer(Workspace.cursorPos)) {
+            if (!(captionPicker.keyboardMode ? root.keyboardCandidate(win) : root.captionCandidate(win))
+                || !root.sameRect(root.captionGeometry, win.frameGeometry)
+                || (!captionPicker.keyboardMode && !captionPicker.containsPointer(Workspace.cursorPos))) {
                 root.hideCaptionPicker();
                 return;
             }
@@ -484,6 +534,7 @@ Item {
         property var rect: null
         property var workArea: null
         property var captionFrame: null
+        property bool keyboard: false
         property int layoutIndex: -1
         property int cellIndex: -1
         interval: 50
@@ -492,6 +543,7 @@ Item {
             const geometry = rect;
             const area = workArea;
             const frame = captionFrame;
+            const fromKeyboard = keyboard;
             const chosenLayout = layoutIndex;
             const chosenCell = cellIndex;
             root.clearPendingSnap();
@@ -501,7 +553,7 @@ Item {
                 return;
             // Both input paths must reject changed output/work-area geometry.
             // The caption path additionally requires the original frame.
-            if (frame && (!root.captionCandidate(window) || !root.sameRect(frame, window.frameGeometry)))
+            if (frame && ((!fromKeyboard && !root.captionCandidate(window)) || !root.sameRect(frame, window.frameGeometry)))
                 return;
             const output = Workspace.screenAt(Qt.point(area.x + area.width / 2, area.y + area.height / 2));
             if (!output || !root.sameRect(area, Workspace.clientArea(KWin.MaximizeArea, output, Workspace.currentDesktop)))
@@ -586,7 +638,8 @@ Item {
                 root.cancelDrag();
             if (snapTimer.win && snapTimer.win !== win)
                 root.clearPendingSnap();
-            if (root.captionWindow && root.captionWindow !== win)
+            if (root.captionWindow && root.captionWindow !== win
+                && (!captionPicker.keyboardMode || (win && win.normalWindow)))
                 root.hideCaptionPicker();
             if (captionRequest.win && captionRequest.win !== win)
                 captionRequest.win = null;

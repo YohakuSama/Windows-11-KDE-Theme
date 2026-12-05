@@ -11,6 +11,10 @@ PlasmaCore.Window {
     id: picker
 
     signal cellChosen(int layout, int cell)
+    signal dismissed()
+    property bool keyboardMode: false
+    property int selectedLayout: -1
+    property int selectedCell: -1
     property rect screenGeometry: Qt.rect(0, 0, 1920, 1080)
     property rect workArea: Qt.rect(0, 0, 1, 1)
     property rect anchorRect: Qt.rect(0, 0, 1, 1)
@@ -26,11 +30,13 @@ PlasmaCore.Window {
     readonly property int diagramRows: Math.ceil(Layouts.layouts.length / diagramColumns)
 
     visible: false
-    flags: Qt.X11BypassWindowManagerHint | Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
+    flags: Qt.X11BypassWindowManagerHint | Qt.FramelessWindowHint
+        | (keyboardMode ? 0 : Qt.WindowDoesNotAcceptFocus)
+    onActiveChanged: if (visible && keyboardMode && !active) dismissed()
     width: diagramColumns * diagramWidth + (diagramColumns - 1) * gap + leftPadding + rightPadding
     height: diagramRows * diagramHeight + (diagramRows - 1) * gap + topPadding + bottomPadding
 
-    function showFor(screen, area, anchor, minimum, maximum) {
+    function showFor(screen, area, anchor, minimum, maximum, keyboard = false) {
         screenGeometry = screen;
         workArea = area;
         anchorRect = anchor;
@@ -44,17 +50,41 @@ PlasmaCore.Window {
         const below = anchor.y + anchor.height + 6;
         const above = anchor.y - height - 6;
         const fitsBelow = below + height <= screen.y + screen.height;
-        if (!fitsBelow && above < screen.y)
+        if (!keyboard && !fitsBelow && above < screen.y)
             return false; // Do not overlap the actual maximize button.
         const desiredY = fitsBelow ? below : above;
         x = Math.max(screen.x, Math.min(anchor.x + anchor.width - width, screen.x + screen.width - width));
         y = Math.max(screen.y, Math.min(desiredY, screen.y + screen.height - height));
+        keyboardMode = keyboard;
+        selectedLayout = -1;
+        selectedCell = -1;
+        if (keyboardMode)
+            moveSelection(1);
         visible = true;
+        if (keyboardMode) {
+            requestActivate();
+            grid.forceActiveFocus();
+        }
         return true;
     }
 
     function fitsCell(cell) {
         return Layouts.fitsSize(Layouts.cellRect(workArea, cell), minimumWindowSize, maximumWindowSize);
+    }
+
+    function moveSelection(direction) {
+        const cells = [];
+        Layouts.layouts.forEach((layout, l) => layout.forEach((cell, c) => {
+            if (fitsCell(cell))
+                cells.push({ layout: l, cell: c });
+        }));
+        if (!cells.length)
+            return;
+        const index = cells.findIndex(c => c.layout === selectedLayout && c.cell === selectedCell);
+        const next = cells[index < 0 ? (direction > 0 ? 0 : cells.length - 1)
+            : (index + direction + cells.length) % cells.length];
+        selectedLayout = next.layout;
+        selectedCell = next.cell;
     }
 
     function inside(point, rect, padding) {
@@ -74,6 +104,36 @@ PlasmaCore.Window {
     }
 
     mainItem: Grid {
+        id: grid
+        focus: picker.keyboardMode
+        Keys.onPressed: event => {
+            if (!picker.keyboardMode)
+                return;
+            switch (event.key) {
+            case Qt.Key_Escape:
+                picker.dismissed();
+                break;
+            case Qt.Key_Left:
+            case Qt.Key_Up:
+            case Qt.Key_Backtab:
+                picker.moveSelection(-1);
+                break;
+            case Qt.Key_Right:
+            case Qt.Key_Down:
+            case Qt.Key_Tab:
+                picker.moveSelection(event.modifiers & Qt.ShiftModifier ? -1 : 1);
+                break;
+            case Qt.Key_Return:
+            case Qt.Key_Enter:
+            case Qt.Key_Space:
+                if (!event.isAutoRepeat && picker.selectedLayout >= 0 && picker.selectedCell >= 0)
+                    picker.cellChosen(picker.selectedLayout, picker.selectedCell);
+                break;
+            default:
+                return;
+            }
+            event.accepted = true;
+        }
         Kirigami.Theme.colorSet: Kirigami.Theme.Window
         Kirigami.Theme.inherit: false
         columns: picker.diagramColumns
@@ -99,9 +159,11 @@ PlasmaCore.Window {
                         height: Math.max(0, modelData[3] * diagram.height - picker.cellGap)
                         radius: Layouts.captionCellRadius
                         enabled: picker.fitsCell(modelData)
-                        color: enabled && hit.containsMouse ? Kirigami.Theme.highlightColor : Qt.alpha(Kirigami.Theme.textColor, enabled ? 0.10 : 0.04)
+                        readonly property bool highlighted: hit.containsMouse || (picker.keyboardMode
+                            && picker.selectedLayout === diagram.index && picker.selectedCell === index)
+                        color: enabled && highlighted ? Kirigami.Theme.highlightColor : Qt.alpha(Kirigami.Theme.textColor, enabled ? 0.10 : 0.04)
                         border.width: Layouts.cellBorderWidth
-                        border.color: enabled && hit.containsMouse ? Kirigami.Theme.highlightColor : Qt.alpha(Kirigami.Theme.textColor, enabled ? 0.35 : 0.15)
+                        border.color: enabled && highlighted ? Kirigami.Theme.highlightColor : Qt.alpha(Kirigami.Theme.textColor, enabled ? 0.35 : 0.15)
                         Behavior on color {
                             ColorAnimation { duration: Kirigami.Units.shortDuration > 0 ? 90 : 0 }
                         }

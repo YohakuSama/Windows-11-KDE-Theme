@@ -29,6 +29,8 @@ constexpr auto kClipboardComponent = "org.kde.windowsmodern.clipboard";
 constexpr auto kClipboardAction = "show-history";
 constexpr auto kRunComponent = "org.kde.windowsmodern.run";
 constexpr auto kRunAction = "show-run";
+constexpr auto kQuickLinksComponent = "org.kde.windowsmodern.quicklinks";
+constexpr auto kQuickLinksAction = "show-menu";
 }
 
 ShellShortcutRouter::ShellShortcutRouter(Plasma::Corona *shell)
@@ -170,6 +172,41 @@ void ShellShortcutRouter::ensureActions()
         connect(m_run, &QAction::triggered, this, &ShellShortcutRouter::showRun);
         accel->setShortcut(m_run, QList<QKeySequence>{});
     }
+    if (!m_quickLinks) {
+        m_quickLinks = new QAction(i18n("Quick links"), this);
+        m_quickLinks->setObjectName(QString::fromLatin1(kQuickLinksAction));
+        m_quickLinks->setProperty("componentName", QString::fromLatin1(kQuickLinksComponent));
+        m_quickLinks->setProperty("componentDisplayName", u"Windows Modern"_s);
+        connect(m_quickLinks, &QAction::triggered, this, &ShellShortcutRouter::showQuickLinks);
+        accel->setShortcut(m_quickLinks, QList<QKeySequence>{});
+    }
+}
+
+void ShellShortcutRouter::showQuickLinks()
+{
+    auto *shell = qobject_cast<Plasma::Corona *>(parent());
+    if (!shell)
+        return;
+    QAction *secondary = nullptr;
+    for (auto *panel : shell->containments()) {
+        if (!panel || panel->destroyed() || panel->screen() < 0)
+            continue;
+        for (auto *applet : panel->applets()) {
+            if (!applet || applet->destroyed())
+                continue;
+            auto *action = applet->internalAction(u"windowsModernQuickLinks"_s);
+            if (!action || !action->isEnabled())
+                continue;
+            if (panel->screen() == 0) {
+                action->trigger();
+                return;
+            }
+            if (!secondary)
+                secondary = action;
+        }
+    }
+    if (secondary)
+        secondary->trigger();
 }
 
 void ShellShortcutRouter::showClipboard()

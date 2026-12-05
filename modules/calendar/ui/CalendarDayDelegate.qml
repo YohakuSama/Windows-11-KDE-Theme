@@ -44,22 +44,38 @@ MouseArea {
         }).filter(Boolean))).join("\n");
     }
     readonly property bool hasSubLabel: showLunar && lunarInfo.text.length > 0 && dayDelegate.height >= 30
+    // The same date information is available by hover or touch-and-hold.
+    // Keep the grid geometry fixed and use no per-date timers.
+    readonly property string detailText: [showLunar ? lunarInfo.text : "", eventNames].filter(Boolean).join("\n")
+    property bool holdingDetails: false
 
     Accessible.role: Accessible.Button
     Accessible.name: dayData.day
-        + (hasSubLabel ? " " + lunarInfo.text : "")
+        + (showLunar && lunarInfo.text ? " " + lunarInfo.text : "")
         + (eventNames.length > 0 ? " " + eventNames : "")
         + (dayData.isToday ? i18n(", today") : "")
         + (dayData.isSelected ? i18n(", selected") : "")
     Accessible.onPressAction: dayDelegate.calendarController.selectDate(dayData.date)
 
-    onClicked: {
-        dayDelegate.calendarController.selectDate(dayData.date);
+    onClicked: dayDelegate.calendarController.selectDate(dayData.date)
+    onPressAndHold: mouse => {
+        if (!dayDelegate.detailText) {
+            mouse.accepted = false;
+            return;
+        }
+        dayDelegate.holdingDetails = true;
     }
+    onReleased: dayDelegate.holdingDetails = false
+    onCanceled: dayDelegate.holdingDetails = false
 
     PlasmaComponents.ToolTip {
-        visible: dayDelegate.containsMouse && dayDelegate.eventNames.length > 0
-        text: dayDelegate.eventNames
+        visible: dayDelegate.detailText.length > 0 && (dayDelegate.holdingDetails
+            || (!dayDelegate.pressed && dayDelegate.containsMouse
+                && (dayDelegate.eventNames.length > 0 || !dayDelegate.hasSubLabel || lunarLabel.truncated)))
+        delay: dayDelegate.holdingDetails ? 0 : 500
+        // Calendar plugin titles are data, never rich-text instructions.
+        text: "<span>" + dayDelegate.detailText.replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br/>") + "</span>"
     }
 
     // Windows 11 26H2: circular hover, press, selected ring, and today fill.

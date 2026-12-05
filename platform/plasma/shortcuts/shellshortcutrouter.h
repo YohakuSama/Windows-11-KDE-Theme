@@ -36,6 +36,7 @@ private:
     Plasma::Containment *target() const;
     void showClipboard();
     void showRun();
+    void showQuickLinks();
 
     struct Client {
         QPointer<Plasma::Containment> tray;
@@ -44,4 +45,5 @@ private:
     QList<Client> m_clients;
     QAction *m_clipboard = nullptr;
     QAction *m_run = nullptr;
+    QAction *m_quickLinks = nullptr;
 };

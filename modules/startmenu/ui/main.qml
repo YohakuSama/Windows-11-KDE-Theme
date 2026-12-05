@@ -75,6 +75,13 @@ PlasmoidItem {
     }
 
     PlasmaCore.Action {
+        id: quickLinksAction
+        enabled: !Plasmoid.destroyed && kicker.searchWindow !== null
+        text: i18n("Quick links")
+        onTriggered: if (kicker.searchWindow) kicker.searchWindow.toggleQuickLinks()
+    }
+
+    PlasmaCore.Action {
         id: openSearchAction
         enabled: !Plasmoid.destroyed && kicker.searchWindow !== null
         property var searchAnchor: null
@@ -216,6 +223,7 @@ PlasmoidItem {
     ]
 
     Component.onCompleted: {
+        Plasmoid.setInternalAction("windowsModernQuickLinks", quickLinksAction);
         Plasmoid.setInternalAction("windowsModernSearch", openSearchAction);
         Plasmoid.setInternalAction("windowsModernSearchSelected", searchStateAction);
         // Never force optional footer shortcuts on. Preserve saved choices.

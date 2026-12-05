@@ -412,5 +412,12 @@
   "item:inmenu opens submenu\u0004More": "その他",
   "Additional calendar:": "追加のカレンダー:",
   "Chinese lunar calendar": "中国の旧暦",
-  "Gregorian calendar only": "グレゴリオ暦のみ"
+  "Gregorian calendar only": "グレゴリオ暦のみ",
+  "Software Center": "ソフトウェアセンター",
+  "Power Management": "電源管理",
+  "System Information": "システム情報",
+  "System Monitor": "システムモニター",
+  "File Manager": "ファイルマネージャー",
+  "Terminal": "ターミナル",
+  "Quick links": "クイックリンク"
 }

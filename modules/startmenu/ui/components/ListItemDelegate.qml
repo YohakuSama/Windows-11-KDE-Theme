@@ -16,6 +16,7 @@ import QtQuick
 import QtCore
 
 import org.kde.plasma.components as PlasmaComponents3
+import org.kde.plasma.core as PlasmaCore
 import org.kde.kirigami as Kirigami
 
 import "../code/theme.js" as Theme
@@ -62,7 +63,7 @@ Item {
     property bool dragEnabled: false
 
     Accessible.role: Accessible.MenuItem
-    Accessible.name: item.appData.display ?? ""
+    Accessible.name: appTitle.text
     Accessible.onPressAction: launchApp()
 
     // ── Drag state ─────────────────────────────────────────────────────
@@ -195,6 +196,7 @@ Item {
             spacing: Kirigami.Units.smallSpacing / 2
 
             PlasmaComponents3.Label {
+                id: appTitle
                 width: parent.width
                 horizontalAlignment: item.gridMode ? Text.AlignHCenter : (contentWrapper.mirroredRow ? Text.AlignRight : Text.AlignLeft)
                 maximumLineCount: item.gridMode && !item.newApplication ? 2 : 1
@@ -251,6 +253,14 @@ Item {
         id: mouseArea
         anchors.fill: parent
         hoverEnabled: true
+
+        // Native tooltip surface, only when the app name is truncated.
+        PlasmaCore.ToolTipArea {
+            anchors.fill: parent
+            active: item.visible && appTitle.truncated && !mouseArea.pressed && !item._dragging
+            mainText: appTitle.text
+            textFormat: Text.PlainText
+        }
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         preventStealing: item.dragEnabled && (pressedButtons & Qt.LeftButton) !== 0
         cursorShape: item._dragging ? Qt.DragMoveCursor : Qt.PointingHandCursor
@@ -408,7 +418,6 @@ Item {
         }
     }
 
-    // Start app tiles already carry their names. No duplicate hover tooltip.
     function launchApp() {
         var view = item.hostView
         if (view && typeof view.activateRow === "function") {

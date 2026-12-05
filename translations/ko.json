@@ -413,5 +413,12 @@
   "item:inmenu opens submenu\u0004More": "더 보기",
   "Additional calendar:": "추가 달력:",
   "Chinese lunar calendar": "중국 음력",
-  "Gregorian calendar only": "그레고리력만"
+  "Gregorian calendar only": "그레고리력만",
+  "Software Center": "소프트웨어 센터",
+  "Power Management": "전원 관리",
+  "System Information": "시스템 정보",
+  "System Monitor": "시스템 모니터",
+  "File Manager": "파일 관리자",
+  "Terminal": "터미널",
+  "Quick links": "빠른 링크"
 }

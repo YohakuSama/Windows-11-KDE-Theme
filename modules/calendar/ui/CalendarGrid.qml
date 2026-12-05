@@ -53,7 +53,7 @@ Item {
                 calendarGrid.calendarController.displayedYear,
                 calendarGrid.calendarController.displayedMonth,
                 calendarGrid.calendarController.today,
-                calendarGrid.calendarController.selectedDate,
+                null,
                 calendarGrid.calendarController.firstDayOfWeek)
 
             delegate: CalendarDayDelegate {
@@ -64,7 +64,16 @@ Item {
 
                 calendarController: calendarGrid.calendarController
                 colors: calendarGrid.calendarController.calendarPalette
-                dayData: modelData
+                // Selection changes must not rebuild all 42 MouseAreas and
+                // discard their hover/press state or native event tooltips.
+                dayData: {
+                    const selected = calendarGrid.calendarController.selectedDate;
+                    return Object.assign({}, modelData, {
+                        isSelected: selected.getFullYear() === modelData.year
+                            && selected.getMonth() === modelData.month
+                            && selected.getDate() === modelData.day
+                    });
+                }
             }
         }
 

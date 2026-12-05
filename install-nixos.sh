@@ -1187,6 +1187,7 @@ fi
 "$PYTHON" "$ROOT/scripts/windows-shortcuts.py" apply --group apps
 "$PYTHON" "$ROOT/scripts/windows-shortcuts.py" clipboard-apply
 "$PYTHON" "$ROOT/scripts/windows-shortcuts.py" run-apply
+"$PYTHON" "$ROOT/scripts/windows-shortcuts.py" shell-extras-apply || printf "%s\n" "Win+X/Win+Z shortcuts could not be bound." >&2
 
 # A fresh unconfigured installation uses the Windows wallpaper analyzer.
 # The helper preserves existing Windows and native KDE accent choices.

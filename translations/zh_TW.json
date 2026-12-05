@@ -428,5 +428,12 @@
   "item:inmenu opens submenu\u0004More": "更多",
   "Additional calendar:": "其他行事曆：",
   "Chinese lunar calendar": "中國農曆",
-  "Gregorian calendar only": "僅公曆"
+  "Gregorian calendar only": "僅公曆",
+  "Software Center": "軟體中心",
+  "Power Management": "電源管理",
+  "System Information": "系統資訊",
+  "System Monitor": "系統監視器",
+  "File Manager": "檔案管理員",
+  "Terminal": "終端機",
+  "Quick links": "快速連結"
 }

@@ -383,5 +383,12 @@
   "item:inmenu opens submenu\u0004More": "Mehr",
   "Additional calendar:": "Zusätzlicher Kalender:",
   "Chinese lunar calendar": "Chinesischer Mondkalender",
-  "Gregorian calendar only": "Nur gregorianischer Kalender"
+  "Gregorian calendar only": "Nur gregorianischer Kalender",
+  "Software Center": "Software-Center",
+  "Power Management": "Energieverwaltung",
+  "System Information": "Systeminformationen",
+  "System Monitor": "Systemmonitor",
+  "File Manager": "Dateiverwaltung",
+  "Terminal": "Terminal",
+  "Quick links": "Schnellzugriff"
 }

@@ -785,5 +785,9 @@
   "item:inmenu opens submenu\u0004More": "更多",
   "Additional calendar:": "附加日历：",
   "Chinese lunar calendar": "中国农历",
-  "Gregorian calendar only": "仅公历"
+  "Gregorian calendar only": "仅公历",
+  "Power Management": "电源管理",
+  "System Information": "系统信息",
+  "System Monitor": "系统监视器",
+  "Quick links": "快捷工具"
 }

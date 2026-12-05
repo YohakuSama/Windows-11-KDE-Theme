@@ -14,6 +14,7 @@ PlasmaComponents.Button {
     property string missingIconText: text
     readonly property bool missingIcon: nativeIconName.length > 0 && nativeIconSource.length === 0
     readonly property bool textFallback: missingIcon && display === PlasmaComponents.AbstractButton.IconOnly
+    readonly property bool textTruncated: buttonLabel.visible && buttonLabel.truncated
     Accessible.name: text
     readonly property string nativeIconSource: resolveNativeIcon(nativeIconName)
     function resolveNativeIcon(role) {
@@ -89,7 +90,9 @@ PlasmaComponents.Button {
         }
 
         PlasmaComponents.Label {
+            id: buttonLabel
             visible: content.labelShown
+            Layout.minimumWidth: 0
             Layout.fillWidth: true
             Layout.fillHeight: true
             text: control.textFallback ? control.missingIconText : control.Kirigami.MnemonicData.richTextLabel

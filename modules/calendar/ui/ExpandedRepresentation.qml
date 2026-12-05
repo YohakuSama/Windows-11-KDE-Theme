@@ -290,15 +290,16 @@ FocusScope {
                         activeFocusOnTab: true
                         Accessible.role: Accessible.Button
                         Accessible.name: dateHeader.text + (lunarHeaderLabel.visible ? " " + lunarHeaderLabel.text : "")
-                        Accessible.onPressAction: calendarView.resetToToday()
-                        Keys.onReturnPressed: calendarView.resetToToday()
-                        Keys.onEnterPressed: calendarView.resetToToday()
-                        Keys.onSpacePressed: calendarView.resetToToday()
-                        onClicked: {
+                        function goToToday() {
                             if (!expandedRoot.calendarExpanded && expandedRoot.calendarCanExpand)
                                 expandedRoot.calendarExpanded = true;
                             calendarView.resetToToday();
                         }
+                        Accessible.onPressAction: goToToday()
+                        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) goToToday(); }
+                        Keys.onEnterPressed: event => { if (!event.isAutoRepeat) goToToday(); }
+                        Keys.onSpacePressed: event => { if (!event.isAutoRepeat) goToToday(); }
+                        onClicked: goToToday()
 
                         Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
@@ -438,13 +439,22 @@ FocusScope {
                     PlasmaComponents.Label {
                         objectName: "wmFocusDuration"
                         visible: !focusRow.running
-                        Layout.preferredWidth: 76
+                        id: focusDurationLabel
+                        Layout.minimumWidth: 0
+                        Layout.preferredWidth: Math.max(76, implicitWidth)
+                        Layout.maximumWidth: Math.max(0, focusRow.width - 52 - 4 * focusRow.spacing - focusButton.Layout.preferredWidth)
                         horizontalAlignment: Text.AlignHCenter
+                        elide: Text.ElideRight
                         textFormat: Text.PlainText
                         text: i18n("%1 mins", expandedRoot.focusSession ? expandedRoot.focusSession.durationMinutes : 30)
                         color: palette.text
                         font.pixelSize: 13
                         font.features: { "tnum": 1 }
+                        HoverHandler { id: focusDurationHover }
+                        PlasmaComponents.ToolTip {
+                            visible: focusDurationHover.hovered && focusDurationLabel.truncated
+                            text: focusDurationLabel.text
+                        }
                     }
                     FlyoutButton {
                         objectName: "wmFocusIncrease"
@@ -465,6 +475,7 @@ FocusScope {
                         objectName: "wmFocusRunningLabel"
                         visible: focusRow.running
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         text: i18n("Focusing") + "  " + (expandedRoot.focusSession?.countdown ?? "")
                         color: palette.text
                         font.pixelSize: 14
@@ -481,17 +492,23 @@ FocusScope {
                     Item { Layout.fillWidth: !focusRow.running; visible: !focusRow.running }
 
                     FlyoutButton {
+                        id: focusButton
                         objectName: "wmFocusButton"
                         enabled: !!expandedRoot.focusSession && (focusRow.running || expandedRoot.focusSession.canStart)
                         Layout.alignment: Qt.AlignVCenter
-                        Layout.preferredWidth: implicitWidth
-                        Layout.maximumWidth: implicitWidth
+                        Layout.minimumWidth: 0
+                        Layout.preferredWidth: Math.min(implicitWidth, Math.max(0, focusRow.width * 0.48))
+                        Layout.maximumWidth: Layout.preferredWidth
                         Layout.preferredHeight: 26
                         Layout.minimumHeight: Layout.preferredHeight
                         Layout.maximumHeight: Layout.preferredHeight
                         text: focusRow.running ? i18n("End session") : i18n("Focus")
                         nativeIconName: focusRow.running ? "media-playback-stop" : "media-playback-start"
                         Accessible.description: !enabled ? i18n("Notification service not available") : text
+                        PlasmaComponents.ToolTip {
+                            visible: focusButton.hovered && focusButton.textTruncated
+                            text: focusButton.text
+                        }
                         onClicked: {
                             if (focusRow.running)
                                 expandedRoot.focusSession.stop();

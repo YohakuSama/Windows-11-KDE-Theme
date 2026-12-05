@@ -74,7 +74,7 @@ Item {
         }
     }
     // A mapped popup must not retain the focus group of a replaced host.
-    onPopupCoordinatorChanged: if (root && root.visible) root.closeMenu()
+    onPopupCoordinatorChanged: closePopup()
     Connections {
         target: main.panelContainment
         ignoreUnknownSignals: true
@@ -84,6 +84,8 @@ Item {
     function closePopup() {
         if (root && root.visible)
             root.closeMenu();
+        if (quickLinksDialog && quickLinksDialog.visible)
+            quickLinksDialog.visible = false;
     }
     readonly property bool menuShown: root.visible && root.taskbarSearchAnchor === null
     readonly property bool searchShown: root.visible && root.searching
@@ -103,7 +105,7 @@ Item {
         : (panelGeometry.height || startButton?.height || 0))
     // Legacy Dialog does not track every panel move while mapped. Dismiss
     // safely during reconfiguration; the next open uses the new anchor.
-    onPanelGeometryChanged: if (root && root.visible) root.closeMenu()
+    onPanelGeometryChanged: closePopup()
 
     // Native Plasma positions the popup relative to an Item in the panel's
     // window, including its real output and work area on Wayland and X11.
@@ -123,6 +125,8 @@ Item {
     }
 
     function toggleMenu(searchMode, searchAnchor, taskbarBox) {
+        if (quickLinksDialog.visible)
+            quickLinksDialog.visible = false;
         if (root.visible) {
             if (!searchMode && root.taskbarSearchAnchor !== null) {
                 root.refreshApplicationModels();
@@ -147,6 +151,7 @@ Item {
         updatePopupAnchor();
         if (popupCoordinator)
             popupCoordinator.prepareShellPopup("start", root);
+        root.applyDialogSlide();
         root.applyDialogBlur();
         root.visible = true;
         root.requestActivate();
@@ -186,6 +191,127 @@ Item {
         targetAnchor.height = startButton.height;
         if (root.visualParent !== targetAnchor) {
             root.visualParent = targetAnchor;
+        }
+    }
+
+    // Win+X and the Start button context entry share one small native popup.
+    // Only installed, unprivileged system tools are offered.
+    function toggleQuickLinks() {
+        if (quickLinksDialog.visible) {
+            quickLinksDialog.dismiss();
+            return;
+        }
+        if (!startButton || !quickLinksAnchor.Window.window || !quickLinksAnchor.visible
+            || startButton.width <= 0 || startButton.height <= 0)
+            return;
+        const entries = [
+            { text: i18n("Software Center"), icon: "system-software-install", command: "plasma-discover" },
+            { text: i18n("Power Management"), icon: "preferences-system-power-management", command: "systemsettings kcm_powerdevilprofilesconfig" },
+            { text: i18n("System Information"), icon: "computer", command: "kinfocenter" },
+            { text: i18n("System Monitor"), icon: "utilities-system-monitor", command: "plasma-systemmonitor" },
+            { text: i18n("Settings"), icon: "preferences-system", command: "systemsettings" },
+            { text: i18n("File Manager"), icon: "system-file-manager", command: "dolphin" },
+            { text: i18n("Terminal"), icon: "utilities-terminal", command: "konsole" },
+            { text: i18n("Search"), icon: "edit-find", command: "", search: true }
+        ].filter(entry => entry.search || StandardPaths.findExecutable(entry.command.split(" ")[0]).toString().length > 0);
+        quickLinksList.model = entries;
+        if (root.visible)
+            root.closeMenu();
+        const edge = Plasmoid.location === PlasmaCore.Types.BottomEdge ? "bottom"
+            : Plasmoid.location === PlasmaCore.Types.TopEdge ? "top"
+            : Plasmoid.location === PlasmaCore.Types.LeftEdge ? "left"
+            : Plasmoid.location === PlasmaCore.Types.RightEdge ? "right" : "";
+        const pos = startButton.mapToGlobal(0, 0);
+        const offset = PopupGeometry.normalOffset(edge, panelGeometry,
+            {x: pos.x, y: pos.y, width: startButton.width, height: startButton.height});
+        quickLinksAnchor.x = offset.x;
+        quickLinksAnchor.y = offset.y;
+        quickLinksAnchor.width = startButton.width;
+        quickLinksAnchor.height = startButton.height;
+        if (!verticalPanel) {
+            const extent = quickLinksList.implicitWidth + quickLinksDialog.margins.left + quickLinksDialog.margins.right;
+            quickLinksAnchor.width = extent;
+            if (Qt.application.layoutDirection === Qt.RightToLeft)
+                quickLinksAnchor.x += startButton.width - extent;
+        }
+        if (popupCoordinator)
+            popupCoordinator.prepareShellPopup("start", quickLinksDialog);
+        quickLinksDialog.visible = true;
+        quickLinksDialog.requestActivate();
+        quickLinksList.currentIndex = 0;
+        quickLinksList.positionViewAtBeginning();
+        Qt.callLater(() => { if (quickLinksDialog.visible) quickLinksList.focusRow(); });
+    }
+
+    Item {
+        id: quickLinksAnchor
+    }
+
+    PlasmaCore.Dialog {
+        id: quickLinksDialog
+        objectName: "wmQuickLinksPopup"
+        type: PlasmaCore.Dialog.AppletPopup
+        flags: Qt.Dialog
+        visualParent: quickLinksAnchor
+        location: Plasmoid.location
+        floating: PopupGeometry.popupGap()
+        backgroundHints: root.backgroundHints
+        visible: false
+        hideOnWindowDeactivate: !main.popupCoordinator
+        function closeCoordinatedPopup() { visible = false; }
+        function dismiss() {
+            visible = false;
+            if (main.popupCoordinator)
+                main.popupCoordinator.restoreShellPopupFocus();
+        }
+
+        ListView {
+            id: quickLinksList
+            clip: true
+            LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+            LayoutMirroring.childrenInherit: true
+            model: []
+            readonly property int rowHeight: StartMetrics.menuRowExtent(quickLinksMetrics.height)
+            implicitWidth: Math.max(1, Math.min(
+                main.effectiveScreenGeometry.width - (main.verticalPanel ? main.panelExtent : 0) - 32,
+                Math.max(232, ...model.map(entry => Math.ceil(quickLinksMetrics.advanceWidth(entry.text)) + 64))))
+            implicitHeight: Math.max(1, Math.min(count * rowHeight,
+                main.effectiveScreenGeometry.height - (main.verticalPanel ? 0 : main.panelExtent) - 32))
+            Layout.minimumWidth: implicitWidth
+            Layout.maximumWidth: implicitWidth
+            Layout.minimumHeight: implicitHeight
+            Layout.maximumHeight: implicitHeight
+            FontMetrics { id: quickLinksMetrics; font: Kirigami.Theme.defaultFont }
+            function focusRow() {
+                if (currentItem)
+                    currentItem.forceActiveFocus();
+                else
+                    forceActiveFocus();
+            }
+            function moveRow(direction) {
+                if (count <= 0) return;
+                currentIndex = (currentIndex + direction + count) % count;
+                positionViewAtIndex(currentIndex, ListView.Contain);
+                focusRow();
+            }
+            Keys.onEscapePressed: quickLinksDialog.dismiss()
+            delegate: PowerOption {
+                required property var modelData
+                required property int index
+                width: quickLinksList.width
+                iconSource: modelData.icon
+                label: modelData.text
+                onNavigationRequested: direction => quickLinksList.moveRow(direction)
+                onActivated: {
+                    const entry = modelData;
+                    quickLinksDialog.visible = false;
+                    if (entry.search) {
+                        main.openSearch(null, false);
+                    } else {
+                        commandSource.exec(entry.command);
+                    }
+                }
+            }
         }
     }
 
@@ -269,16 +395,19 @@ Item {
         function applyDialogBlur() {
             if (!main.splitBlurProvider)
                 return;
-            applyDialogSlide();
             main.splitBlurProvider.setSplitPopupBlur(
                 rootItem, dialogBlurSurface, dialogBlurSurface, 8,
                 root.backgroundHints !== PlasmaCore.Dialog.SolidBackground);
         }
 
         function scheduleDialogBlur() {
-            if (main.splitBlurProvider) {
+            if (visible && main.splitBlurProvider)
+                Qt.callLater(applyVisibleDialogBlur);
+        }
+
+        function applyVisibleDialogBlur() {
+            if (visible)
                 applyDialogBlur();
-            }
         }
 
         property bool searching: false
@@ -343,6 +472,7 @@ Item {
                 sharedContextMenu.close();
                 powerMenu.close();
             } else {
+                applyDialogSlide();
                 scheduleDialogBlur();
             }
         }

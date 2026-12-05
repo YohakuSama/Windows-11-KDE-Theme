@@ -337,7 +337,7 @@ ColumnLayout {
                     icon.width: 16
                     icon.height: 16
                     enabled: !!page.historyController && card.itemUuid.length > 0
-                    onClicked: actions.opened ? actions.close() : actions.open()
+                    onClicked: actions.visible ? actions.close() : actions.open()
                     QQC2.Menu {
                         id: actions
                         objectName: "wmClipboardActions"
@@ -349,7 +349,9 @@ ColumnLayout {
                         popupType: QQC2.Popup.Item
                         x: moreButton.LayoutMirroring.enabled ? 0 : moreButton.width - width
                         y: moreButton.height + 4
-                        closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
+                        modal: true
+                        dim: false
+                        closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnReleaseOutside
                         NativeMenuItem {
                             objectName: "wmClipboardDelete"
                             text: i18n("Delete")

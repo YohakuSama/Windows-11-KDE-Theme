@@ -383,5 +383,12 @@
   "item:inmenu opens submenu\u0004More": "Дополнительно",
   "Additional calendar:": "Дополнительный календарь:",
   "Chinese lunar calendar": "Китайский лунный календарь",
-  "Gregorian calendar only": "Только григорианский календарь"
+  "Gregorian calendar only": "Только григорианский календарь",
+  "Software Center": "Центр приложений",
+  "Power Management": "Управление питанием",
+  "System Information": "Сведения о системе",
+  "System Monitor": "Системный монитор",
+  "File Manager": "Файловый менеджер",
+  "Terminal": "Терминал",
+  "Quick links": "Быстрые ссылки"
 }

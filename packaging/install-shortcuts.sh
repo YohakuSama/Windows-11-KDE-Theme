@@ -57,5 +57,8 @@ python3 "$SRC_DIR/scripts/windows-shortcuts.py" clipboard-apply \
 step "Win+R: Windows Modern Run"
 python3 "$SRC_DIR/scripts/windows-shortcuts.py" run-apply \
     || warn "Run shortcut could not be migrated."
+step "Win+X/Win+Z: Windows Modern shell shortcuts"
+python3 "$SRC_DIR/scripts/windows-shortcuts.py" shell-extras-apply \
+    || warn "Win+X/Win+Z shortcuts could not be bound."
 
 info "Windows shortcuts installed."

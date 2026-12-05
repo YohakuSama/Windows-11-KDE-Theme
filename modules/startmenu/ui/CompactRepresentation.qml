@@ -225,8 +225,11 @@ Item {
 
         anchors.fill: parent
         hoverEnabled: true
+        acceptedButtons: root.inPanel && !(Plasmoid.containment?.corona?.editMode ?? false)
+            ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
 
-        onPressed: {
+        onPressed: mouse => {
+            if (mouse.button === Qt.RightButton) return;
             if (root.focus)
                 root.focus = false;
             if (root.useDefaultLogo) {
@@ -247,7 +250,8 @@ Item {
                 settleMotion.restart();
             }
         }
-        onReleased: {
+        onReleased: mouse => {
+            if (mouse.button === Qt.RightButton) return;
             if (root.useDefaultLogo) {
                 if (containsMouse) startLogo.releaseWithSpring();
                 else startLogo.cancelPress();
@@ -257,7 +261,13 @@ Item {
                 else settleMotion.restart();
             }
         }
-        onClicked: root.activateStart(true)
+        onClicked: mouse => {
+            if (mouse.button === Qt.RightButton) {
+                if (root.dashWindow) root.dashWindow.toggleQuickLinks();
+            } else {
+                root.activateStart(true);
+            }
+        }
 
         PlasmaCore.ToolTipArea {
             anchors.fill: parent

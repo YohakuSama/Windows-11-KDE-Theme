@@ -839,6 +839,7 @@ apply_live_shell_shortcuts() {
     fi
     python3 -I "$SCRIPTS_DIR/windows-shortcuts.py" clipboard-apply >/dev/null || warn "Win+V shortcut could not be migrated."
     python3 -I "$SCRIPTS_DIR/windows-shortcuts.py" run-apply >/dev/null || warn "Win+R shortcut could not be migrated."
+    python3 -I "$SCRIPTS_DIR/windows-shortcuts.py" shell-extras-apply >/dev/null || warn "Win+X/Win+Z shortcuts could not be bound."
 }
 
 write_user_state() {

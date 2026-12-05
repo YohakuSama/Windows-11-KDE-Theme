@@ -125,6 +125,15 @@ Item {
             settle();
         }
 
+        function test_selectionPreservesCalendarDelegates() {
+            const cells = days();
+            const next = Calendar.dateAfterDays(view.today, 1);
+            view.selectDate(next);
+            tryVerify(() => days().some(cell => cell.dayData.day === next.getDate() && cell.dayData.isCurrentMonth && cell.dayData.isSelected));
+            compare(days()[0], cells[0]);
+            view.resetToToday();
+        }
+
         function test_sameDayTimeChangePreservesGrid() {
             const original = root.currentTime;
             const cells = days();
