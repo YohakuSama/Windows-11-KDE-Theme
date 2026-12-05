@@ -79,6 +79,16 @@ TestCase {
             locate, false), "/tmp/app.png");
     }
 
+    function test_declaredIconRemainsWhenPrivateRoleAlsoExists() {
+        const relative = "windows-modern/native-assets/icons/actions/utilities-terminal-symbolic.svg";
+        const locate = path => path === relative ? "/usr/share/" + relative : "";
+        const entry = {favoriteId: "org.example.editor.desktop", decoration: "utilities-terminal-symbolic"};
+        compare(Tools.applicationIconSource(entry, locate, false), entry.decoration);
+        const pixmap = {name: ""};
+        verify(Tools.applicationIconSource({favoriteId: "org.example.custom.desktop",
+            decoration: pixmap}, locate, false) === pixmap);
+    }
+
     function test_privateIconFallbackCachesAndInvalidates() {
         const relative = "windows-modern/native-assets/icons/apps/org.kde.kdebugsettings.svg";
         const entry = {favoriteId: "org.kde.kdebugsettings.desktop", decoration: {name: ""}};

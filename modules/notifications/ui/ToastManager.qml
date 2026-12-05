@@ -37,6 +37,8 @@ Item {
     readonly property bool flyoutOpen: clockApplet.flyoutOpen
     readonly property var splitBlurProvider: clockApplet.splitBlurProvider
     readonly property bool allowSplitAcrylic: clockApplet.allowSplitAcrylic
+    readonly property int visibleToastLimit: 3
+    readonly property bool queueWaiting: popupModel.count > visibleToastLimit
 
     Win11Palette { id: palette }
 
@@ -120,17 +122,16 @@ Item {
 
     NotificationManager.Notifications {
         id: popupModel
-        limit: 3
+        // Keep waiting notifications in the model; only load three visual cards.
+        limit: 0
         showExpired: false
         showDismissed: false
         showNotifications: toastHost.ownsPresenter && toastHost.clockApplet.notificationsAvailable
         showJobs: toastHost.ownsPresenter && toastHost.settings.jobsInNotifications
         showAddedDuringInhibition: false
         ignoreBlacklistDuringInhibition: false
-        sortMode: NotificationManager.Notifications.SortByTypeAndUrgency
-        // Keep the oldest eligible notifications at the head of the capped
-        // model. This makes the three visible toast slots a FIFO queue instead
-        // of evicting earlier notifications whenever a burst arrives.
+        sortMode: NotificationManager.Notifications.SortByDate
+        // Sort by creation time, not urgency buckets, so waiting cards are FIFO.
         sortOrder: Qt.AscendingOrder
         groupMode: NotificationManager.Notifications.GroupDisabled
         window: toastHost.anchorItem ? toastHost.anchorItem.Window.window : null
@@ -180,6 +181,21 @@ Item {
         && toastHost.anchorItem.width > 0 && toastHost.anchorItem.height > 0
         && popupModel.count > 0
 
+    // KDE restarts its native timeout when a notification is replaced.
+    // Stop it for queued rows as well as visible rows.
+    Connections {
+        target: popupModel
+        function onDataChanged(topLeft, bottomRight, roles) {
+            if (roles && roles.length && !roles.includes(NotificationManager.Notifications.TimeoutRole))
+                return;
+            for (let row = topLeft.row; row <= bottomRight.row; ++row) {
+                const idx = popupModel.index(row, 0);
+                if (idx.valid)
+                    popupModel.stopTimeout(idx);
+            }
+        }
+    }
+
     property bool toastAcrylic: false
     onAllowSplitAcrylicChanged: Qt.callLater(toastHost.applyToastEffects)
     Connections {
@@ -217,8 +233,8 @@ Item {
             return;
         }
         const surfaces = [];
-        for (let i = 0; i < toastRepeater.count; ++i) {
-            const item = toastRepeater.itemAt(i);
+        for (let i = 0; i < Math.min(toastRepeater.count, toastHost.visibleToastLimit); ++i) {
+            const item = toastRepeater.itemAt(i)?.item;
             if (item && item.cardSurfaceItem)
                 surfaces.push(item.cardSurfaceItem);
         }
@@ -240,8 +256,8 @@ Item {
     }
 
     function pauseToastTimers() {
-        for (let i = 0; i < toastRepeater.count; ++i) {
-            const card = toastRepeater.itemAt(i);
+        for (let i = 0; i < Math.min(toastRepeater.count, toastHost.visibleToastLimit); ++i) {
+            const card = toastRepeater.itemAt(i)?.item;
             if (card)
                 card.pauseExpireTimer();
         }
@@ -250,8 +266,8 @@ Item {
     function resumeToastTimers() {
         if (!toastDialog.visible || !toastHost.shouldShowDialog)
             return;
-        for (let i = 0; i < toastRepeater.count; ++i) {
-            const card = toastRepeater.itemAt(i);
+        for (let i = 0; i < Math.min(toastRepeater.count, toastHost.visibleToastLimit); ++i) {
+            const card = toastRepeater.itemAt(i)?.item;
             if (card)
                 card.presentToast();
         }
@@ -356,8 +372,13 @@ Item {
                 }
                 onSettingsOpened: {
                     toastHost.wantsKeyboardFocus = false;
-                    for (let r = popupModel.count - 1; r >= 0; --r) {
-                        popupModel.expire(popupModel.index(r, 0));
+                    for (let r = Math.min(popupModel.count, toastHost.visibleToastLimit) - 1; r >= 0; --r) {
+                        const card = toastRepeater.itemAt(r)?.item;
+                        const idx = popupModel.index(r, 0);
+                        if (card && card.persistentPopup)
+                            popupModel.setData(idx, true, NotificationManager.Notifications.DismissedRole);
+                        else
+                            popupModel.expire(idx);
                     }
                     toastDialog.visible = false;
                 }
@@ -373,17 +394,38 @@ Item {
                 Repeater {
                     id: toastRepeater
                     model: popupModel
-                    onItemAdded: Qt.callLater(toastHost.syncToastDialog)
+                    onItemAdded: (index, item) => {
+                        const idx = popupModel.index(index, 0);
+                        if (idx.valid)
+                            popupModel.stopTimeout(idx);
+                        if (index < toastHost.visibleToastLimit)
+                            Qt.callLater(toastHost.syncToastDialog);
+                    }
                     onItemRemoved: Qt.callLater(toastHost.applyToastEffects)
 
-                    delegate: Item {
-                        id: toastCard
+                    delegate: Loader {
+                        id: slot
                         required property int index
                         required property var model
+                        active: index < toastHost.visibleToastLimit
+                        visible: active
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: item ? item.implicitHeight : 0
+                        onLoaded: Qt.callLater(toastHost.syncToastDialog)
+
+                        sourceComponent: Item {
+                        id: toastCard
+                        readonly property int index: slot.index
+                        readonly property var model: slot.model
                         readonly property alias cardSurfaceItem: surface
                         readonly property bool isJob: model.type === NotificationManager.Notifications.JobType
                         readonly property bool runningJob: isJob && model.jobState !== NotificationManager.Notifications.JobStateStopped
                         readonly property var notificationId: model.id
+                        readonly property bool persistentPopup: NotificationPresentation.persistentToast(
+                            runningJob, model.resident, model.timeout)
+                        readonly property bool needsQueueSlot: persistentPopup && toastHost.queueWaiting
+                        onNeedsQueueSlotChanged: if (expireTimer && cardHover && replyField) restartExpireTimer()
+                        onPersistentPopupChanged: if (expireTimer && cardHover && replyField) restartExpireTimer()
                         readonly property string senderDisplayName: toastHost.displaySenderName(
                             model.applicationName, model.applicationIconName)
                         readonly property string distinctIconName: toastHost.distinctNotificationIcon(
@@ -492,7 +534,8 @@ Item {
                             if (!NotificationPresentation.shouldRunToastTimer(
                                     toastDialog.visible, toastHost.shouldShowDialog,
                                     runningJob, model.resident, rawTimeout,
-                                    cardHover.hovered, menuOpenForThis, replyField.activeFocus)) {
+                                    cardHover.hovered, menuOpenForThis, replyField.activeFocus,
+                                    toastHost.queueWaiting)) {
                                 expireTimer.stop();
                                 return;
                             }
@@ -512,11 +555,12 @@ Item {
                             if (!NotificationPresentation.shouldRunToastTimer(
                                     toastDialog.visible, toastHost.shouldShowDialog,
                                     runningJob, model.resident, rawTimeout,
-                                    cardHover.hovered, menuOpenForThis, replyField.activeFocus)) {
+                                    cardHover.hovered, menuOpenForThis, replyField.activeFocus,
+                                    toastHost.queueWaiting)) {
                                 expireTimer.stop();
                                 return;
                             }
-                            const duration = rawTimeout > 0
+                            const duration = !persistentPopup && rawTimeout > 0
                                 ? rawTimeout : Math.max(3000, Number(toastHost.settings.popupTimeout) || 5000);
                             remainingToastTime = duration;
                             expireDeadline = Date.now() + duration;
@@ -526,6 +570,7 @@ Item {
 
                         Component.onCompleted: syncLifecycle()
                         onNotificationIdChanged: {
+                            if (expireTimer) expireTimer.stop();
                             bodyExpanded = false;
                             swipeOffset = 0;
                             swipingOut = false;
@@ -544,7 +589,14 @@ Item {
                                 if (!toastDialog.visible || !toastHost.shouldShowDialog)
                                     return;
                                 if (toastCard.index >= 0 && toastCard.index < popupModel.count) {
-                                    popupModel.expire(popupModel.index(toastCard.index, 0));
+                                    const idx = popupModel.index(toastCard.index, 0);
+                                    if (toastCard.persistentPopup) {
+                                        // Free a slot without expiring the notification or cancelling a job.
+                                        if (toastHost.queueWaiting)
+                                            popupModel.setData(idx, true, NotificationManager.Notifications.DismissedRole);
+                                    } else {
+                                        popupModel.expire(idx);
+                                    }
                                 }
                             }
                         }
@@ -928,7 +980,10 @@ Item {
                                         Layout.fillWidth: true
                                         Layout.minimumHeight: ControlMetrics.menuItemMinimumHeight
                                         placeholderText: toastCard.model.replyPlaceholderText || i18n("Reply")
-                                        onPressed: toastHost.wantsKeyboardFocus = true
+                                        onPressed: {
+                                            toastHost.wantsKeyboardFocus = true;
+                                            forceActiveFocus();
+                                        }
                                         onActiveFocusChanged: {
                                             if (!activeFocus) toastHost.wantsKeyboardFocus = false;
                                             toastCard.restartExpireTimer();
@@ -944,6 +999,7 @@ Item {
                                     }
                                 }
                             }
+                        }
                         }
                     }
                 }

@@ -90,9 +90,16 @@ Item {
             Metrics.accountMenuMaximumWidth,
             Math.max(Metrics.shutdownMenuMinimumWidth, ...visibleOptions.map(option =>
                 footerMetrics.advanceWidth(option.label) + Metrics.shutdownMenuTextWidthPadding))))
-        height: Math.min(visibleOptions.reduce((sum, option) => sum + option.height, 0)
+        property rect anchorRect: Qt.rect(0, 0, 0, 0)
+        readonly property real naturalHeight: visibleOptions.reduce((sum, option) => sum + option.height, 0)
             + (!root.accountMode && !root.hasAnyPowerOption ? noOptionsLabel.implicitHeight : 0)
-            + 2 * Metrics.menuInset, Math.max(0, root.height - 2 * Metrics.popupEdgeInset))
+            + 2 * Metrics.menuInset
+        readonly property var placement: FooterNavigation.popupPosition(anchorRect, root.width,
+            root.height, width, naturalHeight, Metrics.shutdownMenuAnchorGap, Metrics.popupEdgeInset,
+            root.accountMode !== (root.visualParent ? root.visualParent.LayoutMirroring.enabled : false))
+        x: placement.x
+        y: placement.y
+        height: placement.height
 
         // Like ViewModeMenu and ContextMenu, use the elevated WinUI surface
         // over the parent's existing Acrylic. Do not expose unblurred rows
@@ -276,14 +283,10 @@ Item {
         const topLeft = root.visualParent.mapToItem(root, 0, 0);
         const bottomRight = root.visualParent.mapToItem(root,
             root.visualParent.width, root.visualParent.height);
-        const anchor = Qt.rect(topLeft.x, topLeft.y,
+        popup.anchorRect = Qt.rect(topLeft.x, topLeft.y,
             bottomRight.x - topLeft.x, bottomRight.y - topLeft.y);
-        const pos = FooterNavigation.popupPosition(anchor, root.width, root.height,
-            popup.width, popup.height, Metrics.shutdownMenuAnchorGap, Metrics.popupEdgeInset,
-            root.accountMode !== root.visualParent.LayoutMirroring.enabled);
-        popup.x = pos.x;
-        popup.y = pos.y;
-        popup.open();
+        if (popup.height > 2 * Metrics.menuInset)
+            popup.open();
     }
 
     function close() {

@@ -25,7 +25,8 @@ TestCase {
                         width: 40, height: 32};
         const p = FooterNavigation.popupPosition(anchor, data.w, data.h,
             168, 120, gap, edge, alignLeft);
-        compare(p.y + 120, anchor.y - gap);
+        compare(p.height, 120);
+        compare(p.y + p.height, anchor.y - gap);
         compare(alignLeft ? p.x : p.x + 168, alignLeft ? anchor.x : anchor.x + anchor.width);
         verify(p.x >= edge && p.x + 168 <= data.w - edge);
         verify(p.y >= edge && p.y + 120 <= data.h - edge);
@@ -38,7 +39,13 @@ TestCase {
         compare(p.y, 42);
         const cramped = FooterNavigation.popupPosition({x: 8, y: 30, width: 40, height: 24},
             200, 150, 168, 120, 8, 8, true);
-        compare(cramped.y, 8);
+        compare(cramped.y, 62);
+        compare(cramped.height, 80);
+        const above = FooterNavigation.popupPosition({x: 8, y: 102, width: 40, height: 32},
+            200, 150, 168, 120, 8, 8, true);
+        compare(above.y, 8);
+        compare(above.height, 86);
+        compare(above.y + above.height, 102 - 8);
     }
 
     function test_nextEnabledIndex_data() {

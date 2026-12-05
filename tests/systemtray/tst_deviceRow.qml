@@ -35,6 +35,8 @@ Item {
 
         function init() {
             mockActions.requested = "";
+            mockActions.defaultActionName = "MountAndOpen";
+            mockActions.defaultActionIcon = "media-eject";
             row.present = true;
             row.busy = false;
             row.expanded = false;
@@ -64,6 +66,20 @@ Item {
             tryVerify(() => button && button.visible && button.enabled);
             mouseClick(button, button.width / 2, button.height / 2);
             compare(mockActions.requested, "MountAndOpen");
+        }
+
+        function test_defaultActionIconUsesSamePolicy() {
+            const button = findChild(row, "wmDeviceDefaultAction");
+            const glyph = findChild(button, "wmNativeButtonGlyph");
+            verify(glyph);
+            mockActions.defaultActionName = "Check";
+            mockActions.defaultActionIcon = "tools-wizard";
+            tryCompare(glyph, "roleName", "edit-find-symbolic");
+            tryVerify(() => glyph.visible && glyph.valid && glyph.paintedWidth > 0);
+            mockActions.defaultActionName = "third-party.desktop";
+            mockActions.defaultActionIcon = "document-open-folder";
+            tryCompare(glyph, "roleName", "document-open-folder");
+            tryVerify(() => glyph.visible && glyph.valid && glyph.paintedWidth > 0);
         }
 
         function test_moreActionsUseNativeDispatcher() {
@@ -106,7 +122,7 @@ Item {
             const ag = findChild(a, "wmNativeButtonGlyph");
             const bg = findChild(b, "wmNativeButtonGlyph");
             verify(ag && bg && ag.visible && bg.visible);
-            verify(String(bg.source).length > 0);
+            tryVerify(() => ag.valid && bg.valid && ag.paintedWidth > 0 && bg.paintedWidth > 0);
             compare(al.horizontalAlignment, bl.horizontalAlignment);
             tryVerify(() => Math.abs(al.mapToItem(a, 0, 0).x - bl.mapToItem(b, 0, 0).x) <= 1);
             mockActions.remove(1);

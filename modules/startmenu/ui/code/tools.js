@@ -197,16 +197,13 @@ function applicationIconSource(entry, locate, dark) {
         if (native) return native;
     }
     const fallback = entryFallbackIcon(entry);
+    // Let Kirigami resolve the application's own declared icon using the
+    // system theme, including directories not covered by the direct lookup.
+    // A private alias existing on disk is not proof that this icon is missing.
+    if (name) return declared;
     if (fallback !== "application-x-executable" && fallback !== "text-plain")
         return applicationFallbackSource(entry, locate);
-
-    if (!id && declared) return declared;
-    // A private alias is a shell/control resource, not the identity of an
-    // arbitrary KDE application. Use it only for the explicit allowlist or
-    // a verified missing-app fallback. Otherwise prefer a real app icon.
-    if (name && !privateApplicationIcon(name, locate))
-        return name;
-    return applicationFallbackSource(entry, locate);
+    return declared || applicationFallbackSource(entry, locate);
 }
 
 // Build the full context-menu action list for an app: the app's own

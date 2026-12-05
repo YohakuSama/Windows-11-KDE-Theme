@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
-"""Recover legacy layouts and fill verified native Konsole menu icon gaps."""
+"""Recover legacy application layouts without injecting menu overrides."""
 import argparse
 import hashlib
 import json
 import os
 from pathlib import Path
-import re
-import shutil
 import subprocess
 import xml.etree.ElementTree as ET
 
@@ -197,66 +195,9 @@ def apply():
         save(state)
         write(file, group, key, value)
 
-def supported_konsole():
-    """The stock 26.08 XML is identical to the reviewed 26.12.0 XML."""
-    executable = shutil.which("konsole")
-    if not executable:
-        return False
-    try:
-        result = subprocess.run([executable, "--version"], capture_output=True, text=True,
-                                env={**os.environ, "LC_ALL": "C"}, timeout=10, check=False)
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-    return result.returncode == 0 and bool(re.fullmatch(r"konsole 26\.(?:08\.[0-3]|12\.0)", result.stdout.strip(), re.IGNORECASE))
-
-
 def apply_native_menu_icons():
-    """Recover old layouts, then add icons to unmodified, matching XML."""
+    """Compatibility entry point: remove previous theme-owned menu overrides."""
     restore()
-    if not supported_konsole():
-        print("Keeping native Konsole menus: unsupported or unknown version.")
-        return
-    state = {"keys": {}, "files": {}}
-    for name in ("konsoleui.rc", "sessionui.rc"):
-        relative = "kxmlgui5/konsole/" + name
-        path = DATA / relative
-        if path.is_symlink() or not path.parent.resolve().is_relative_to(DATA.resolve()):
-            continue
-        try:
-            stock = source_file("config/kxmlgui5/konsole/stock-26.08-" + name).read_bytes()
-        except OSError:
-            print("Keeping native Konsole menu: missing verified stock XML:", name)
-            continue
-        old = path.read_bytes() if path.is_file() else None
-        # Do not touch a user-edited file, including customized toolbars.
-        if old is not None and old != stock:
-            continue
-        marker = b'<Menu name="view-split">'
-        if stock.count(marker) != 1:
-            continue
-        new = stock.replace(marker, b'<Menu name="view-split" icon="view-split-auto">', 1)
-        if name == "sessionui.rc":
-            # KXMLGUIFactory applies icon attributes to the existing QAction.
-            # Konsole deliberately leaves reset-font-size without an icon.
-            # Do not change its text, shortcut or callback.
-            if (stock.count(b'<Action name="reset-font-size"') != 1
-                    or b"<ActionProperties" in stock or stock.count(b"</gui>") != 1):
-                continue
-            new = new.replace(b"</gui>", b'    <ActionProperties>\n'
-                              b'        <Action name="reset-font-size" icon="view-refresh"/>\n'
-                              b'    </ActionProperties>\n</gui>', 1)
-        ET.fromstring(new)  # Validate XML before saving or writing.
-        state["files"][relative] = {"original": old.hex() if old is not None else None,
-                                    "applied": new.hex()}
-        save(state)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = path.with_name(path.name + ".windows-modern.tmp")
-        if temporary.is_symlink() or temporary.exists():
-            raise OSError("Refusing existing Konsole temporary file: " + str(temporary))
-        with temporary.open("xb") as output:
-            output.write(new)
-        temporary.replace(path)
-        print("Added verified native Konsole menu icons:", path)
 
 
 def restore():

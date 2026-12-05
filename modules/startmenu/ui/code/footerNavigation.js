@@ -15,15 +15,19 @@ function nextEnabledIndex(available, current, direction) {
 }
 
 // Account and power use the same placement in logical scene coordinates.
-// Prefer above the footer, then below if there is more space there, and
-// keep the final rectangle inside the Start surface.
+// Prefer above the footer, otherwise use the side with enough room.
+// Limit the scrollable menu to the chosen side instead of covering its anchor.
 function popupPosition(anchor, width, height, popupWidth, popupHeight, gap, edge, alignLeft) {
     const alignedX = alignLeft ? anchor.x : anchor.x + anchor.width - popupWidth;
-    const above = anchor.y - popupHeight - gap;
-    const below = anchor.y + anchor.height + gap;
-    const y = above >= edge || below + popupHeight > height - edge ? above : below;
+    const aboveSpace = Math.max(0, anchor.y - gap - edge);
+    const belowY = anchor.y + anchor.height + gap;
+    const belowSpace = Math.max(0, height - edge - belowY);
+    const above = aboveSpace >= popupHeight
+        || (belowSpace < popupHeight && aboveSpace >= belowSpace);
+    const menuHeight = Math.max(0, Math.min(popupHeight, above ? aboveSpace : belowSpace));
     return {
         x: Math.max(edge, Math.min(alignedX, width - popupWidth - edge)),
-        y: Math.max(edge, Math.min(y, height - popupHeight - edge))
+        y: above ? anchor.y - gap - menuHeight : belowY,
+        height: menuHeight
     };
 }

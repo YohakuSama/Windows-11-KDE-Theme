@@ -131,7 +131,8 @@ Rectangle {
                 contentItem: NativeButtonContent {
                     id: defaultActionPaint
                     button: defaultAction
-                    roleName: row.actions?.defaultActionIcon || ""
+                    roleName: row.actionIconRole(row.defaultName, row.actions?.defaultActionIcon || "")
+                    preserveActionIcon: true
                 }
                 PlasmaComponents3.ToolTip { text: defaultAction.text }
                 onClicked: row.triggerAction(row.defaultName)

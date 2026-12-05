@@ -47,6 +47,10 @@ TestCase {
             { tag: "persistent-notification", dialog:true, ready:true, job:false, resident:false, timeout:0, hover:false, menu:false, reply:false, expected:false },
             { tag: "running-job", dialog:true, ready:true, job:true, resident:false, timeout:-1, hover:false, menu:false, reply:false, expected:false },
             { tag: "resident-notification", dialog:true, ready:true, job:false, resident:true, timeout:-1, hover:false, menu:false, reply:false, expected:false },
+            { tag: "queued-behind-persistent", dialog:true, ready:true, job:false, resident:false, timeout:0, hover:false, menu:false, reply:false, waiting:true, expected:true },
+            { tag: "queued-behind-job", dialog:true, ready:true, job:true, resident:false, timeout:-1, hover:false, menu:false, reply:false, waiting:true, expected:true },
+            { tag: "queued-behind-resident", dialog:true, ready:true, job:false, resident:true, timeout:-1, hover:false, menu:false, reply:false, waiting:true, expected:true },
+            { tag: "queued-but-interacting", dialog:true, ready:true, job:true, resident:false, timeout:-1, hover:true, menu:false, reply:false, waiting:true, expected:false },
             { tag: "hovered-toast", dialog:true, ready:true, job:false, resident:false, timeout:-1, hover:true, menu:false, reply:false, expected:false },
             { tag: "open-action-menu", dialog:true, ready:true, job:false, resident:false, timeout:-1, hover:false, menu:true, reply:false, expected:false },
             { tag: "reply-focused", dialog:true, ready:true, job:false, resident:false, timeout:-1, hover:false, menu:false, reply:true, expected:false }
@@ -55,6 +59,6 @@ TestCase {
     function test_toastTimerPolicy(row) {
         compare(Policy.shouldRunToastTimer(
             row.dialog, row.ready, row.job, row.resident, row.timeout,
-            row.hover, row.menu, row.reply), row.expected);
+            row.hover, row.menu, row.reply, row.waiting), row.expected);
     }
 }

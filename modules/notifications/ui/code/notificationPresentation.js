@@ -22,10 +22,14 @@ function unregisterOwner(kind, instance, propertyName) {
         list[0][propertyName] = true;
 }
 
+function persistentToast(runningJob, resident, timeout) {
+    return !!runningJob || !!resident || Number(timeout) === 0;
+}
+
 function shouldRunToastTimer(dialogVisible, presenterReady, runningJob, resident,
-                              timeout, hovered, menuOpen, replyFocused) {
+                              timeout, hovered, menuOpen, replyFocused, queueWaiting) {
     return !!dialogVisible && !!presenterReady
-        && !runningJob && !resident && Number(timeout) !== 0
+        && (!persistentToast(runningJob, resident, timeout) || !!queueWaiting)
         && !hovered && !menuOpen && !replyFocused;
 }
 
