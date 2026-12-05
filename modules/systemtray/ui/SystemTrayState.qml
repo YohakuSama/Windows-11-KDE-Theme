@@ -33,6 +33,7 @@ QtObject {
     property bool overflowMode: false
     property bool quickSettingsRoute: false
     readonly property bool overflowOpen: expanded && overflowMode && !activeApplet
+    readonly property bool overflowSessionOpen: expanded && overflowMode
     readonly property bool quickSettingsOpen: expanded && !overflowMode && !activeApplet
     readonly property bool quickSettingsSessionOpen: quickSettingsOpen || (expanded && quickSettingsRoute)
 
@@ -54,7 +55,7 @@ QtObject {
 
     function toggleHome(overflow, wasOpen) {
         const close = wasOpen === undefined
-            ? (overflow ? overflowOpen : quickSettingsSessionOpen) : wasOpen;
+            ? (overflow ? overflowSessionOpen : quickSettingsSessionOpen) : wasOpen;
         if (close) {
             closePopup();
             return;

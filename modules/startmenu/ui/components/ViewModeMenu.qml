@@ -31,7 +31,8 @@ QQC2.Popup {
     height: Math.max(1, Math.min(
         parent ? parent.height - 2 * Metrics.popupEdgeInset : Metrics.viewModeMenuFallbackHeight,
         modes.length * rowExtent + 2 * Metrics.menuInset))
-    closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
+    // Match the footer popup: consume the complete outside click before dismissing.
+    closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnReleaseOutside
 
     function openAt(button) {
         if (!parent || !button || !button.visible) return;

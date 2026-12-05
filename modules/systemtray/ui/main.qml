@@ -233,7 +233,10 @@ ContainmentItem {
             target: applet
             function onExpandedChanged(expanded: bool) {
                 if (expanded) {
-                    systemTrayState.setActiveApplet(applet, row, "overflow")
+                    // Hidden status alone does not mean the user opened the grid.
+                    // A shortcut can activate an applet while the grid is closed.
+                    systemTrayState.setActiveApplet(applet, row,
+                        systemTrayState.overflowOpen ? "overflow" : "panel")
                 }
             }
         }
@@ -333,7 +336,7 @@ ContainmentItem {
             objectName: "wmQuickSettingsHighlight"
             anchors.fill: parent
             z: -1
-            visible: root.hoveredQuickSetting !== null || systemTrayState.quickSettingsOpen
+            visible: root.hoveredQuickSetting !== null || systemTrayState.quickSettingsSessionOpen
             readonly property var runs: {
                 const revision = tasksGrid.delegateRevision;
                 const cells = [];
@@ -360,7 +363,7 @@ ContainmentItem {
                     width: hoverRect.width
                     height: hoverRect.height
                     radius: ControlMetrics.controlCornerRadius
-                    readonly property bool isGroupActive: systemTrayState.quickSettingsOpen
+                    readonly property bool isGroupActive: systemTrayState.quickSettingsSessionOpen
                     readonly property bool isGroupHovered: root.hoveredQuickSetting !== null
                     readonly property bool isGroupPressed: root.pressedQuickSetting !== null
                     color: ControlMetrics.taskbarTileFill(

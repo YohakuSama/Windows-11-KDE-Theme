@@ -20,7 +20,7 @@ PlasmaCore.ToolTipArea {
     id: tooltip
 
     required property SystemTrayState trayState
-    active: !tooltip.trayState.overflowOpen
+    active: !tooltip.trayState.overflowSessionOpen
     signal resetHiddenSelectionRequested()
 
     readonly property int arrowAnimationDuration: Kirigami.Units.shortDuration > 0
@@ -49,7 +49,7 @@ PlasmaCore.ToolTipArea {
         }
     }
 
-    subText: tooltip.trayState.overflowOpen ? i18n("Close popup") : i18n("Show hidden icons")
+    subText: tooltip.trayState.overflowSessionOpen ? i18n("Close popup") : i18n("Show hidden icons")
 
     property bool wasExpanded
 
@@ -57,7 +57,7 @@ PlasmaCore.ToolTipArea {
         id: arrowTap
         onPressedChanged: {
             if (pressed) {
-                tooltip.wasExpanded = tooltip.trayState.overflowOpen;
+                tooltip.wasExpanded = tooltip.trayState.overflowSessionOpen;
             }
         }
         onTapped: (eventPoint, button) => {
@@ -71,7 +71,7 @@ PlasmaCore.ToolTipArea {
             tooltip.width, tooltip.height, tooltip.panelExtent, tooltip.vertical)
         readonly property bool darkPanel: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.textColor)
             === Kirigami.ColorUtils.Light
-        readonly property bool arrowActive: tooltip.trayState.overflowOpen
+        readonly property bool arrowActive: tooltip.trayState.overflowSessionOpen
         readonly property bool arrowHovered: arrowHover.hovered || tooltip.activeFocus
         x: hoverRect.x
         y: hoverRect.y
@@ -118,7 +118,7 @@ PlasmaCore.ToolTipArea {
                 easing.type: Easing.OutCubic
             }
         }
-        rotation: tooltip.trayState.overflowOpen ? 180 : 0
+        rotation: tooltip.trayState.overflowSessionOpen ? 180 : 0
         Behavior on rotation {
             RotationAnimation {
                 duration: tooltip.arrowAnimationDuration

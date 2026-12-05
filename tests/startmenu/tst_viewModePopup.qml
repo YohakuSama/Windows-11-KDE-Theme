@@ -30,6 +30,13 @@ Item {
             tryCompare(menu, "opened", false);
             compare(changed.count, 0);
         }
+        function test_sameAnchorClosesWithoutReopening() {
+            mouseClick(anchor);
+            tryCompare(menu, "opened", true);
+            mouseClick(anchor);
+            tryCompare(menu, "opened", false);
+            compare(changed.count, 0);
+        }
         function test_sameModeAndSelection() {
             menu.openAt(anchor);
             tryCompare(menu, "opened", true);

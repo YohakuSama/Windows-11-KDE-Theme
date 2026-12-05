@@ -43,6 +43,7 @@ Item {
             property bool quickSettingsRoute: false
             property Item activeApplet: null
             readonly property bool overflowOpen: expanded && overflowMode && !activeApplet
+            readonly property bool overflowSessionOpen: expanded && overflowMode
             readonly property bool quickSettingsOpen: expanded && !overflowMode && !activeApplet
             readonly property bool quickSettingsSessionOpen: quickSettingsOpen || (expanded && quickSettingsRoute)
             signal popupClosing()
@@ -55,6 +56,13 @@ Item {
                 }
             }
 
+            function openNativeHiddenApplet(applet) {
+                overflowMode = overflowOpen;
+                quickSettingsRoute = false;
+                activeApplet = applet;
+                expanded = true;
+            }
+
             function backFromApplet() {
                 if (!expanded || !activeApplet) return;
                 if (overflowMode || quickSettingsRoute)
@@ -65,7 +73,7 @@ Item {
 
             function toggleHome(overflow, wasOpen) {
                 const close = wasOpen === undefined
-                    ? (overflow ? overflowOpen : quickSettingsSessionOpen) : wasOpen;
+                    ? (overflow ? overflowSessionOpen : quickSettingsSessionOpen) : wasOpen;
                 if (close) {
                     expanded = false;
                     return;
@@ -112,9 +120,8 @@ Item {
         }
 
         function test_backKeepsOnlyTheActualParentRoute() {
-            // Direct tray/shortcut entry: no Quick Settings parent.
-            trayState.activeApplet = fakeHiddenApplet;
-            trayState.expanded = true;
+            // Hidden applet activated without an open overflow grid.
+            trayState.openNativeHiddenApplet(fakeHiddenApplet);
             tryCompare(root, "mainDialogVisible", true);
             trayState.backFromApplet();
             compare(root.mainDialogVisible, false);
@@ -136,12 +143,18 @@ Item {
             // Overflow icon: Back returns to the overflow grid.
             trayState.toggleHome(true);
             tryCompare(root, "overflowDialogVisible", true);
-            trayState.activeApplet = fakeHiddenApplet;
+            trayState.openNativeHiddenApplet(fakeHiddenApplet);
             tryCompare(root, "mainDialogVisible", true);
             trayState.backFromApplet();
             tryCompare(root, "overflowDialogVisible", true);
             compare(root.mainDialogVisible, false);
-            trayState.expanded = false;
+            trayState.openNativeHiddenApplet(fakeHiddenApplet);
+            tryCompare(root, "mainDialogVisible", true);
+            compare(trayState.overflowSessionOpen, true);
+            trayState.toggleHome(true);
+            compare(trayState.expanded, false);
+            compare(root.mainDialogVisible, false);
+            compare(root.overflowDialogVisible, false);
         }
 
         function test_quickSettingsAndOverflowToggleWithoutReferenceError() {

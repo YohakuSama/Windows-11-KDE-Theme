@@ -115,7 +115,7 @@ AbstractItem {
         }
     }
     textFormat: groupedQuickSettings ? Text.PlainText : (applet?.toolTipTextFormat ?? Text.AutoText)
-    active: groupedQuickSettings ? !plasmoidContainer.trayState.quickSettingsOpen && subText.length > 0
+    active: groupedQuickSettings ? !plasmoidContainer.trayState.quickSettingsSessionOpen && subText.length > 0
         : inVisibleLayout || (!!applet && plasmoidContainer.trayState.activeApplet !== applet
             && (mainText.length > 0 || subText.length > 0))
 
