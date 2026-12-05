@@ -28,7 +28,8 @@ ColumnLayout {
     Lib.ListRow {
         Layout.fillWidth: true
         selected: models.sourceAvailable
-        enabled: section.hasMultiple
+        interactive: section.hasMultiple
+        enabled: models.sourceAvailable || section.hasMultiple
         iconSource: models.sourceAvailable && !models.source.muted ? "microphone-sensitivity-high-symbolic" : "microphone-sensitivity-muted-symbolic"
         text: models.sourceAvailable ? models.source.description : i18n("No input device")
         trailing: section.hasMultiple ? arrowComponent : null

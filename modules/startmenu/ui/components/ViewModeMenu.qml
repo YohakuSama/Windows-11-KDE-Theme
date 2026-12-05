@@ -4,6 +4,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import "../code/startMenuMetrics.js" as Metrics
+import "../code/controlMetrics.js" as ControlMetrics
 
 QQC2.Popup {
     id: menu
@@ -36,7 +37,7 @@ QQC2.Popup {
 
     function openAt(button) {
         if (!parent || !button || !button.visible) return;
-        if (opened) {
+        if (visible) {
             close();
             return;
         }
@@ -76,6 +77,26 @@ QQC2.Popup {
     Connections {
         target: menu.anchorItem
         function onVisibleChanged() { if (!menu.anchorItem?.visible) menu.close(); }
+    }
+
+    // A view selection replaces the underlying scroller. Finish the menu
+    // immediately in that path so no old menu is composited over the new view.
+    // Ordinary open/dismiss still uses a short opacity transition.
+    enter: Transition {
+        NumberAnimation {
+            property: "opacity"
+            from: 0
+            to: 1
+            duration: Kirigami.Units.shortDuration > 0 ? ControlMetrics.controlFasterDuration : 0
+        }
+    }
+    exit: Transition {
+        NumberAnimation {
+            property: "opacity"
+            to: 0
+            duration: menu.pendingMode >= 0 || Kirigami.Units.shortDuration <= 0
+                ? 0 : ControlMetrics.controlFasterDuration
+        }
     }
 
     background: StartMenuBackground {}

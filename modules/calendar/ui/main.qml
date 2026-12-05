@@ -98,7 +98,14 @@ PlasmoidItem {
         || (notificationSettings.inhibitNotificationsWhenFullscreen && notificationSettings.fullscreenFocused)
 
     property bool ownsInhibitionSync: false
-    Component.onDestruction: NotificationPresentation.unregisterOwner("inhibition", root, "ownsInhibitionSync")
+    Component.onDestruction: {
+        // Removing the clock must not leave its focus-owned DND deadline
+        // active after the shared timer and taskbar suppression disappear.
+        // stop() restores only the inhibition still owned by this session.
+        if (focusSessionState?.running)
+            focusSessionState.stop();
+        NotificationPresentation.unregisterOwner("inhibition", root, "ownsInhibitionSync");
+    }
     function syncInhibition() {
         if (ownsInhibitionSync && notificationsAvailable)
             NotificationManager.Server.inhibited = computedInhibited;

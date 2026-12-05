@@ -782,5 +782,8 @@
   "action:inmenu\u0004On The Current Activity": "位于当前活动",
   "action:inmenu\u0004Re&size": "调整大小(&S)",
   "action:inmenu\u0004Show in &Activities": "在活动中显示(&A)",
-  "item:inmenu opens submenu\u0004More": "更多"
+  "item:inmenu opens submenu\u0004More": "更多",
+  "Additional calendar:": "附加日历：",
+  "Chinese lunar calendar": "中国农历",
+  "Gregorian calendar only": "仅公历"
 }

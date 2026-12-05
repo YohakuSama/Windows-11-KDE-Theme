@@ -39,6 +39,18 @@ Item {
             tryCompare(view, "eventsRevision", previous + 1);
         }
 
+        function test_regionalEventLabelsRefreshOnModelReset() {
+            const model = view.calendarBackend.daysModel;
+            const day = days().find(cell => cell.dayData.isToday);
+            verify(day);
+            model.events = [{title: "Holiday name", eventType: "Region holidays"}];
+            model.dataChanged();
+            tryCompare(day, "eventNames", "Region holidays: Holiday name");
+            model.events = [];
+            model.modelReset();
+            tryCompare(day, "eventNames", "");
+        }
+
         function findAll(item, predicate, out) {
             out = out || [];
             if (predicate(item)) {

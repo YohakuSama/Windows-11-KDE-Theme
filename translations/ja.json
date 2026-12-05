@@ -409,5 +409,8 @@
   "action:inmenu\u0004On The Current Activity": "現在のアクティビティで",
   "action:inmenu\u0004Re&size": "サイズ変更(&S)",
   "action:inmenu\u0004Show in &Activities": "アクティビティに表示(&A)",
-  "item:inmenu opens submenu\u0004More": "その他"
+  "item:inmenu opens submenu\u0004More": "その他",
+  "Additional calendar:": "追加のカレンダー:",
+  "Chinese lunar calendar": "中国の旧暦",
+  "Gregorian calendar only": "グレゴリオ暦のみ"
 }

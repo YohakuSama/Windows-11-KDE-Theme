@@ -33,13 +33,14 @@ FocusScope {
 
     readonly property var clockTimeLocale: Plasmoid.configuration.use24hFormat === 1
         ? Qt.locale("en_US") : Qt.locale()
-    // Match the translated UI language without changing LC_TIME.
+    // Display language and regional calendar policy are independent.
+    readonly property var regionalLocale: Qt.locale()
     readonly property var calendarLocale: Qt.locale(DateFormat.calendarLocaleName(
         i18nc("@info calendar display locale (translate to a Qt locale name)", "system"),
-        Qt.locale().name))
+        regionalLocale.name))
 
     readonly property bool showLunarHeader: LunarCalendar.isChineseLunarActive(
-        Plasmoid.configuration.alternateCalendar, calendarLocale.name)
+        Plasmoid.configuration.alternateCalendar, regionalLocale.name)
     readonly property string lunarDateSubtitle: showLunarHeader
         ? LunarCalendar.headerSubtitle(clockApplet.currentTime, calendarLocale.name)
         : ""
@@ -389,6 +390,7 @@ FocusScope {
                         objectName: "wmCalendarSection"
                         anchors.fill: parent
                         calendarLocale: expandedRoot.calendarLocale
+                        regionalLocale: expandedRoot.regionalLocale
                         applet: expandedRoot.clockApplet
                         focus: expandedRoot.calendarBodyShown
                         dayHeightLimit: Math.max(24, Math.min(expandedRoot.targetDayRowHeight, Math.floor(

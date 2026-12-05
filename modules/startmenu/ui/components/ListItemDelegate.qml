@@ -198,7 +198,7 @@ Item {
                 width: parent.width
                 horizontalAlignment: item.gridMode ? Text.AlignHCenter : (contentWrapper.mirroredRow ? Text.AlignRight : Text.AlignLeft)
                 maximumLineCount: item.gridMode && !item.newApplication ? 2 : 1
-                wrapMode: item.gridMode && !item.newApplication ? Text.Wrap : Text.NoWrap
+                wrapMode: item.gridMode && !item.newApplication ? Text.WordWrap : Text.NoWrap
                 elide: Text.ElideRight
                 color: Kirigami.Theme.textColor
                 font.pixelSize: item.gridMode ? Math.max(12, Kirigami.Theme.smallFont.pixelSize) : Math.max(12, Kirigami.Theme.defaultFont.pixelSize)

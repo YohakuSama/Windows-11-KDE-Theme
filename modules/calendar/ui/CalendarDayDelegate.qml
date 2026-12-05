@@ -27,19 +27,39 @@ MouseArea {
 
     readonly property bool showLunar: !!calendarController.showLunarCalendar
     readonly property var lunarInfo: showLunar
-        ? LunarCalendar.cellSubtitle(dayData.date, calendarController.calendarLocale.name)
+        ? LunarCalendar.cellSubtitle(dayData.date, calendarController.calendarLocale.name,
+            calendarController.regionalLocale?.name ?? calendarController.calendarLocale.name)
         : ({ text: "", highlight: false })
+    // Native calendar data can include appointments as well as holidays.
+    // Present the names as a tooltip without treating appointments as holidays.
+    readonly property string eventNames: {
+        if (!dayData.isCurrentMonth || typeof calendarController.eventsForDay !== "function") return "";
+        const events = calendarController.eventsForDay(dayData.date) || [];
+        // The event type is already localized by KDE. Never compare it
+        // with an English type name or assume all-day events are holidays.
+        return Array.from(new Set(Array.from(events, event => {
+            const title = String(event.title || "");
+            const type = String(event.eventType || "");
+            return title && type ? type + ": " + title : title;
+        }).filter(Boolean))).join("\n");
+    }
     readonly property bool hasSubLabel: showLunar && lunarInfo.text.length > 0 && dayDelegate.height >= 30
 
     Accessible.role: Accessible.Button
     Accessible.name: dayData.day
         + (hasSubLabel ? " " + lunarInfo.text : "")
+        + (eventNames.length > 0 ? " " + eventNames : "")
         + (dayData.isToday ? i18n(", today") : "")
         + (dayData.isSelected ? i18n(", selected") : "")
     Accessible.onPressAction: dayDelegate.calendarController.selectDate(dayData.date)
 
     onClicked: {
         dayDelegate.calendarController.selectDate(dayData.date);
+    }
+
+    PlasmaComponents.ToolTip {
+        visible: dayDelegate.containsMouse && dayDelegate.eventNames.length > 0
+        text: dayDelegate.eventNames
     }
 
     // Windows 11 26H2: circular hover, press, selected ring, and today fill.
@@ -83,6 +103,7 @@ MouseArea {
 
     ColumnLayout {
         anchors.centerIn: parent
+        width: Math.max(0, parent.width - 2)
         spacing: 0
 
         PlasmaComponents.Label {
@@ -91,12 +112,13 @@ MouseArea {
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             textFormat: Text.PlainText
-            text: dayData.day
+            text: calendarController.calendarLocale.toString(dayData.day)
             color: {
                 if (dayData.isToday) {
                     return dayDelegate.colors.accentText;
                 } else if (dayData.isCurrentMonth) {
-                    return dayDelegate.colors.text;
+                    return dayDelegate.eventNames.length > 0
+                        ? dayDelegate.colors.accentLink : dayDelegate.colors.text;
                 }
                 return dayDelegate.colors.textDisabled;
             }
@@ -112,6 +134,8 @@ MouseArea {
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             textFormat: Text.PlainText
+            Layout.maximumWidth: Math.max(0, dayDelegate.width - 4)
+            elide: Text.ElideRight
             text: dayDelegate.lunarInfo.text
             color: {
                 if (dayData.isToday) {
@@ -123,7 +147,7 @@ MouseArea {
                 }
                 return dayDelegate.colors.textSecondary;
             }
-            font.pixelSize: Math.max(8, Math.min(9, Math.floor(dayDelegate.height * 0.24)))
+            font.pixelSize: Math.max(8, Math.min(11, Math.floor(dayDelegate.height * 0.29)))
         }
     }
 }

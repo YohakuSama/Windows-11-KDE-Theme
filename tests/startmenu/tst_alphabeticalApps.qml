@@ -61,6 +61,14 @@ Item {
             compare(view.visualRows.map(row => row.heading).join(","), "A,C,,,F");
             view.gridMode = true;
         }
+        function test_interleavedNativeGroupsFollowSortDirection() {
+            const entries = [{index: 0, group: "S"}, {index: 1, group: "W"},
+                {index: 2, group: "B"}, {index: 3, group: "X"}, {index: 4, group: "C"}];
+            compare(Alphabetical.buildRows(entries, 6, true).map(row => row.heading).join(","), "B,C,S,W,X");
+            compare(Alphabetical.buildRows(entries, 6, true, true).map(row => row.heading).join(","), "X,W,S,C,B");
+            compare(Alphabetical.buildRows(entries, 6, false)[0].entries[0].index, 0);
+        }
+
         function test_letterIndexLocaleSections() {
             const rows = Alphabetical.buildRows([{index: 0, display: "7-Zip"}, {index: 1, display: "中文"}, {index: 2, display: "Alpha"}], 6, true);
             const index = Alphabetical.letterIndex(rows);

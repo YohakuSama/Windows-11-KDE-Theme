@@ -48,8 +48,14 @@ function clockFormats(mode, regionalFormat) {
 }
 
 function calendarLocaleName(translated, fallback) {
-    return /^[a-z]{2,3}([_-][A-Za-z]{2,4}){0,2}$/.test(translated)
-        ? translated.replace(/-/g, "_") : fallback;
+    if (!/^[a-z]{2,3}([_-][A-Za-z]{2,4}){0,2}$/.test(translated)) return fallback;
+    const name = translated.replace(/-/g, "_");
+    const regional = String(fallback || "").replace(/-/g, "_");
+    // Preserve the system's country for a matching display language.
+    // Chinese script is selected by the UI translation; keep its distinction.
+    return name.split("_")[0] === regional.split("_")[0]
+        && !(/^zh_(TW|HK|MO)$/i.test(name) !== /^zh_(TW|HK|MO)$/i.test(regional))
+        ? regional : name;
 }
 
 // Pass the Qt enum from QML. Shared .pragma library scripts do not have
@@ -59,9 +65,13 @@ function clockLocaleName(mode, fallback) {
 }
 
 function calendarMonthTitle(locale, year, month, longFormat) {
-    if (/^zh(?:[_-]|$)/i.test(locale.name))
-        return year + "年" + (month + 1) + "月";
-    return locale.standaloneMonthName(month, longFormat) + " " + year;
+    if (/^(zh|ja)(?:[_-]|$)/i.test(locale.name))
+        return locale.toString(new Date(year, month, 1), "yyyy年M月");
+    if (/^ko(?:[_-]|$)/i.test(locale.name))
+        return locale.toString(new Date(year, month, 1), "yyyy년 M월");
+    if (/^hu(?:[_-]|$)/i.test(locale.name))
+        return locale.toString(new Date(year, month, 1), "yyyy. MMMM");
+    return locale.standaloneMonthName(month, longFormat) + " " + locale.toString(new Date(year, month, 1), "yyyy");
 }
 
 function calendarLongDate(locale, date, longFormat) {

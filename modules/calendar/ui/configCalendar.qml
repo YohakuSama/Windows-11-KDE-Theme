@@ -25,6 +25,7 @@ KCMUtils.ScrollViewKCM {
 
     property alias cfg_showWeekNumbers: showWeekNumbers.checked
     property int cfg_firstDayOfWeek
+    property string cfg_alternateCalendar
     property bool unsavedChanges: false
     readonly property var calendarLocale: Qt.locale(DateFormat.calendarLocaleName(
         i18nc("@info calendar display locale (translate to a Qt locale name)", "system"), Qt.locale().name))
@@ -71,6 +72,20 @@ KCMUtils.ScrollViewKCM {
                 cfg_firstDayOfWeek = model[index].day;
             }
             currentIndex: model.findIndex(item => item.day === calendarPage.cfg_firstDayOfWeek)
+        }
+
+        QQC2.ComboBox {
+            Kirigami.FormData.label: i18n("Additional calendar:")
+            Layout.fillWidth: true
+            textRole: "text"
+            valueRole: "value"
+            model: [
+                {text: i18nc("@item:inlistbox first day of week option", "Use region defaults"), value: "auto"},
+                {text: i18n("Chinese lunar calendar"), value: "chineseLunar"},
+                {text: i18n("Gregorian calendar only"), value: "none"}
+            ]
+            currentIndex: Math.max(0, model.findIndex(item => item.value === calendarPage.cfg_alternateCalendar))
+            onActivated: index => calendarPage.cfg_alternateCalendar = model[index].value
         }
 
         Item {

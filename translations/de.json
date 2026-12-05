@@ -380,5 +380,8 @@
   "action:inmenu\u0004On The Current Activity": "Auf der aktuellen Aktivität",
   "action:inmenu\u0004Re&size": "&Größe ändern",
   "action:inmenu\u0004Show in &Activities": "In &Aktivitäten anzeigen",
-  "item:inmenu opens submenu\u0004More": "Mehr"
+  "item:inmenu opens submenu\u0004More": "Mehr",
+  "Additional calendar:": "Zusätzlicher Kalender:",
+  "Chinese lunar calendar": "Chinesischer Mondkalender",
+  "Gregorian calendar only": "Nur gregorianischer Kalender"
 }

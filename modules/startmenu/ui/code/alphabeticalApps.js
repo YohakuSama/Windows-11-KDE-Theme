@@ -26,7 +26,7 @@ function sectionForEntry(entry) {
 // A heading belongs to the first visual row in each section. Grid rows
 // never borrow cells from another letter, even when the last row is short.
 // The source row is preserved for activation and context menu actions.
-function buildRows(entries, columns, alphabetical) {
+function buildRows(entries, columns, alphabetical, descending = false) {
     columns = Math.max(1, Math.floor(columns));
     const groups = [];
     const byLabel = Object.create(null);
@@ -39,6 +39,16 @@ function buildRows(entries, columns, alphabetical) {
             byLabel[label] = group;
         }
         group.entries.push(entry);
+    }
+    // Kicker supplies locale-aware group labels, but the display-name
+    // proxy can interleave Latin and localized names. Order the groups
+    // independently, preserving the source-row order inside each group.
+    if (alphabetical) {
+        groups.sort((a, b) => {
+            const order = a.label === "#" ? (b.label === "#" ? 0 : -1)
+                : b.label === "#" ? 1 : a.label.localeCompare(b.label);
+            return descending ? -order : order;
+        });
     }
     const rows = [];
     for (const group of groups) {

@@ -416,14 +416,20 @@ Item {
                     Layout.preferredWidth: StartMetrics.listAppIconSize
                     Layout.preferredHeight: StartMetrics.listAppIconSize
                     roundToIconSize: false
-                    source: resultDelegate.matchedApp
-                        ? Tools.applicationIconSource(resultDelegate.matchedApp,
+                    readonly property var iconEntry: resultDelegate.matchedApp || ({
+                        decoration: resultDelegate.model.decoration,
+                        url: (resultDelegate.model.urls || [])[0] || ""
+                    })
+                    source: resultDelegate.matchedApp || Tools.isFolderEntry(iconEntry)
+                            || Tools.desktopApplicationId(iconEntry) || String(iconEntry.url).startsWith("file:")
+                        ? Tools.applicationIconSource(iconEntry,
                             relative => StandardPaths.locate(StandardPaths.GenericDataLocation,
                                 relative, StandardPaths.LocateFile),
                             Theme.isDark(Kirigami.Theme.backgroundColor))
                         : resultDelegate.model.decoration || ""
-                    fallback: resultDelegate.matchedApp
-                        ? Tools.entryFallbackIcon(resultDelegate.matchedApp) : "unknown"
+                    fallback: resultDelegate.matchedApp || Tools.isFolderEntry(iconEntry)
+                            || Tools.desktopApplicationId(iconEntry) || String(iconEntry.url).startsWith("file:")
+                        ? Tools.entryFallbackIcon(iconEntry) : "unknown"
                     animated: false
                 }
 

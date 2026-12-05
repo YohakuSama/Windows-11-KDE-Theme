@@ -380,5 +380,8 @@
   "action:inmenu\u0004On The Current Activity": "Только в текущей комнате",
   "action:inmenu\u0004Re&size": "&Изменить размер",
   "action:inmenu\u0004Show in &Activities": "Показывать в &комнатах",
-  "item:inmenu opens submenu\u0004More": "Дополнительно"
+  "item:inmenu opens submenu\u0004More": "Дополнительно",
+  "Additional calendar:": "Дополнительный календарь:",
+  "Chinese lunar calendar": "Китайский лунный календарь",
+  "Gregorian calendar only": "Только григорианский календарь"
 }

@@ -154,7 +154,7 @@ function computeLunar(date) {
     return { year: year, month: month, day: day, isLeap: isLeap, maxDay: maxDay };
 }
 
-function festivalLabel(gy, gmZeroBased, gd, lunar, hant) {
+function festivalLabel(gy, gmZeroBased, gd, lunar, hant, regionName) {
     if (lunar && !lunar.isLeap) {
         if (lunar.month === 1 && lunar.day === 1) return hant ? "春節" : "春节";
         if (lunar.month === 1 && lunar.day === 15) return hant ? "元宵" : "元宵";
@@ -169,8 +169,12 @@ function festivalLabel(gy, gmZeroBased, gd, lunar, hant) {
     }
     const m = gmZeroBased + 1;
     if (m === 1 && gd === 1) return "元旦";
-    if (m === 5 && gd === 1) return hant ? "勞動節" : "五一";
-    if (m === 10 && gd === 1 && !hant) return "国庆";
+    // These existing cultural short labels are mainland-specific.
+    // Other regional public holidays are supplied by the KDE plugin.
+    if (/^zh[_-](?:hans[_-])?cn$/i.test(String(regionName || ""))) {
+        if (m === 5 && gd === 1) return hant ? "勞動節" : "五一";
+        if (m === 10 && gd === 1) return hant ? "國慶" : "国庆";
+    }
     return "";
 }
 
@@ -186,7 +190,7 @@ function headerSubtitle(date, localeName) {
     return cyc + leapPrefix + mText + dText;
 }
 
-function cellSubtitle(date, localeName) {
+function cellSubtitle(date, localeName, regionName = localeName) {
     const lunar = computeLunar(date);
     if (!lunar) return { text: "", highlight: false };
     const hant = isTraditionalChinese(localeName);
@@ -194,7 +198,7 @@ function cellSubtitle(date, localeName) {
     const gm = date.getMonth();
     const gd = date.getDate();
 
-    const fest = festivalLabel(gy, gm, gd, lunar, hant);
+    const fest = festivalLabel(gy, gm, gd, lunar, hant, regionName);
     if (fest.length > 0)
         return { text: fest, highlight: true };
 

@@ -18,6 +18,7 @@ FocusScope {
     property bool showApps: true
     property bool gridMode: false
     property bool alphabeticalGrouping: true
+    property bool descending: false
     property Component header: null
     readonly property var headerItem: rowsView.headerItem
     readonly property alias scrollView: rowsView
@@ -35,7 +36,7 @@ FocusScope {
     property var sourceEntries: []
     readonly property var entries: showApps ? sourceEntries : []
     readonly property int count: entries.length
-    readonly property var visualRows: Alphabetical.buildRows(entries, columns, alphabeticalGrouping)
+    readonly property var visualRows: Alphabetical.buildRows(entries, columns, alphabeticalGrouping, descending)
     property bool letterIndexOpen: false
     property real letterIndexScrollY: 0
     readonly property var letterIndexEntries: Alphabetical.letterIndex(visualRows)

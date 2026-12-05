@@ -410,5 +410,8 @@
   "action:inmenu\u0004On The Current Activity": "현재 활동에",
   "action:inmenu\u0004Re&size": "크기 조정(&S)",
   "action:inmenu\u0004Show in &Activities": "다음 활동에 표시(&A)",
-  "item:inmenu opens submenu\u0004More": "더 보기"
+  "item:inmenu opens submenu\u0004More": "더 보기",
+  "Additional calendar:": "추가 달력:",
+  "Chinese lunar calendar": "중국 음력",
+  "Gregorian calendar only": "그레고리력만"
 }

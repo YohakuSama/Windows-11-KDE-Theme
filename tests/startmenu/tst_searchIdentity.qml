@@ -71,6 +71,19 @@ TestCase {
         }
     }
 
+    function test_folderUsesWindowsColorAsset() {
+        const relative = "windows-modern/native-assets/icons/places/folder.svg";
+        const locate = path => path === relative ? "/usr/share/" + path : "";
+        const folder = {url: "file:///home/user/tools", decoration: "folder-symbolic"};
+        Tools.clearApplicationIconCache();
+        compare(Tools.entryFallbackIcon(folder), "folder");
+        compare(Tools.applicationIconSource(folder, locate, false), "/usr/share/" + relative);
+        compare(Tools.applicationIconSource({isParent: true, decoration: "folder"}, locate, true), "/usr/share/" + relative);
+        compare(Tools.applicationIconSource({isParent: true, url: "applications:/Utilities", decoration: "folder-symbolic"}, locate, false), "/usr/share/" + relative);
+        verify(!Tools.isFolderEntry({favoriteId: "org.example.app.desktop", decoration: "folder"}));
+        Tools.clearApplicationIconCache();
+    }
+
     function test_missingApplicationNeverUsesPrivateMonochromeGlyph() {
         const glyph = "windows-modern/native-assets/icons/apps/org.kde.kdebugsettings.svg";
         const generic = "windows-modern/native-assets/icons/mimetypes/application-x-executable.svg";

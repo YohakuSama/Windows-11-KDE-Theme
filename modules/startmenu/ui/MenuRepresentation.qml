@@ -608,6 +608,7 @@ Item {
                     gridMode: Plasmoid.configuration.allAppsViewMode === 1
                     alphabeticalGrouping: Plasmoid.configuration.allAppsSortMode === 0
                         || Plasmoid.configuration.allAppsSortMode === 1
+                    descending: Plasmoid.configuration.allAppsSortMode === 1
                     onApplicationActivated: root.closeMenu()
                     onAppContextMenuRequested: function(entry, x, y) {
                         const actions = Tools.buildAppActions(i18n, main.launcherFavorites,

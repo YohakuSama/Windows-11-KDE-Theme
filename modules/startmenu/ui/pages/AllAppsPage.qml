@@ -38,6 +38,7 @@ Item {
     property bool categoryMode: false
     property bool gridMode: false
     property bool alphabeticalGrouping: true
+    property bool descending: false
     property int scrollbarEdgeOffset: 0
     signal appContextMenuRequested(var entry, real x, real y)
     signal applicationActivated
@@ -197,6 +198,7 @@ Item {
         showApps: !allAppsPage.categoryMode && allAppsPage.showAllSection
         gridMode: allAppsPage.gridMode
         alphabeticalGrouping: allAppsPage.alphabeticalGrouping
+        descending: allAppsPage.descending
         scrollbarEdgeOffset: allAppsPage.scrollbarEdgeOffset
         header: !allAppsPage.categoryMode ? allAppsPage.homeHeader : null
         onApplicationActivated: row => allAppsPage.activateFlatRow(row)

@@ -60,9 +60,14 @@ TestCase {
         compare(loc.name, "zh_CN");
         compare(DateFormat.calendarMonthTitle(loc, 2026, 10, Locale.LongFormat), "2026年11月");
         compare(DateFormat.calendarLongDate(loc, new Date(2026, 10, 25), Locale.LongFormat), "11月25日 星期三");
+        compare(DateFormat.calendarLocaleName("zh_CN", "zh_SG"), "zh_SG");
+        compare(DateFormat.calendarLocaleName("pt_BR", "pt_PT"), "pt_PT");
+        compare(DateFormat.calendarLocaleName("zh_TW", "zh_CN"), "zh_TW");
         compare(DateFormat.calendarLocaleName("system", "en_US"), "en_US");
         compare(DateFormat.calendarLocaleName("invalid name", "en_US"), "en_US");
         compare(DateFormat.calendarMonthTitle(Qt.locale("en_US"), 2026, 10, Locale.LongFormat), "November 2026");
+        compare(DateFormat.calendarMonthTitle(Qt.locale("ja_JP"), 2026, 10, Locale.LongFormat), "2026年11月");
+        compare(DateFormat.calendarMonthTitle(Qt.locale("ko_KR"), 2026, 10, Locale.LongFormat), "2026년 11월");
     }
 
     function test_windowsTaskbarClock() {

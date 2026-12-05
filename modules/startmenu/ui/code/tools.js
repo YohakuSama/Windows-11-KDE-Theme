@@ -60,7 +60,7 @@ const nativeApplicationIcons = Object.freeze({
 });
 
 function desktopApplicationId(entry) {
-    if (!entry) return "";
+    if (!entry || entry.isParent) return "";
     for (const value of [entry.favoriteId, entry.url]) {
         const raw = String(value || "");
         const applicationUrl = /^applications:\/*/i.test(raw);
@@ -74,7 +74,17 @@ function desktopApplicationId(entry) {
     return "";
 }
 
+// Folders and application groups are navigation entries, not desktop apps.
+function isFolderEntry(entry) {
+    if (!entry || desktopApplicationId(entry)) return false;
+    const explicit = localIconPath(entry.decoration);
+    const name = namedApplicationIcon(entry.decoration)
+        || (explicit ? explicit.split("/").pop().replace(/\.(svgz?|png|xpm)$/i, "") : "");
+    return !!entry.isParent || /^(folder(?:[-_].*)?|inode-directory|directory|user-home|user-desktop)$/i.test(name);
+}
+
 function entryFallbackIcon(entry) {
+    if (isFolderEntry(entry)) return "folder";
     const id = desktopApplicationId(entry);
     return !id && String(entry?.url || "").startsWith("file:")
         ? "text-plain" : "application-x-executable";
@@ -107,7 +117,7 @@ function localIconPath(value) {
 function originalApplicationIcon(id, declared, locate, dark) {
     const nativeName = Object.prototype.hasOwnProperty.call(nativeApplicationIcons, id)
         ? nativeApplicationIcons[id] : "";
-    const names = Array.from(new Set([id, id.replace(/^org\.kde\./, ""), nativeName, declared].filter(name =>
+    const names = Array.from(new Set([nativeName, id, id.replace(/^org\.kde\./, ""), declared].filter(name =>
         typeof name === "string" && /^[A-Za-z0-9_][A-Za-z0-9_.+-]*$/.test(name))));
     if (!names.length) return "";
     const key = (dark ? "dark:" : "light:") + names.join("|");
@@ -126,7 +136,7 @@ function originalApplicationIcon(id, declared, locate, dark) {
     // Scalable native assets first, then raster sizes suitable for both
     // the 24/32 DIP lists and high-DPI grids. Respect XDG data directories.
     let path = at("icons/hicolor/scalable/apps", ["svg", "svgz", "png"]);
-    for (const size of [64, 128, 48, 256, 32, 96, 24, 22, 16, 512]) {
+    for (const size of [64, 128, 48, 256, 32, 96, 192, 24, 22, 16, 512]) {
         if (path) break;
         path = at("icons/hicolor/" + size + "x" + size + "/apps", ["png", "svg", "svgz"]);
     }
@@ -138,7 +148,7 @@ function originalApplicationIcon(id, declared, locate, dark) {
     for (const theme of (dark ? ["breeze-dark", "breeze"] : ["breeze"])) {
         // Include stock application names such as kdeconnect, which KDE
         // places in preferences rather than the apps directory.
-        for (const directory of ["apps/48", "apps/32", "apps/64", "apps/24",
+        for (const directory of ["apps/48", "apps/32", "apps/64", "apps/24", "apps/22", "apps/16", "apps/scalable",
                                  "preferences/32", "preferences/22", "devices/48",
                                  "actions/32", "actions/22", "actions/16"]) {
             if (path) break;
@@ -153,13 +163,13 @@ function originalApplicationIcon(id, declared, locate, dark) {
     return path;
 }
 
-function privateApplicationIcon(name, locate) {
+function privateApplicationIcon(name, locate, contexts = ["apps", "mimetypes", "actions", "categories", "devices", "status", "places"]) {
     // Share the bounded cache and its existing model/theme invalidation.
     // Repeated grid/list delegates must not repeat seven filesystem lookups.
-    const key = "private:" + name;
+    const key = "private:" + contexts.join(",") + ":" + name;
     if (originalIconCache.has(key)) return originalIconCache.get(key);
     let result = "";
-    for (const context of ["apps", "mimetypes", "actions", "categories", "devices", "status", "places"]) {
+    for (const context of contexts) {
         result = localIconPath(locate("windows-modern/native-assets/icons/" + context + "/" + name + ".svg"));
         if (result) break;
     }
@@ -185,6 +195,15 @@ function applicationIconSource(entry, locate, dark) {
     if (Object.prototype.hasOwnProperty.call(windowsApplicationIcons, id))
         return windowsApplicationIcons[id];
 
+    // Use the Windows color folder asset, not a monochrome shell glyph.
+    if (isFolderEntry(entry)) {
+        const role = namedApplicationIcon(declared);
+        const folderRole = role && !role.endsWith("-symbolic")
+            ? role : "folder";
+        return privateApplicationIcon(folderRole, locate, ["places"])
+            || privateApplicationIcon("folder", locate, ["places"]) || "folder";
+    }
+
     // An absolute app-owned path is authoritative, but an absolute path
     // to our global icon theme is still an override, not an app identity.
     const explicit = localIconPath(declared);
@@ -193,6 +212,13 @@ function applicationIconSource(entry, locate, dark) {
         || (explicit ? explicit.split("/").pop().replace(/\.(svgz?|png|xpm)$/i, "") : "");
     if (typeof declared === "string" && /^(qrc:|image:|https?:)/.test(declared))
         return declared;
+
+    // Non-application file entries keep their real file type; prefer an
+    // existing Windows MIME resource, never a generic application glyph.
+    if (!id && name && String(entry.url || "").startsWith("file:")) {
+        const mime = privateApplicationIcon(name.replace(/-symbolic$/, ""), locate, ["mimetypes"]);
+        return mime || declared || applicationFallbackSource(entry, locate);
+    }
 
     // The decoration role may be a QIcon already resolved through our
     // global theme. It must not bypass the lookup of an app's own artwork.

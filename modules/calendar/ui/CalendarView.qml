@@ -32,6 +32,7 @@ ColumnLayout {
     // The applet root (main.qml): the clock and the popup's expanded state.
     required property var applet
     property var calendarLocale: Qt.locale()
+    property var regionalLocale: Qt.locale()
     // The applet updates every second while open. The month model needs
     // only the day; a clock tick must not recreate its 42 delegates.
     readonly property int todayKey: applet.currentTime.getFullYear() * 10000
@@ -133,13 +134,12 @@ ColumnLayout {
 
     readonly property int firstDayOfWeek: Plasmoid.configuration.firstDayOfWeek > -1
         ? Plasmoid.configuration.firstDayOfWeek
-        : Qt.locale().firstDayOfWeek
+        : regionalLocale.firstDayOfWeek % 7
 
-    // Windows 11 26H2 Calendar flyout has no week-number column; shows regional
-    // Chinese Lunar / Solar Terms / Traditional Festivals when configured or in zh_*.
-    readonly property bool showWeekNumbers: false
+    // Windows-style default has no week numbers. Honor the existing opt-in.
+    readonly property bool showWeekNumbers: Plasmoid.configuration.showWeekNumbers
     readonly property bool showLunarCalendar: LunarCalendar.isChineseLunarActive(
-        Plasmoid.configuration.alternateCalendar, calendarLocale.name)
+        Plasmoid.configuration.alternateCalendar, regionalLocale.name)
 
     readonly property PlasmaCalendar.EventPluginsManager eventPluginsManager: PlasmaCalendar.EventPluginsManager {
         enabledPlugins: Plasmoid.configuration.enabledCalendarPlugins
@@ -163,12 +163,12 @@ ColumnLayout {
     property int eventsRevision: 0
     Connections {
         target: calendarView.calendarBackend.daysModel
-        function onAgendaUpdated(updatedDate) {
-            // Only the selected day needs to refresh its agenda. The day
-            // cells also use this revision for event marks, so coalesce
-            // bursts of native plugin updates into one refresh per frame.
-            agendaRefresh.restart();
-        }
+        // The plugin delivers dates asynchronously and clears the model
+        // when changing months. Both additions and removal/reset must
+        // invalidate the calendar's event labels in the same coalesced pass.
+        function onAgendaUpdated(updatedDate) { agendaRefresh.restart(); }
+        function onDataChanged() { agendaRefresh.restart(); }
+        function onModelReset() { agendaRefresh.restart(); }
     }
     Timer {
         id: agendaRefresh
@@ -176,12 +176,14 @@ ColumnLayout {
         onTriggered: calendarView.eventsRevision++
     }
 
-    // Events of the picked day, for the agenda under the calendar.
-    readonly property var selectedDayEvents: {
+    // Reuse the native calendar plugin's regional events, including holidays.
+    function eventsForDay(date) {
         calendarView.eventsRevision;
         const model = calendarView.calendarBackend.daysModel;
-        return model ? model.eventsForDate(calendarView.selectedDate) : [];
+        return model ? model.eventsForDate(date) : [];
     }
+
+    readonly property var selectedDayEvents: eventsForDay(selectedDate)
 
     // First date shown in the 6-week grid.
     readonly property date gridStartDate: Calendar.firstGridDate(displayedYear, displayedMonth, firstDayOfWeek)
@@ -528,7 +530,8 @@ ColumnLayout {
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
                                 textFormat: Text.PlainText
-                                text: Calendar.isoWeekNumber(Calendar.dateAfterDays(calendarView.gridStartDate, index * 7))
+                                text: Calendar.isoWeekNumber(Calendar.dateAfterDays(calendarView.gridStartDate,
+                                    index * 7 + (8 - calendarView.firstDayOfWeek) % 7))
                                 color: palette.textSecondary
                                 font.pixelSize: Kirigami.Theme.smallFont.pixelSize
                             }

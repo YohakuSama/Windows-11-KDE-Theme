@@ -13,6 +13,9 @@ Item {
     property string iconSource
     property string text
     property bool selected: false
+    // A present device may have nothing to switch to. Keep its text/icon
+    // enabled while removing the row's interaction and focus target.
+    property bool interactive: true
     property int inset: TrayMetrics.detailRowOuterInset
     readonly property bool dark: ColorType.isDark(Kirigami.Theme.backgroundColor)
     readonly property color accent: ColorType.accentForSurface(
@@ -24,13 +27,14 @@ Item {
 
     Layout.fillWidth: true
     Layout.preferredHeight: 40
-    activeFocusOnTab: true
-    Accessible.role: Accessible.Button
+    activeFocusOnTab: row.interactive
+    Accessible.role: row.interactive ? Accessible.Button : Accessible.StaticText
     Accessible.name: row.text
-    Accessible.onPressAction: row.clicked()
-    Keys.onReturnPressed: event => { if (!event.isAutoRepeat) row.clicked(); }
-    Keys.onEnterPressed: event => { if (!event.isAutoRepeat) row.clicked(); }
-    Keys.onSpacePressed: event => { if (!event.isAutoRepeat) row.clicked(); }
+    Accessible.onPressAction: if (row.interactive) row.clicked()
+    Keys.enabled: row.interactive
+    Keys.onReturnPressed: event => { if (row.interactive && !event.isAutoRepeat) row.clicked(); }
+    Keys.onEnterPressed: event => { if (row.interactive && !event.isAutoRepeat) row.clicked(); }
+    Keys.onSpacePressed: event => { if (row.interactive && !event.isAutoRepeat) row.clicked(); }
 
     Rectangle {
         anchors.fill: parent
@@ -99,7 +103,8 @@ Item {
         MouseArea {
             id: rowMouse
             anchors.fill: parent
-            hoverEnabled: true
+            enabled: row.interactive
+            hoverEnabled: row.interactive
             cursorShape: Qt.PointingHandCursor
             onClicked: row.clicked()
         }

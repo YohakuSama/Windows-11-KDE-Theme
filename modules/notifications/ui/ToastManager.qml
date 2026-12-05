@@ -216,6 +216,10 @@ Item {
 
     property bool toastAcrylic: false
     onAllowSplitAcrylicChanged: Qt.callLater(toastHost.applyToastEffects)
+    onSplitBlurProviderChanged: if (toastDialog?.visible) {
+        toastHost.applyToastSlide();
+        Qt.callLater(toastHost.applyToastEffects);
+    }
     Connections {
         target: toastHost.splitBlurProvider
         ignoreUnknownSignals: true

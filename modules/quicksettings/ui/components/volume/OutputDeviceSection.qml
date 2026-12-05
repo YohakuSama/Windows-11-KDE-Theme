@@ -27,7 +27,8 @@ ColumnLayout {
     Lib.ListRow {
         Layout.fillWidth: true
         selected: models.sinkAvailable
-        enabled: section.hasMultiple
+        interactive: section.hasMultiple
+        enabled: models.sinkAvailable || section.hasMultiple
         iconSource: Funcs.volIconName(
             models.sinkAvailable ? models.sink.volume : 0,
             models.sinkAvailable ? models.sink.muted : true,

@@ -425,5 +425,8 @@
   "action:inmenu\u0004On The Current Activity": "在目前的活動上",
   "action:inmenu\u0004Re&size": "調整大小(&S)",
   "action:inmenu\u0004Show in &Activities": "在活動中顯示(&A)",
-  "item:inmenu opens submenu\u0004More": "更多"
+  "item:inmenu opens submenu\u0004More": "更多",
+  "Additional calendar:": "其他行事曆：",
+  "Chinese lunar calendar": "中國農曆",
+  "Gregorian calendar only": "僅公曆"
 }

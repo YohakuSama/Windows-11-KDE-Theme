@@ -6,6 +6,7 @@ QtObject {
     property QtObject configuration: QtObject {
         property int firstDayOfWeek: 1
         property bool showWeekNumbers: false
+        property string alternateCalendar: "auto"
         property var enabledCalendarPlugins: []
         property int expandedWidth: 336
         property var selectedTimeZones: ["Local"]
