@@ -452,11 +452,14 @@ apply_mode() {
     # Automatic mode must wait for the native wallpaper's new image to
     # load instead of sampling the previous mode's image during the switch.
     sync_renderer_accent "$mode" reapply >/dev/null || return 1
-    plasma-apply-desktoptheme "$plasma" || return 1
     local i
     for i in "${!keys[@]}"; do
+        [ "${old_values[i]}" != "${values[i]}" ] || continue
+        # Keep native KConfig notifications for consumers outside Plasma,
+        # but avoid rewriting unchanged settings on every mode switch.
         write_key "${files[i]}" "${groups[i]}" "${keys[i]}" "${values[i]}" || return 1
     done
+    [ "$old_plasma" = "$plasma" ] || plasma-apply-desktoptheme "$plasma" || return 1
     notify_appearance
 }
 if ! apply_mode; then

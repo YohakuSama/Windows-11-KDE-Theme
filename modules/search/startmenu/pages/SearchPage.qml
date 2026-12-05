@@ -424,6 +424,7 @@ Item {
                         : resultDelegate.model.decoration || ""
                     fallback: resultDelegate.matchedApp
                         ? Tools.entryFallbackIcon(resultDelegate.matchedApp) : "unknown"
+                    isMask: Tools.isMonochromeApplicationFallback(source)
                     animated: false
                 }
 

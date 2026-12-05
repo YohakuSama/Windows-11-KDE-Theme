@@ -58,10 +58,13 @@ function desktopApplicationId(entry) {
     if (!entry) return "";
     for (const value of [entry.favoriteId, entry.url]) {
         const raw = String(value || "");
+        const applicationUrl = /^applications:\/*/i.test(raw);
         const name = raw.replace(/^applications:\/*/i, "")
             .replace(/[?#].*$/, "").split("/").pop();
         if (/^[A-Za-z0-9_][A-Za-z0-9_.+-]*\.desktop$/i.test(name))
             return name.slice(0, -8);
+        if (applicationUrl && /^[A-Za-z0-9_][A-Za-z0-9_.+-]*$/.test(name))
+            return name;
     }
     return "";
 }
@@ -70,6 +73,11 @@ function entryFallbackIcon(entry) {
     const id = desktopApplicationId(entry);
     if (id && Object.prototype.hasOwnProperty.call(missingApplicationIcons, id))
         return missingApplicationIcons[id];
+    const declared = namedApplicationIcon(entry?.decoration);
+    for (const key of Object.keys(missingApplicationIcons)) {
+        if (declared === key || declared === key.replace(/^org\.kde\./, ""))
+            return missingApplicationIcons[key];
+    }
     return !id && String(entry?.url || "").startsWith("file:")
         ? "text-plain" : "application-x-executable";
 }
@@ -83,8 +91,23 @@ function clearApplicationIconCache() {
     originalIconCache.clear();
 }
 
+function namedApplicationIcon(source) {
+    const name = typeof source === "string" ? source : source?.name;
+    return typeof name === "string" && /^[A-Za-z0-9_][A-Za-z0-9_.+-]*$/.test(name) ? name : "";
+}
+
+// QStandardPaths returns a QUrl in QML. Pass an absolute local path to
+// Kirigami.Icon rather than treating a file URL string as a theme icon name.
+function localIconPath(value) {
+    const path = String(value || "");
+    if (path.startsWith("file:///")) {
+        try { return decodeURIComponent(path.slice(7)); } catch (_) { return ""; }
+    }
+    return path.startsWith("/") ? path : "";
+}
+
 function originalApplicationIcon(id, declared, locate, dark) {
-    const names = Array.from(new Set([declared, id].filter(name =>
+    const names = Array.from(new Set([id, id.replace(/^org\.kde\./, ""), declared].filter(name =>
         typeof name === "string" && /^[A-Za-z0-9_][A-Za-z0-9_.+-]*$/.test(name))));
     if (!names.length) return "";
     const key = (dark ? "dark:" : "light:") + names.join("|");
@@ -93,7 +116,7 @@ function originalApplicationIcon(id, declared, locate, dark) {
     function at(directory, extensions) {
         for (const name of names) {
             for (const ext of extensions) {
-                const found = String(locate(directory + "/" + name + "." + ext) || "");
+                const found = localIconPath(locate(directory + "/" + name + "." + ext));
                 if (found) return found;
             }
         }
@@ -128,26 +151,56 @@ function originalApplicationIcon(id, declared, locate, dark) {
     return path;
 }
 
+function privateApplicationIcon(name, locate) {
+    // Reuse the shipped, verified assets; never copy a third-party icon.
+    for (const context of ["apps", "mimetypes", "actions", "categories", "devices", "status", "places"]) {
+        const path = localIconPath(locate("windows-modern/native-assets/icons/" + context + "/" + name + ".svg"));
+        if (path) return path;
+    }
+    return "";
+}
+
+function applicationFallbackSource(entry, locate) {
+    const role = entryFallbackIcon(entry);
+    return privateApplicationIcon(role, locate)
+        || privateApplicationIcon("application-x-executable", locate) || role;
+}
+
+function isMonochromeApplicationFallback(source) {
+    return /\/windows-modern\/native-assets\/icons\/apps\/org\.kde\.(kdebugsettings|kcharselect)\.svg$/.test(String(source || ""));
+}
+
 function applicationIconSource(entry, locate, dark) {
-    if (!entry) return "application-x-executable";
+    if (!entry) return applicationFallbackSource(entry, locate);
     const id = desktopApplicationId(entry);
     const declared = entry.decoration;
-    if (!id) return declared || entryFallbackIcon(entry);
+    const name = namedApplicationIcon(declared);
     if (Object.prototype.hasOwnProperty.call(windowsApplicationIcons, id))
         return windowsApplicationIcons[id];
 
-    // Preserve explicit file/URL and QIcon sources supplied by the model.
-    if (declared && (typeof declared !== "string"
-        || !/^[A-Za-z0-9_][A-Za-z0-9_.+-]*$/.test(declared)))
+    // Keep explicit application/file artwork, including model URL values.
+    const explicit = localIconPath(declared);
+    if (explicit) return explicit;
+    if (typeof declared === "string" && /^(qrc:|image:|https?:)/.test(declared))
         return declared;
 
-    const native = originalApplicationIcon(id, declared, locate, dark);
-    if (native) return native;
+    // The decoration role may be a QIcon already resolved through our
+    // global theme. It must not bypass the lookup of an app's own artwork.
+    if (id || name) {
+        const native = originalApplicationIcon(id, name, locate, dark);
+        if (native) return native;
+    }
+    const fallback = entryFallbackIcon(entry);
+    if (fallback !== "application-x-executable" && fallback !== "text-plain")
+        return applicationFallbackSource(entry, locate);
 
-    // Let the current theme resolve other installed icons and use the
-    // verified per-app alias (or a generic placeholder) if that fails.
-    return declared || (Object.prototype.hasOwnProperty.call(missingApplicationIcons, id)
-        ? missingApplicationIcons[id] : id);
+    if (!id && declared) return declared;
+    // A private alias is a shell/control resource, not the identity of an
+    // arbitrary KDE application. Use it only for the explicit allowlist or
+    // a verified missing-app fallback. Otherwise prefer a real app icon.
+    if (name && !privateApplicationIcon(name, locate))
+        return name;
+    return applicationFallbackSource(entry, locate);
 }
 
 // Build the full context-menu action list for an app: the app's own

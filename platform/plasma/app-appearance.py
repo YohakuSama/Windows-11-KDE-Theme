@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Restore legacy app layouts; keep application-specific experiments out of normal activation."""
+"""Restore legacy layouts and add only a version-matched native Konsole menu icon."""
 import argparse
 import hashlib
 import json
 import os
 from pathlib import Path
+import re
+import shutil
 import subprocess
 import xml.etree.ElementTree as ET
 
@@ -195,9 +197,56 @@ def apply():
         save(state)
         write(file, group, key, value)
 
+def supported_konsole():
+    """The bundled stock XML is verified only for this upstream series."""
+    executable = shutil.which("konsole")
+    if not executable:
+        return False
+    try:
+        result = subprocess.run([executable, "--version"], capture_output=True, text=True,
+                                env={**os.environ, "LC_ALL": "C"}, timeout=10, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0 and bool(re.fullmatch(r"konsole 26\.08\.[0-3]", result.stdout.strip()))
+
+
 def apply_native_menu_icons():
-    """Compatibility entry point: retire the old menu XML override."""
+    """Recover old layouts, then add one icon to unmodified, matching XML."""
     restore()
+    if not supported_konsole():
+        print("Keeping native Konsole menus: unsupported or unknown version.")
+        return
+    state = {"keys": {}, "files": {}}
+    for name in ("konsoleui.rc", "sessionui.rc"):
+        relative = "kxmlgui5/konsole/" + name
+        path = DATA / relative
+        if path.is_symlink() or not path.parent.resolve().is_relative_to(DATA.resolve()):
+            continue
+        try:
+            stock = source_file("config/kxmlgui5/konsole/stock-26.08-" + name).read_bytes()
+        except OSError:
+            print("Keeping native Konsole menu: missing verified stock XML:", name)
+            continue
+        old = path.read_bytes() if path.is_file() else None
+        # Do not touch a user-edited file, including customized toolbars.
+        if old is not None and old != stock:
+            continue
+        marker = b'<Menu name="view-split">'
+        if stock.count(marker) != 1:
+            continue
+        new = stock.replace(marker, b'<Menu name="view-split" icon="view-split-auto">', 1)
+        ET.fromstring(new)  # Validate XML before saving or writing.
+        state["files"][relative] = {"original": old.hex() if old is not None else None,
+                                    "applied": new.hex()}
+        save(state)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_name(path.name + ".windows-modern.tmp")
+        if temporary.is_symlink() or temporary.exists():
+            raise OSError("Refusing existing Konsole temporary file: " + str(temporary))
+        with temporary.open("xb") as output:
+            output.write(new)
+        temporary.replace(path)
+        print("Added native Split View menu icon:", path)
 
 
 def restore():

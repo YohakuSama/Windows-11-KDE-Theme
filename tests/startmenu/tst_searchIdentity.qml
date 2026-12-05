@@ -42,6 +42,27 @@ TestCase {
             decoration: "krdc"}, locate, false), "/usr/share/" + paths[1]);
     }
 
+    function test_nonCoreResolvedDecorationsDoNotOverrideApplicationIdentity() {
+        const krdc = "icons/hicolor/scalable/apps/krdc.svg";
+        const krfb = "icons/breeze/apps/48/krfb.svg";
+        const locate = relative => [krdc, krfb].includes(relative)
+            ? "file:///usr/share/" + relative : "";
+        const icon = {name: "remote-desktop"};
+        compare(Tools.applicationIconSource({favoriteId: "applications:org.kde.krdc",
+            decoration: icon}, locate, false), "/usr/share/" + krdc);
+        compare(Tools.applicationIconSource({favoriteId: "org.kde.krfb.desktop",
+            decoration: icon}, locate, false), "/usr/share/" + krfb);
+    }
+
+    function test_missingDebugIconUsesRealFallbackPath() {
+        const path = "windows-modern/native-assets/icons/apps/org.kde.kdebugsettings.svg";
+        const locate = relative => relative === path ? "file:///usr/share/" + path : "";
+        const source = Tools.applicationIconSource({favoriteId: "org.kde.kdebugsettings.desktop",
+            decoration: {name: ""}}, locate, true);
+        compare(source, "/usr/share/" + path);
+        verify(Tools.isMonochromeApplicationFallback(source));
+    }
+
     function test_missingIconsAndDarkStockFallback() {
         const locate = relative => relative === "icons/breeze-dark/apps/48/accessories-character-map.svg"
             ? "/usr/share/" + relative : "";

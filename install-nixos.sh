@@ -1183,9 +1183,8 @@ if [ "$upgrading" -eq 0 ]; then
     bash "$ROOT/scripts/theme/switch-mode.sh" --initialize-accent
 fi
 
-# Preserve native Dolphin and Konsole layouts. Recover legacy theme-owned
-# overrides on upgrade without writing any app configuration on a fresh install.
-"$PYTHON" "$ROOT/scripts/app-appearance.py" restore
+# Preserve native layouts and add only the version-matched Split View icon.
+"$PYTHON" "$ROOT/scripts/app-appearance.py" apply-menu
 # Refresh after artwork and wallpaper installation; retain local materials.
 if ! bash "$ROOT/scripts/theme/switch-mode.sh" --sync-accent; then
     if [ -n "$(kreadconfig6 --file kdeglobals --group WindowsModernAccent --key Palette)" ]; then

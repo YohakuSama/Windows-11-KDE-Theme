@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 import importlib.util
+import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -33,7 +35,8 @@ class AppAppearanceTest(unittest.TestCase):
         path.parent.mkdir(parents=True)
         path.write_text("<gui name='custom'/>")
         app.restore()
-        app.apply_native_menu_icons()  # Deprecated activation entry point.
+        with patch.object(app, "supported_konsole", return_value=False):
+            app.apply_native_menu_icons()
         self.assertEqual(self.values, original)
         self.assertEqual(path.read_text(), "<gui name='custom'/>")
         self.assertFalse(app.BACKUP.exists())
@@ -71,8 +74,22 @@ class AppAppearanceTest(unittest.TestCase):
         app.save({"keys": {}, "files": {
             relative: {"original": None, "applied": applied.hex()}
         }})
-        app.apply_native_menu_icons()
+        with patch.object(app, "supported_konsole", return_value=False):
+            app.apply_native_menu_icons()
         self.assertFalse(path.exists())
+        self.assertFalse(app.BACKUP.exists())
+
+    def test_native_split_menu_icon_only_and_restore(self):
+        with patch.object(app, "supported_konsole", return_value=True):
+            app.apply_native_menu_icons()
+        self.assertEqual(json.loads(app.BACKUP.read_text())["keys"], {})
+        for name in ("konsoleui.rc", "sessionui.rc"):
+            stock = app.source_file("config/kxmlgui5/konsole/stock-26.08-" + name).read_bytes()
+            path = app.DATA / "kxmlgui5/konsole" / name
+            self.assertEqual(path.read_bytes(), stock.replace(b'<Menu name="view-split">',
+                             b'<Menu name="view-split" icon="view-split-auto">', 1))
+        app.restore()
+        self.assertFalse((app.DATA / "kxmlgui5/konsole/sessionui.rc").exists())
         self.assertFalse(app.BACKUP.exists())
 
     def test_apply_and_restore(self):

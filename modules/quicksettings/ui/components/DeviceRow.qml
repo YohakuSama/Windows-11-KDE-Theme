@@ -151,6 +151,8 @@ Rectangle {
                 required property var model
                 objectName: "wmDeviceOtherAction_" + model.Name
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.preferredHeight: TrayMetrics.detailActionButtonHeight
                 visible: row.expanded && row.canOperate
                 enabled: row.canOperate
                 text: model.Text
@@ -159,7 +161,9 @@ Rectangle {
                     id: otherActionPaint
                     button: otherAction
                     roleName: otherAction.model.Icon || ""
+                    leadingAligned: true
                 }
+                PlasmaComponents3.ToolTip { text: otherAction.text }
                 onClicked: row.triggerAction(model.Name)
             }
         }

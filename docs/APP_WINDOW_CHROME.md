@@ -3,9 +3,11 @@
 The supported desktop theme uses the shared KWin/Aurorae title bar, window
 buttons, borders, corners and shadows, together with global Kvantum, colors
 and icon themes. Dolphin and Konsole retain their native menus, toolbars,
-tab creation, split views, shortcuts and profiles. Fresh activation does not
-write application-specific configuration; upgrades restore recorded legacy
-layout overrides, including Qt-regenerated toolbar state. The experiments
+tab creation, split views, shortcuts and profiles. Activation and upgrades
+recover recorded legacy layouts, including Qt-regenerated toolbar state.
+For verified Konsole 26.08.0–26.08.3 stock XML only, add the existing
+Split View icon without changing its XML version or any other bytes.
+User-edited XML and other Konsole versions are left alone. The experiments
 below are historical development references, not part of the standard install.
 
 ## Konsole: integrated Windows Terminal-style title bar

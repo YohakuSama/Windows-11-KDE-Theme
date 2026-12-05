@@ -82,6 +82,24 @@ Item {
             compare(mockActions.requested, "open");
         }
 
+        function test_additionalActionLabelAlignmentWithMissingIcon() {
+            mockActions.append({Name: "check", Text: "Check errors", Icon: ""});
+            row.expanded = true;
+            tryVerify(() => {
+                const a = findChild(row, "wmDeviceOtherAction_open");
+                const b = findChild(row, "wmDeviceOtherAction_check");
+                return a && b && a.visible && b.visible && a.width > 0 && b.width > 0;
+            });
+            const a = findChild(row, "wmDeviceOtherAction_open");
+            const b = findChild(row, "wmDeviceOtherAction_check");
+            const al = findChild(a, "wmNativeButtonLabel");
+            const bl = findChild(b, "wmNativeButtonLabel");
+            verify(al && bl);
+            compare(al.horizontalAlignment, bl.horizontalAlignment);
+            tryVerify(() => Math.abs(al.mapToItem(a, 0, 0).x - bl.mapToItem(b, 0, 0).x) <= 1);
+            mockActions.remove(1);
+        }
+
         function test_emptyAdditionalActionsKeepsDefault() {
             mockActions.clear();
             tryCompare(row, "additionalActionCount", 0);

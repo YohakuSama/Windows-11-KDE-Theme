@@ -21,10 +21,12 @@ Lib.Tile {
     label: i18n("Dark Mode")
     iconSource: "wm-dark-mode-symbolic"
     active: darkMode
-    enabled: modeScript.length > 0 && pendingCommand.length === 0
+    enabled: modeScript.length > 0
 
     function switchTheme() {
-        if (!enabled) return;
+        // A pending request is not a disabled control. Keep the current
+        // palette/hover presentation until KDE publishes the real change.
+        if (!enabled || pendingCommand.length > 0) return;
         // The executable engine runs a shell command. Quote the local path;
         // mode is one of two fixed literals, never an arbitrary package id.
         const script = "'" + modeScript.replace(/'/g, "'\\''") + "'";

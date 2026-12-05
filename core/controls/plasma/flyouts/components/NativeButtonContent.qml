@@ -17,6 +17,8 @@ RowLayout {
     id: content
     required property var button
     property string roleName: ""
+    // Only full-width action lists request a consistent leading text edge.
+    property bool leadingAligned: false
     readonly property string nativeSource: glyph.nativeSource
     readonly property string labelText: button.Kirigami.MnemonicData.richTextLabel
     readonly property bool usingFocusBackground: !button.flat && buttonSvg.hasElement("hint-focus-highlighted-background")
@@ -24,6 +26,8 @@ RowLayout {
     readonly property int defaultIconSize: button.flat ? Kirigami.Units.iconSizes.smallMedium : Kirigami.Units.iconSizes.small
     readonly property bool iconShown: nativeSource.length > 0 && button.display !== T.Button.TextOnly
     readonly property bool labelShown: labelText.length > 0 && button.display !== T.Button.IconOnly
+    readonly property bool leadingRow: leadingAligned && button.display === T.Button.TextBesideIcon
+    readonly property bool iconSlotShown: iconShown || leadingRow
     spacing: button.spacing
     GridLayout {
         Layout.fillWidth: true
@@ -40,23 +44,26 @@ RowLayout {
             Layout.fillHeight: true
             Layout.minimumWidth: Math.min(content.width, content.height, implicitWidth)
             Layout.minimumHeight: Math.min(content.width, content.height, implicitHeight)
-            Layout.maximumWidth: content.button.icon.width > 0 ? content.button.icon.width : Number.POSITIVE_INFINITY
+            Layout.maximumWidth: content.leadingRow ? content.defaultIconSize
+                : content.button.icon.width > 0 ? content.button.icon.width : Number.POSITIVE_INFINITY
             Layout.maximumHeight: content.button.icon.height > 0 ? content.button.icon.height : Number.POSITIVE_INFINITY
-            implicitWidth: content.button.icon.width > 0 ? content.button.icon.width : content.defaultIconSize
+            implicitWidth: content.leadingRow ? content.defaultIconSize
+                : content.button.icon.width > 0 ? content.button.icon.width : content.defaultIconSize
             implicitHeight: content.button.icon.height > 0 ? content.button.icon.height : content.defaultIconSize
-            visible: content.iconShown
+            visible: content.iconSlotShown
             roleName: content.roleName
             foreground: content.button.icon.color.a > 0 ? content.button.icon.color
                 : content.usingFocusBackground ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
         }
         PlasmaComponents3.Label {
+            objectName: "wmNativeButtonLabel"
             visible: content.labelShown
             Layout.fillWidth: true
             Layout.fillHeight: true
             text: content.labelText
             font: content.button.font
             color: content.usingFocusBackground ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
-            horizontalAlignment: content.button.display !== T.Button.TextUnderIcon && content.iconShown
+            horizontalAlignment: content.button.display !== T.Button.TextUnderIcon && (content.iconShown || content.leadingRow)
                 ? (content.LayoutMirroring.enabled ? Text.AlignRight : Text.AlignLeft)
                 : Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter

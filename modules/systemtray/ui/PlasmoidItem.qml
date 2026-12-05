@@ -72,7 +72,38 @@ AbstractItem {
     }
     mainText: groupedQuickSettings ? "" : applet ? (applet.toolTipMainText || text) : ""
     subText: groupedQuickSettings ? groupTooltip : applet?.toolTipSubText ?? ""
-    mainItem: groupedQuickSettings ? null : applet?.toolTipItem ?? null
+    mainItem: groupedQuickSettings ? null
+        : itemId === "org.kde.plasma.devicenotifier" ? compactDeviceTooltip : applet?.toolTipItem ?? null
+    // Keep the native tooltip window/position and applet data. Only the
+    // removable-device text layout uses the compact shell typography.
+    property Item compactDeviceTooltip: Column {
+        visible: false
+        implicitWidth: Math.max(1, Math.min(18 * Kirigami.Units.gridUnit,
+            Math.max(deviceTipTitle.implicitWidth, deviceTipBody.implicitWidth)))
+        width: implicitWidth
+        height: implicitHeight
+        spacing: 2
+        Text {
+            id: deviceTipTitle
+            width: parent.width
+            visible: text.length > 0
+            text: plasmoidContainer.mainText
+            font: Kirigami.Theme.smallFont
+            color: Kirigami.Theme.textColor
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+        }
+        Text {
+            id: deviceTipBody
+            width: parent.width
+            visible: text.length > 0
+            text: plasmoidContainer.subText
+            font: Kirigami.Theme.smallFont
+            color: Kirigami.Theme.textColor
+            textFormat: plasmoidContainer.textFormat
+            wrapMode: Text.Wrap
+        }
+    }
     textFormat: groupedQuickSettings ? Text.PlainText : (applet?.toolTipTextFormat ?? Text.AutoText)
     active: groupedQuickSettings ? !plasmoidContainer.trayState.quickSettingsOpen && subText.length > 0
         : inVisibleLayout || (!!applet && plasmoidContainer.trayState.activeApplet !== applet
