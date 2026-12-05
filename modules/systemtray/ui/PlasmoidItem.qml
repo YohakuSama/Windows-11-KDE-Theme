@@ -76,17 +76,25 @@ AbstractItem {
         : itemId === "org.kde.plasma.devicenotifier" ? compactDeviceTooltip : applet?.toolTipItem ?? null
     // Keep the native tooltip window/position and applet data. Only the
     // removable-device text layout uses the compact shell typography.
-    property Item compactDeviceTooltip: Column {
+    // Item exposes writable implicit sizes, unlike Column's computed sizes.
+    // Measure both labels even before the tooltip window makes them visible.
+    property Item compactDeviceTooltip: Item {
+        id: deviceTip
         visible: false
+        readonly property bool hasTitle: deviceTipTitle.text.length > 0
+        readonly property bool hasBody: deviceTipBody.text.length > 0
+        readonly property int labelSpacing: 2
         implicitWidth: Math.max(1, Math.min(18 * Kirigami.Units.gridUnit,
             Math.max(deviceTipTitle.implicitWidth, deviceTipBody.implicitWidth)))
+        implicitHeight: (hasTitle ? deviceTipTitle.implicitHeight : 0)
+            + (hasBody ? deviceTipBody.implicitHeight : 0)
+            + (hasTitle && hasBody ? labelSpacing : 0)
         width: implicitWidth
         height: implicitHeight
-        spacing: 2
         Text {
             id: deviceTipTitle
-            width: parent.width
-            visible: text.length > 0
+            width: deviceTip.width
+            visible: deviceTip.hasTitle
             text: plasmoidContainer.mainText
             font: Kirigami.Theme.smallFont
             color: Kirigami.Theme.textColor
@@ -95,8 +103,9 @@ AbstractItem {
         }
         Text {
             id: deviceTipBody
-            width: parent.width
-            visible: text.length > 0
+            y: deviceTip.hasTitle ? deviceTipTitle.implicitHeight + deviceTip.labelSpacing : 0
+            width: deviceTip.width
+            visible: deviceTip.hasBody
             text: plasmoidContainer.subText
             font: Kirigami.Theme.smallFont
             color: Kirigami.Theme.textColor
