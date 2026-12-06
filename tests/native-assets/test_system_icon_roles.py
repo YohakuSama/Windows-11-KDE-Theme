@@ -28,6 +28,23 @@ class SystemIconRolesTests(unittest.TestCase):
                         self.assertEqual(manifest['outputs'][path]['sha256'],
                                          hashlib.sha256(source_data).hexdigest())
 
+    def test_split_view_roles_keep_native_direction_icons(self):
+        manifest = json.loads((ROOT / 'native-assets/core/manifest.json').read_text())
+        names = {path for group in MAPPING['icons'].values() for path in group.split()}
+        for role in ('view-split-left-right', 'view-split-top-bottom'):
+            for suffix in ('', '-symbolic'):
+                target = 'actions/' + role + suffix
+                self.assertNotIn(target, names)
+                self.assertNotIn('icons/' + target + '.svg', manifest['outputs'])
+                self.assertFalse((ROOT / 'native-assets/core/icons' / (target + '.svg')).exists())
+        for suffix in ('', '-symbolic'):
+            target = 'actions/view-split-auto' + suffix
+            self.assertIn(target, MAPPING['icons']['f0e2'].split())
+            self.assertEqual(manifest['outputs']['icons/' + target + '.svg'],
+                             manifest['outputs']['icons/actions/view-grid' + suffix + '.svg'])
+            self.assertEqual((ROOT / 'native-assets/core/icons' / (target + '.svg')).read_bytes(),
+                             (ROOT / 'native-assets/core/icons/actions' / ('view-grid' + suffix + '.svg')).read_bytes())
+
     def test_unique_output_paths(self):
         targets = [path for names in MAPPING['icons'].values() for path in names.split()]
         self.assertEqual(len(targets), len(set(targets)))

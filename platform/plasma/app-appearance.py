@@ -269,15 +269,15 @@ def apply_native_menu_icons():
         old_tag = tag.group()
         if "icon" in menu.attrib:
             new_tag, count = re.subn(rb"""\sicon\s*=\s*(["'])\1""",
-                                     b' icon="view-split-left-right"', old_tag)
+                                     b' icon="view-split-auto"', old_tag)
             if count != 1:
                 print("Keeping unrecognized icon attribute:", path)
                 continue
         else:
-            new_tag = old_tag[:-1] + b' icon="view-split-left-right">'
+            new_tag = old_tag[:-1] + b' icon="view-split-auto">'
         new = original[:tag.start()] + new_tag + original[tag.end():]
         # Verify that the edit changes only the intended XML attribute.
-        menu.set("icon", "view-split-left-right")
+        menu.set("icon", "view-split-auto")
         try:
             new_root = ET.fromstring(new)
         except ET.ParseError:

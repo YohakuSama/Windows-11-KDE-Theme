@@ -95,7 +95,7 @@ class AppAppearanceTest(unittest.TestCase):
         custom = stock.replace(b"<text>Split View</text>", b"<text>Split View</text><!-- user -->", 1)
         session.write_bytes(custom)
         expected = custom.replace(b'<Menu name="view-split">',
-                                  b'<Menu name="view-split" icon="view-split-left-right">', 1)
+                                  b'<Menu name="view-split" icon="view-split-auto">', 1)
         app.apply_native_menu_icons()
         self.assertEqual(session.read_bytes(), expected)
         app.apply_native_menu_icons()
@@ -115,7 +115,7 @@ class AppAppearanceTest(unittest.TestCase):
             b'<Menu name="view-split">', b"<Menu  name='view-split' >")
         session.write_bytes(custom)
         expected = custom.replace(b"<Menu  name='view-split' >",
-                                  b"<Menu  name='view-split'  icon=\"view-split-left-right\">")
+                                  b"<Menu  name='view-split'  icon=\"view-split-auto\">")
         app.apply_native_menu_icons()
         self.assertEqual(session.read_bytes(), expected)
         app.restore()
