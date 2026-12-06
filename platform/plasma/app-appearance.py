@@ -204,9 +204,15 @@ def konsole_menu_version_supported():
     try:
         result = subprocess.run([executable, "--version"], capture_output=True, text=True,
                                 env={**os.environ, "LC_ALL": "C"}, timeout=10, check=False)
-    except (OSError, subprocess.TimeoutExpired):
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        print("Keeping native Konsole menus: cannot determine version:", exc)
         return False
-    return result.returncode == 0 and re.fullmatch(r"konsole 26\.08\.[0-3]", result.stdout.strip()) is not None
+    version = result.stdout.strip()
+    supported = result.returncode == 0 and re.fullmatch(
+        r"konsole\s+26\.0?8\.[0-3]", version, re.IGNORECASE) is not None
+    if not supported:
+        print("Keeping native Konsole menus: unverified version:", version or result.stderr.strip())
+    return supported
 
 
 def apply_native_menu_icons():
@@ -222,6 +228,7 @@ def apply_native_menu_icons():
         relative = "kxmlgui5/konsole/" + name
         path = DATA / relative
         if path.is_symlink() or not path.parent.resolve().is_relative_to(DATA.resolve()):
+            print("Keeping managed Konsole menu:", path)
             continue
         stock_path = source_file("config/kxmlgui5/konsole/stock-26.08-" + name)
         if not stock_path.is_file():
@@ -234,19 +241,57 @@ def apply_native_menu_icons():
             stock_root = ET.fromstring(stock)
             current_root = ET.fromstring(original)
         except ET.ParseError:
+            print("Keeping unrecognized Konsole XML:", path)
             continue
+        version = current_root.get("version", "")
         if (current_root.tag != stock_root.tag or current_root.get("name") != stock_root.get("name")
-                or current_root.get("version") != stock_root.get("version")):
+                or not version.isdecimal() or int(version) < int(stock_root.get("version"))):
+            print("Keeping incompatible or superseded Konsole XML:", path)
             continue
-        marker = b'<Menu name="view-split">'
-        if original.count(marker) != 1:
+
+        # Match the native split actions, including KDE-saved XML with
+        # a newer local revision, different whitespace or attribute order.
+        menus = current_root.findall(".//Menu[@name='view-split']")
+        if len(menus) != 1 or not {"split-view-left-right", "split-view-top-bottom"} <= {
+                action.get("name") for action in menus[0].findall("Action")}:
+            print("Keeping unrecognized Split View menu:", path)
             continue
-        new = original.replace(marker, b'<Menu name="view-split" icon="view-split-left-right">', 1)
+        menu = menus[0]
+        if menu.get("icon"):
+            print("Split View already has an icon:", path, menu.get("icon"))
+            continue
+        tags = [match for match in re.finditer(rb'<Menu(?=\s|>)[^>]*>', original)
+                if re.search(rb"""\sname\s*=\s*(["'])view-split\1""", match.group())]
+        if len(tags) != 1:
+            print("Keeping ambiguous Split View menu:", path)
+            continue
+        tag = tags[0]
+        old_tag = tag.group()
+        if "icon" in menu.attrib:
+            new_tag, count = re.subn(rb"""\sicon\s*=\s*(["'])\1""",
+                                     b' icon="view-split-left-right"', old_tag)
+            if count != 1:
+                print("Keeping unrecognized icon attribute:", path)
+                continue
+        else:
+            new_tag = old_tag[:-1] + b' icon="view-split-left-right">'
+        new = original[:tag.start()] + new_tag + original[tag.end():]
+        # Verify that the edit changes only the intended XML attribute.
+        menu.set("icon", "view-split-left-right")
+        try:
+            new_root = ET.fromstring(new)
+        except ET.ParseError:
+            print("Keeping invalid Split View XML:", path)
+            continue
+        if ET.tostring(new_root) != ET.tostring(current_root):
+            print("Keeping unexpected Split View XML:", path)
+            continue
         state["files"][relative] = {"original": old.hex() if old is not None else None,
                                     "applied": new.hex()}
         save(state)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(new)
+        print("Added native Split View menu icon:", path)
 
 
 def restore():

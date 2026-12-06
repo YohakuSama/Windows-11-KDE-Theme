@@ -106,6 +106,34 @@ class AppAppearanceTest(unittest.TestCase):
         self.assertFalse((session.parent / "konsoleui.rc").exists())
         self.assertFalse(app.BACKUP.exists())
 
+    def test_verified_konsole_patches_newer_custom_xml_and_preserves_layout(self):
+        self.version.return_value = True
+        session = app.DATA / "kxmlgui5/konsole/sessionui.rc"
+        stock = app.source_file("config/kxmlgui5/konsole/stock-26.08-sessionui.rc").read_bytes()
+        session.parent.mkdir(parents=True)
+        custom = stock.replace(b'version="36"', b'version="37"').replace(
+            b'<Menu name="view-split">', b"<Menu  name='view-split' >")
+        session.write_bytes(custom)
+        expected = custom.replace(b"<Menu  name='view-split' >",
+                                  b"<Menu  name='view-split'  icon=\"view-split-left-right\">")
+        app.apply_native_menu_icons()
+        self.assertEqual(session.read_bytes(), expected)
+        app.restore()
+        self.assertEqual(session.read_bytes(), custom)
+
+    def test_verified_konsole_preserves_explicit_custom_split_icon(self):
+        self.version.return_value = True
+        session = app.DATA / "kxmlgui5/konsole/sessionui.rc"
+        stock = app.source_file("config/kxmlgui5/konsole/stock-26.08-sessionui.rc").read_bytes()
+        session.parent.mkdir(parents=True)
+        custom = stock.replace(b'<Menu name="view-split">',
+                               b'<Menu icon="my-custom-icon" name="view-split">')
+        session.write_bytes(custom)
+        app.apply_native_menu_icons()
+        self.assertEqual(session.read_bytes(), custom)
+        app.restore()
+        self.assertEqual(session.read_bytes(), custom)
+
     def test_activation_preserves_modified_menu_override(self):
         relative = "kxmlgui5/konsole/sessionui.rc"
         path = app.DATA / relative
