@@ -435,6 +435,7 @@ void SystemTray::showPlasmoidMenu(QQuickItem *appletInterface, int x, int y)
 
     KAcceleratorManager::manage(desktopMenu);
 
+    desktopMenu->setProperty("wmDesktopMenuPanel", true);
     desktopMenu->winId();
     desktopMenu->windowHandle()->setTransientParent(appletInterface->window());
     desktopMenu->popup(pos.toPoint());
@@ -666,6 +667,9 @@ void SystemTray::openContextMenu(const QString &service, QPoint pos, QQuickItem 
                 // The icon may have been destroyed while the menu was fetched
                 // over D-Bus; still show the menu, just without a parent.
                 QQuickWindow *iconWindow = iconGuard ? iconGuard->window() : nullptr;
+                if (iconWindow) {
+                    menu->setProperty("wmDesktopMenuPanel", true);
+                }
                 menu->winId();
                 if (iconWindow) {
                     menu->windowHandle()->setTransientParent(iconWindow);

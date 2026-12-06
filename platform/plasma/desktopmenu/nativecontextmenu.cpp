@@ -109,14 +109,29 @@ public:
 protected:
     static bool isPanelMenu(const QMenu *menu)
     {
-        // Plasma attaches its native context QMenu to the PanelView.
+        if (!menu)
+            return false;
+        if (menu->property("wmDesktopMenuPanel").toBool())
+            return true;
+        for (const QWidget *w = menu->parentWidget(); w; w = w->parentWidget()) {
+            if (const auto *parentMenu = qobject_cast<const QMenu *>(w)) {
+                if (parentMenu->property("wmDesktopMenuPanel").toBool())
+                    return true;
+            } else {
+                break;
+            }
+        }
+        // Plasma attaches its native context QMenu to the PanelView (or to an
+        // applet popup such as the System Tray overflow flyout anchored to PanelView).
         // Follow popup parents for native submenus, not settings dialogs.
-        const auto *window = menu ? menu->windowHandle() : nullptr;
+        const auto *window = menu->windowHandle();
         for (auto *parent = window ? window->transientParent() : nullptr;
              parent; parent = parent->transientParent()) {
             if (parent->inherits("PanelView"))
                 return true;
-            if (parent->type() != Qt::Popup)
+            if (parent->type() != Qt::Popup
+                && !parent->inherits("PlasmaQuick::PopupPlasmaWindow")
+                && !parent->inherits("PlasmaQuick::Dialog"))
                 break;
         }
         return false;

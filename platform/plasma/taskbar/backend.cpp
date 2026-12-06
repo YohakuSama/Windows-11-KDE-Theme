@@ -15,6 +15,7 @@
 #include <Plasma/Containment>
 #include <Plasma/Corona>
 #include <KActionCollection>
+#include <KConfig>
 #include <KConfigGroup>
 #include <KGlobalAccel>
 #include <KDesktopFile>
@@ -195,8 +196,23 @@ QVariant Backend::nativeMenuIcon(const QString &role) const
         return QVariant::fromValue(QIcon());
 
     const QPalette palette = QApplication::palette("QMenu");
-    const QColor foreground = palette.color(QPalette::Active, QPalette::WindowText);
-    const QColor disabled = palette.color(QPalette::Disabled, QPalette::WindowText);
+    const KConfig plasmaConfig(QStringLiteral("plasmarc"), KConfig::CascadeConfig);
+    const QString plasmaTheme = KConfigGroup(&plasmaConfig, QStringLiteral("Theme")).readEntry("name", QString());
+    const KConfig globalConfig(QStringLiteral("kdeglobals"), KConfig::CascadeConfig);
+    const QString scheme = KConfigGroup(&globalConfig, QStringLiteral("General")).readEntry("ColorScheme", QString());
+    bool dark = palette.color(QPalette::Active, QPalette::Window).lightness() < 128;
+    if (plasmaTheme == QStringLiteral("Windows-modern-light"))
+        dark = false;
+    else if (plasmaTheme == QStringLiteral("Windows-modern-dark"))
+        dark = true;
+    else if (scheme == QStringLiteral("WindowsModernLight"))
+        dark = false;
+    else if (scheme == QStringLiteral("WindowsModernDark"))
+        dark = true;
+
+    const QColor foreground(dark ? QStringLiteral("#FFFFFF") : QStringLiteral("#1E1E1E"));
+    QColor disabled = foreground;
+    disabled.setAlpha(96);
     const QColor selected = palette.color(QPalette::Active, QPalette::HighlightedText);
     const QString key = path + QString::number(info.lastModified().toMSecsSinceEpoch())
         + foreground.name(QColor::HexArgb) + disabled.name(QColor::HexArgb)

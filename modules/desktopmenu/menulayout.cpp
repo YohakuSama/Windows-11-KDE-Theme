@@ -101,12 +101,8 @@ QIcon renderShellMenuSvg(const QString &shellAsset, bool dark, const QColor &acc
         svg.replace(stockAccent, accentHex);
         svg.replace(stockAccent.toLower(), accentHex);
     }
-    // Pad full-bleed 16x16 shell SVGs by 0.5 user units on each edge so outer strokes
-    // touching x=0/16 or y=0/16 never lose subpixel antialiasing to viewport clipping.
-    svg.replace(QByteArrayLiteral("viewBox=\"0 0 16 16\""),
-                QByteArrayLiteral("viewBox=\"-0.5 -0.5 17 17\""));
     QIcon result;
-    for (const qreal dpr : {1.0, 1.25, 1.5, 1.75, 2.0}) {
+    for (const qreal dpr : {1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0}) {
         const int size = qRound(16 * dpr);
         QBuffer buffer(&svg);
         if (!buffer.open(QIODevice::ReadOnly)) continue;
@@ -123,8 +119,57 @@ QIcon renderShellMenuSvg(const QString &shellAsset, bool dark, const QColor &acc
     if (!result.isNull()) cache.insert(key, result);
     return result;
 }
+bool isVectorGlyphSvg(const QString &path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return false;
+    const QByteArray head = file.read(maxMenuSvgBytes);
+    return !head.isEmpty() && head.contains("<path") && !head.contains("<image");
+}
+QString resolveNativeGlyphRoleForIconName(const QString &rawName)
+{
+    QString clean = rawName.trimmed();
+    if (clean.endsWith(QStringLiteral(".svg"), Qt::CaseInsensitive))
+        clean.chop(4);
+    const qsizetype slash = clean.lastIndexOf(QLatin1Char('/'));
+    if (slash >= 0)
+        clean = clean.mid(slash + 1);
+    if (clean.isEmpty())
+        return {};
+    const QStringList candidates = clean.endsWith(QStringLiteral("-symbolic"))
+        ? QStringList{clean, clean.left(clean.size() - 9)}
+        : QStringList{clean + QStringLiteral("-symbolic"), clean};
+    static const auto contexts = {
+        QStringLiteral("actions/"),
+        QStringLiteral("status/"),
+        QStringLiteral("devices/"),
+        QStringLiteral("apps/"),
+        QStringLiteral("categories/"),
+        QStringLiteral("places/"),
+        QStringLiteral("emblems/"),
+    };
+    for (const QString &name : candidates) {
+        if (name.isEmpty()) continue;
+        for (const QString &ctx : contexts) {
+            const QString role = ctx + name;
+            const QString path = QStandardPaths::locate(
+                QStandardPaths::GenericDataLocation,
+                QStringLiteral("windows-modern/native-assets/icons/") + role + QStringLiteral(".svg"),
+                QStandardPaths::LocateFile);
+            if (path.isEmpty()) continue;
+            const QFileInfo info(path);
+            if (info.isFile() && !info.isSymLink() && info.size() > 0
+                && info.size() <= maxMenuSvgBytes && isVectorGlyphSvg(path)) {
+                return role;
+            }
+        }
+    }
+    return {};
+}
 QIcon nativeMenuIcon(const QString &role, const QString &fallbackRole,
-                     const QString &shellAsset, bool dark, const QColor &accent)
+                     const QString &shellAsset, bool dark, const QColor &accent,
+                     bool desktopNeutralTone = false)
 {
     if (const QIcon twoTone = renderShellMenuSvg(shellAsset, dark, accent); !twoTone.isNull())
         return twoTone;
@@ -137,35 +182,31 @@ QIcon nativeMenuIcon(const QString &role, const QString &fallbackRole,
             QStandardPaths::LocateFile);
         if (path.isEmpty()) continue;
         const QFileInfo info(path);
-        if (info.isFile() && !info.isSymLink()) {
+        if (info.isFile() && !info.isSymLink() && info.size() > 0
+            && info.size() <= maxMenuSvgBytes && isVectorGlyphSvg(path)) {
             resolvedPath = path;
             break;
         }
     }
     if (resolvedPath.isEmpty()) return {};
     const QFileInfo info(resolvedPath);
-    const auto key = resolvedPath + (dark ? QStringLiteral(":dark:") : QStringLiteral(":light:"))
-        + QString::number(info.lastModified().toMSecsSinceEpoch());
+    const QColor glyphColor = desktopNeutralTone
+        ? QColor(dark ? "#E0DFDF" : "#555555")
+        : QColor(dark ? "#FFFFFF" : "#1E1E1E");
+    const auto key = resolvedPath + QLatin1Char(':') + glyphColor.name(QColor::HexRgb)
+        + QLatin1Char(':') + QString::number(info.lastModified().toMSecsSinceEpoch());
     static QHash<QString, QIcon> cache;
     if (cache.contains(key)) return cache.value(key);
     QIcon result;
-    for (const qreal dpr : {1.0, 1.25, 1.5, 1.75, 2.0}) {
+    for (const qreal dpr : {1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0}) {
         const int size = qRound(16 * dpr);
-        // Imported Segoe Fluent 2048x2048 glyphs fill the entire em-box to 0..2048;
-        // inset by 1 device pixel inside the 16 DIP slot so outer curves/arrowheads
-        // match 15 DIP optical menu glyphs (View/Paste) with zero edge clipping.
-        const int inset = size >= 20 ? 1 : 0;
-        const int inner = qMax(1, size - 2 * inset);
         QImageReader reader(resolvedPath);
-        reader.setScaledSize(QSize(inner, inner));
-        auto glyphImg = reader.read().convertToFormat(QImage::Format_ARGB32_Premultiplied);
-        if (glyphImg.isNull()) continue;
-        QImage image(size, size, QImage::Format_ARGB32_Premultiplied);
-        image.fill(Qt::transparent);
+        reader.setScaledSize(QSize(size, size));
+        auto image = reader.read().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        if (image.isNull()) continue;
         QPainter painter(&image);
-        painter.drawImage(inset, inset, glyphImg);
         painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
-        painter.fillRect(image.rect(), QColor(dark ? "#FFFFFF" : "#1B1B1B"));
+        painter.fillRect(image.rect(), glyphColor);
         painter.end();
         auto pixmap = QPixmap::fromImage(image);
         pixmap.setDevicePixelRatio(dpr);
@@ -176,15 +217,36 @@ QIcon nativeMenuIcon(const QString &role, const QString &fallbackRole,
     if (!result.isNull()) cache.insert(key, result);
     return result;
 }
-void setMenuActionIcon(QAction *action, bool dark, const QColor &accent)
+void setMenuActionIcon(QAction *action, bool dark, const QColor &accent, bool panelMenu)
 {
     if (!action || action->isSeparator()) return;
-    if (!action->property("wmMenuOriginalIcon").isValid())
-        action->setProperty("wmMenuOriginalIcon", QVariant::fromValue(action->icon()));
-    action->setIcon(nativeMenuIcon(action->property("wmMenuNativeRole").toString(),
-                                   action->property("wmMenuFallbackRole").toString(),
-                                   action->property("wmMenuShellAsset").toString(),
-                                   dark, accent));
+    if (!action->property("wmMenuOriginalIcon").isValid()) {
+        const QIcon orig = action->icon();
+        action->setProperty("wmMenuOriginalIcon", QVariant::fromValue(orig));
+        action->setProperty("wmMenuOriginalIconName", orig.name());
+    }
+    const QString explicitRole = action->property("wmMenuNativeRole").toString();
+    const QString fallbackRole = action->property("wmMenuFallbackRole").toString();
+    const QString shellAsset = action->property("wmMenuShellAsset").toString();
+    if (!explicitRole.isEmpty() || !fallbackRole.isEmpty() || !shellAsset.isEmpty()) {
+        action->setIcon(nativeMenuIcon(explicitRole, fallbackRole, shellAsset,
+                                       dark, accent, !panelMenu));
+        return;
+    }
+    const QIcon origIcon = action->property("wmMenuOriginalIcon").value<QIcon>();
+    if (origIcon.isNull()) return;
+    const QString origName = action->property("wmMenuOriginalIconName").toString();
+    if (!origName.isEmpty()) {
+        const QString resolvedRole = resolveNativeGlyphRoleForIconName(origName);
+        if (!resolvedRole.isEmpty()) {
+            if (const QIcon glyph = nativeMenuIcon(resolvedRole, {}, {}, dark, accent, !panelMenu);
+                !glyph.isNull()) {
+                action->setIcon(glyph);
+                return;
+            }
+        }
+    }
+    action->setIcon(origIcon);
 }
 
 bool menuHasLeadingColumn(const QMenu *menu)
@@ -797,11 +859,12 @@ void DesktopMenuLayout::applyAppearance(QMenu *menu, bool dark, bool translucent
         palette.setColor(role, fg);
     menu->setPalette(palette);
 
-    if (!panelMenu && !menu->property("wmDesktopMenuPreserveIcons").toBool()) {
-        for (auto *action : menu->actions()) setMenuActionIcon(action, dark, accent);
+    if (!menu->property("wmDesktopMenuPreserveIcons").toBool()) {
+        for (auto *action : menu->actions()) setMenuActionIcon(action, dark, accent, panelMenu);
     }
 
-    menu->setMinimumWidth(212);
+    const int previousMinWidth = menu->property("wmDesktopMenuOriginalMinWidth").toInt();
+    menu->setMinimumWidth(panelMenu ? qMax(previousMinWidth, 212) : 212);
     menu->updateGeometry();
     menu->update();
 }
@@ -821,6 +884,7 @@ void DesktopMenuLayout::restoreAppearance(QMenu *menu)
         if (!icon.isValid()) continue;
         action->setIcon(icon.value<QIcon>());
         action->setProperty("wmMenuOriginalIcon", QVariant());
+        action->setProperty("wmMenuOriginalIconName", QVariant());
     }
     if (auto *customStyle = dynamic_cast<DesktopMenuStyle *>(menu->style())) {
         menu->setStyle(nullptr);

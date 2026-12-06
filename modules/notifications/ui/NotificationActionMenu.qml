@@ -88,7 +88,7 @@ Item {
             widest = Math.max(widest, Math.ceil(labelMetrics.advanceWidth(text)));
         }
         const rowCount = labels.length;
-        const w = Math.min(356, Math.max(244, widest + 11 + 15 + 10 + 11 + 14));
+        const w = Math.min(356, Math.max(244, widest + 11 + 16 + 10 + 11 + 14));
         const h = rowCount * ControlMetrics.menuItemMinimumHeight + Math.max(0, rowCount - 1) * 2 + 10;
         return { width: w, height: h };
     }
@@ -250,8 +250,8 @@ Item {
             spacing: 10
 
             NotificationFluentIcon {
-                Layout.preferredWidth: 15
-                Layout.preferredHeight: 15
+                Layout.preferredWidth: 16
+                Layout.preferredHeight: 16
                 glyph: rowItem.iconGlyph
                 color: menuRoot.themePalette.text
             }

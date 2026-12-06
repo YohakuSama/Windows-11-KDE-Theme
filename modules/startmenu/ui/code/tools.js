@@ -447,9 +447,10 @@ function actionIconRole(action) {
         break;
     }
 
-    const rawIcon = typeof action.icon === "string"
-        ? action.icon
-        : (typeof action.iconName === "string" ? action.iconName : "");
+    const rawIcon = namedApplicationIcon(action.icon)
+        || (typeof action.icon === "string"
+            ? action.icon
+            : (typeof action.iconName === "string" ? action.iconName : ""));
     if (!rawIcon) {
         if (actionId === "_kicker_jumpListAction")
             return "configure-symbolic";
@@ -458,6 +459,18 @@ function actionIconRole(action) {
     const clean = rawIcon.trim().replace(/\.svg$/i, "").replace(/^.*\//, "");
     if (clean === "krunner" || clean === "org.kde.krunner" || clean === "plasma-search" || clean === "baloo")
         return "plasma-search-symbolic";
+    if (clean === "dolphin" || clean === "org.kde.dolphin" || clean === "system-file-manager")
+        return "system-file-manager-symbolic";
+    if (clean === "konsole" || clean === "org.kde.konsole" || clean === "yakuake" || clean === "org.kde.yakuake" || clean === "terminal" || clean === "utilities-terminal")
+        return "utilities-terminal-symbolic";
+    if (clean === "systemsettings" || clean === "org.kde.systemsettings" || clean === "preferences-system")
+        return "preferences-system-symbolic";
+    if (clean === "discover" || clean === "org.kde.discover" || clean === "plasmadiscover" || clean === "software-store" || clean === "system-software-install")
+        return "applications-all-symbolic";
+    if (clean === "plasma-systemmonitor" || clean === "org.kde.plasma-systemmonitor" || clean === "ksysguard" || clean === "utilities-system-monitor")
+        return "speedometer-symbolic";
+    if (clean === "gwenview" || clean === "org.kde.gwenview" || clean === "multimedia-photo-viewer" || clean === "accessories-image-viewer")
+        return "insert-image-symbolic";
     if (clean === "preferences-desktop-theme-global")
         return "preferences-desktop-theme-symbolic";
     if (clean === "preferences-system-power-management")

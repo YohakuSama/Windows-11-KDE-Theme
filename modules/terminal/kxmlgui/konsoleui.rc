@@ -17,7 +17,7 @@
             <DefineGroup name="session-edit-operations"/>
         </Menu>
         <Menu name="view"><text>View</text>
-            <Menu name="view-split" icon="view-split-left-right"><text>Split View</text>
+            <Menu name="view-split" icon="view-split-auto"><text>Split View</text>
                 <Action name="split-view-left-right"/>
                 <Action name="split-view-top-bottom"/>
                 <Action name="split-view-left-right-next-tab"/>
