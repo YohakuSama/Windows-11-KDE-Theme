@@ -253,6 +253,28 @@ reconfigure_kwin_safe() {
     fi
 }
 
+unload_kwin_theme_plugins() {
+    kwin_running || return 0
+    local ks eff
+    for ks in org.kde.windowsmodern.osd org.kde.windowsmodern.snapkeys org.kde.windowsmodern.snaplayouts; do
+        busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting unloadScript s "$ks" >/dev/null 2>&1 || true
+    done
+    for eff in $(busctl --user get-property org.kde.KWin /Effects org.kde.kwin.Effects loadedEffects 2>/dev/null | grep -oE 'kwin_effect_windowsmodern_corners[_0-9a-f]*' || true) kwin_effect_windowsmodern_corners; do
+        [ -n "$eff" ] || continue
+        busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects unloadEffect s "$eff" >/dev/null 2>&1 || true
+    done
+}
+
+strip_corners_plugin_keys() {
+    command -v kwriteconfig6 >/dev/null 2>&1 || return 0
+    kwriteconfig6 --file kwinrc --group Plugins --key kwin_effect_windowsmodern_cornersEnabled --delete 2>/dev/null || true
+    [ -f "$CONFIG_HOME/kwinrc" ] && [ ! -L "$CONFIG_HOME/kwinrc" ] || return 0
+    local ckey
+    for ckey in $(grep -oE '^kwin_effect_windowsmodern_corners[_0-9a-f]*Enabled' "$CONFIG_HOME/kwinrc" 2>/dev/null || true); do
+        kwriteconfig6 --file kwinrc --group Plugins --key "$ckey" --delete 2>/dev/null || true
+    done
+}
+
 purge_user_caches() {
     rm -f "$CACHE_HOME"/icon-cache.kcache "$CACHE_HOME"/plasma_theme_*.kcache 2>/dev/null || true
     rm -rf "$CACHE_HOME/qmlcache" "$CACHE_HOME/QtProject/qmlcache" 2>/dev/null || true
@@ -745,7 +767,21 @@ apply_kde_core_config() {
 
     kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key BorderSize "None"
     kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key BorderSizeAuto --type bool false
+    strip_corners_plugin_keys
     kwriteconfig6 --file kwinrc --group Plugins --key kwin_effect_windowsmodern_cornersEnabled --type bool true
+    local cso cid sys_qt=""
+    if [ -n "$SCRIPTS_DIR" ] && [ -f "$SCRIPTS_DIR/distro-map.py" ]; then
+        sys_qt="$(python3 -I "$SCRIPTS_DIR/distro-map.py" qt-plugin-dir --mode system 2>/dev/null || true)"
+    fi
+    for cso in \
+        "$HOME/.local/lib/qt6/plugins/kwin/effects/plugins"/kwin_effect_windowsmodern_corners*.so \
+        "$HOME/.local/lib64/qt6/plugins/kwin/effects/plugins"/kwin_effect_windowsmodern_corners*.so \
+        "$HOME/.local/lib/qt-6/plugins/kwin/effects/plugins"/kwin_effect_windowsmodern_corners*.so \
+        ${sys_qt:+"$sys_qt/kwin/effects/plugins"/kwin_effect_windowsmodern_corners*.so}; do
+        [ -f "$cso" ] || continue
+        cid="$(basename "$cso" .so)"
+        kwriteconfig6 --file kwinrc --group Plugins --key "${cid}Enabled" --type bool true
+    done
     kwriteconfig6 --file kwinrc --group Plugins --key minimizeallEnabled --type bool true
     local ks
     for ks in org.kde.windowsmodern.osd org.kde.windowsmodern.snapkeys org.kde.windowsmodern.snaplayouts; do
@@ -1060,7 +1096,7 @@ cmd_deactivate() {
         kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme "Breeze"
         kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key BorderSize "Normal"
         kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key BorderSizeAuto --type bool true
-        kwriteconfig6 --file kwinrc --group Plugins --key kwin_effect_windowsmodern_cornersEnabled --delete 2>/dev/null || true
+        strip_corners_plugin_keys
         local ks
         for ks in org.kde.windowsmodern.osd org.kde.windowsmodern.snapkeys org.kde.windowsmodern.snaplayouts; do
             kwriteconfig6 --file kwinrc --group Plugins --key "${ks}Enabled" --delete 2>/dev/null || true
@@ -1077,6 +1113,7 @@ cmd_deactivate() {
 
     write_user_state false "$(current_mode)"
     purge_user_caches
+    unload_kwin_theme_plugins
     reconfigure_kwin_safe
     start_plasmashell_safe
 
@@ -1097,6 +1134,7 @@ cmd_restore() {
     restore_backup_snapshot "$target_id" "$undo"
     write_user_state false "dark"
     purge_user_caches
+    unload_kwin_theme_plugins
     reconfigure_kwin_safe
     start_plasmashell_safe
     trap - EXIT

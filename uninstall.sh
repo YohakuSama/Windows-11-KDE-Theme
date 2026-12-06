@@ -195,6 +195,10 @@ uninstall_component() {
             info "Show Desktop uninstalled."
             ;;
         startmenu)
+            if busctl --user status org.kde.kglobalaccel &>/dev/null; then
+                python3 "$SRC_DIR/scripts/windows-shortcuts.py" quicklinks-release \
+                    || warn "Could not release Win+X shortcut."
+            fi
             rm_path "$APPLETS_DIR/org.kde.windowsmodern.startmenu"
             info "Start Menu uninstalled."
             ;;
@@ -454,6 +458,27 @@ uninstall_component() {
     esac
 }
 
+restore_full_snapshot_with_session() {
+    local snap_id="${1:-}"
+    if busctl --user status org.kde.kglobalaccel &>/dev/null && [ -f "$SRC_DIR/scripts/windows-shortcuts.py" ]; then
+        python3 "$SRC_DIR/scripts/windows-shortcuts.py" restore --group shortcuts 2>/dev/null || true
+        python3 "$SRC_DIR/scripts/windows-shortcuts.py" restore --group apps 2>/dev/null || true
+        python3 "$SRC_DIR/scripts/windows-shortcuts.py" clipboard-release 2>/dev/null || true
+        python3 "$SRC_DIR/scripts/windows-shortcuts.py" run-release 2>/dev/null || true
+        python3 "$SRC_DIR/scripts/windows-shortcuts.py" quicklinks-release 2>/dev/null || true
+    fi
+    restore_backup_snapshot "$snap_id" || return $?
+    if busctl --user status org.kde.KWin &>/dev/null; then
+        for ks in org.kde.windowsmodern.osd org.kde.windowsmodern.snapkeys org.kde.windowsmodern.snaplayouts; do
+            busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting unloadScript s "$ks" &>/dev/null || true
+        done
+        for eff in $(busctl --user get-property org.kde.KWin /Effects org.kde.kwin.Effects loadedEffects 2>/dev/null | grep -oE 'kwin_effect_windowsmodern_corners[_0-9a-f]*' || true) kwin_effect_windowsmodern_corners; do
+            [ -n "$eff" ] && busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects unloadEffect s "$eff" &>/dev/null || true
+        done
+        kwin_reconfigure
+    fi
+}
+
 # After a full uninstall: put back the Plasma settings from before
 # Windows Modern, if a snapshot of them exists (asks first).
 offer_original_settings() {
@@ -464,7 +489,7 @@ offer_original_settings() {
         read -r -p "Put back your Plasma settings from $original (before the Windows 11 theme was installed)? [Y/n] " answer
         case "$answer" in
             [nN]*) info "Kept. Later: ./uninstall.sh --restore" ;;
-            *) restore_backup_snapshot "$original" ;;
+            *) restore_full_snapshot_with_session "$original" ;;
         esac
     else
         info "Your Plasma settings from before installation are saved: ./uninstall.sh --restore"
@@ -477,7 +502,7 @@ case "${1:-}" in
         exit 0
         ;;
     --restore)
-        restore_backup_snapshot "${2:-}"
+        restore_full_snapshot_with_session "${2:-}"
         exit $?
         ;;
     --help|-h|"")

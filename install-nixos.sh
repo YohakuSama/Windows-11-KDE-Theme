@@ -381,10 +381,14 @@ unload_scripts() {
 }
 restore_original() {
     local result=0
+    local shortcut_typelib="${WM_UNINSTALL_TYPELIB:-${GI_TYPELIB_PATH:-}}"
+    if [ -z "${WM_UNINSTALL_TYPELIB:-}" ] && [ -n "${PROFILE:-}" ] && [ -f "$PROFILE/wm-gi-typelib-path" ]; then
+        shortcut_typelib="$(cat "$PROFILE/wm-gi-typelib-path")${shortcut_typelib:+:$shortcut_typelib}"
+    fi
     [ -f "$STATE/original/manifest.json" ] || return 0
     export WM_SHORTCUT_BACKUP="$STATE/shortcut-backup.json"
-    "$PYTHON" "$ROOT/scripts/windows-shortcuts.py" restore --group apps || result=1
-    "$PYTHON" "$ROOT/scripts/windows-shortcuts.py" restore --group shortcuts || result=1
+    GI_TYPELIB_PATH="$shortcut_typelib" "$PYTHON" "$ROOT/scripts/windows-shortcuts.py" restore --group apps || result=1
+    GI_TYPELIB_PATH="$shortcut_typelib" "$PYTHON" "$ROOT/scripts/windows-shortcuts.py" restore --group shortcuts || result=1
     unload_scripts
     stop_shell || return 1
     if ! "$PYTHON" "$ROOT/scripts/nixos-test-state.py" restore --root "$ROOT" --state "$STATE" --profile "$PROFILE"; then

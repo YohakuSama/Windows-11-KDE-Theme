@@ -100,7 +100,8 @@ in
       wm_state="''${XDG_STATE_HOME:-$HOME/.local/state}"
 
       # Coexistence guard: never clobber an active imperative ./install-nixos.sh snapshot.
-      if [ -f "$wm_state/windows-modern-nixos-test/backup/manifest.json" ]; then
+      if [ -f "$wm_state/windows-modern-nixos-test/original/manifest.json" ] || \
+         [ -f "$wm_state/windows-modern-nixos-test/owned-state" ]; then
         echo "Windows Modern (Home Manager): active install-nixos.sh snapshot detected; skipping imperative config sync to preserve rollback state."
       else
         mkdir -p "$wm_config/Kvantum" \
@@ -149,6 +150,12 @@ in
         "$kwrite" --file kwinrc --group Plugins --key blurEnabled --type bool ${lib.boolToString cfg.transparency.enable}
         "$kwrite" --file kwinrc --group Plugins --key contrastEnabled --type bool ${lib.boolToString cfg.transparency.enable}
         "$kwrite" --file kwinrc --group Plugins --key kwin_effect_windowsmodern_cornersEnabled --type bool ${lib.boolToString cfg.roundedCorners.enable}
+        "$kwrite" --file kwinrc --group Plugins --key minimizeallEnabled --type bool ${lib.boolToString cfg.shortcuts.enable}
+        for wm_ks in org.kde.windowsmodern.osd org.kde.windowsmodern.snapkeys org.kde.windowsmodern.snaplayouts; do
+          "$kwrite" --file kwinrc --group Plugins --key "''${wm_ks}Enabled" --type bool ${lib.boolToString cfg.shortcuts.enable}
+        done
+        "$kwrite" --file kwinrc --group TabBox --key LayoutName "org.kde.windowsmodern.alttab"
+        "$kwrite" --file kwinrc --group TabBox --key MultiScreenMode "1"
         "$kwrite" --file plasmanotifyrc --group Notifications --key PopupPosition "BottomRight"
         "$kwrite" --file plasmanotifyrc --group Notifications --key ShowPopupTimeout --type bool false
 
@@ -196,7 +203,16 @@ in
 
         ${lib.optionalString cfg.shortcuts.enable ''
           "${wmPkgs.pythonEnv}/bin/python3" "${wmPkgs.theme}/share/windows-modern/scripts/windows-shortcuts.py" \
+            apply --group shortcuts >/dev/null 2>&1 || true
+          "${wmPkgs.pythonEnv}/bin/python3" "${wmPkgs.theme}/share/windows-modern/scripts/windows-shortcuts.py" \
             apply --group apps >/dev/null 2>&1 || true
+          if [ -f "$wm_config/plasma-org.kde.plasma.desktop-appletsrc" ] && \
+             ! "${pkgs.systemd}/bin/busctl" --user status org.kde.plasmashell >/dev/null 2>&1; then
+            "${wmPkgs.pythonEnv}/bin/python3" "${wmPkgs.theme}/share/windows-modern/scripts/windows-shortcuts.py" \
+              tray-apply >/dev/null 2>&1 || true
+          fi
+          "${wmPkgs.pythonEnv}/bin/python3" "${wmPkgs.theme}/share/windows-modern/scripts/windows-shortcuts.py" \
+            shell-extras-apply >/dev/null 2>&1 || true
         ''}
 
         printf '{"managedBy":"home-manager","flavor":"%s","accent":"%s"}\n' \

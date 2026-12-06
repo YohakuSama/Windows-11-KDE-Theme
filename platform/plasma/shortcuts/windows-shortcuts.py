@@ -330,17 +330,47 @@ def clipboard_apply(dry_run=False):
 
 def shell_extras_apply(dry_run=False):
     ga = GlobalAccel()
-    snap = registered_action(ga, "kwin", "Windows Modern: Show Snap Layouts")
+    want_quicklinks = APPLETSRC.is_file() and any(
+        values.get("plugin") == START for values in _groups().values()
+    )
+    snap = None
+    aid = None
+    # KWin scripts and the Start router register asynchronously right after
+    # kwin reconfigure / plasmashell startup. Poll briefly like clipboard/run.
+    for attempt in range(20):
+        snap = registered_action(ga, "kwin", "Windows Modern: Show Snap Layouts")
+        aid = registered_action(ga, QUICKLINKS_COMPONENT, QUICKLINKS_ACTION) if want_quicklinks else None
+        if snap and (not want_quicklinks or aid):
+            break
+        if attempt < 19 and not dry_run:
+            time.sleep(0.5)
     failed = bind_native_shortcut(ga, snap, "Meta+Z", "Win+Z", dry_run) if snap else 0
-    # The router has no default key. Bind only after the themed Start exists.
-    if not APPLETSRC.is_file() or not any(
-            values.get("plugin") == START for values in _groups().values()):
+    if not want_quicklinks:
         return failed
-    aid = registered_action(ga, QUICKLINKS_COMPONENT, QUICKLINKS_ACTION)
     if not aid:
         print("  Win+X: quick links action unavailable; keeping existing binding")
         return failed
     return failed | bind_native_shortcut(ga, aid, "Meta+X", "Win+X", dry_run)
+
+
+def quicklinks_release(dry_run=False):
+    ga = GlobalAccel()
+    backup = load_backup()
+    name = f"{QUICKLINKS_COMPONENT}|{QUICKLINKS_ACTION}"
+    aid = registered_action(ga, QUICKLINKS_COMPONENT, QUICKLINKS_ACTION) or [
+        QUICKLINKS_COMPONENT, QUICKLINKS_ACTION, "", ""
+    ]
+    if name in backup:
+        if not dry_run:
+            ga.set_keys(aid, backup[name])
+            if sorted(ga.keys(aid)) != sorted(backup[name]):
+                return 1
+            backup.pop(name)
+            save_backup(backup)
+        return 0
+    if parse("Meta+X") in ga.keys(aid) and not dry_run:
+        ga.set_keys(aid, [k for k in ga.keys(aid) if k != parse("Meta+X")])
+    return 0
 
 
 def restore_clipboard(ga, backup):
@@ -568,7 +598,7 @@ def show():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("command", choices=["apply", "restore", "tray-apply", "tray-restore", "clipboard-apply", "clipboard-release", "run-apply", "run-release", "shell-extras-apply", "show"])
+    ap.add_argument("command", choices=["apply", "restore", "tray-apply", "tray-restore", "clipboard-apply", "clipboard-release", "run-apply", "run-release", "shell-extras-apply", "quicklinks-release", "show"])
     ap.add_argument("--group", choices=["shortcuts", "apps"], default="shortcuts")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
@@ -585,6 +615,8 @@ def main():
             return run_apply(args.dry_run)
         if args.command == "shell-extras-apply":
             return shell_extras_apply(args.dry_run)
+        if args.command == "quicklinks-release":
+            return quicklinks_release(args.dry_run)
         if args.command == "run-release":
             return run_release(args.dry_run)
         if args.command == "apply":

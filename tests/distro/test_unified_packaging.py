@@ -229,6 +229,12 @@ class DistroMapTests(unittest.TestCase):
             self.assertTrue(distro_map.DISTRO_PACKAGES[fam]["runtime"])
             self.assertTrue(distro_map.DISTRO_PACKAGES[fam]["build"])
 
+    def test_distro_source_tarball_metadata_in_sync(self):
+        subprocess.run(
+            [sys.executable, "-I", str(ROOT / "packaging/build-source-tarball.py"), "--check"],
+            check=True,
+        )
+
 
 class StagingAndLifecycleTests(unittest.TestCase):
     @classmethod

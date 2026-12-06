@@ -11,7 +11,7 @@
         ],
         "Category": "Appearance",
         "Description": "Windows 11 26H2 compositor window rounded corners, 1px surface/accent border stroke, Mica/Acrylic/Smoke materials, and elevation shadows across SSD, CSD, and frameless windows.",
-        "EnabledByDefault": true,
+        "EnabledByDefault": false,
         "License": "GPL-3.0-or-later",
         "Name": "Windows 11 Rounded Corners & Materials",
         "Name[zh_CN]": "Windows 11 窗口圆角与材质",
