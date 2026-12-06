@@ -1446,11 +1446,22 @@ bool isInputMethodPopup(const KWin::EffectWindow *w)
     const auto *owner = const_cast<KWin::EffectWindow *>(w)->transientFor();
     return owner && owner != w && (owner->isInputMethod() || isFcitx(owner));
 }
+
+// In-process KWin QML script windows (PlasmaCore.Window / QQuickWindow, such as
+// CaptionSnapPicker with Qt.Popup) own their nine-patch dialogs/background.svg
+// frame and outer shadow margins inside internalWindow(), unlike KWin's own
+// QWidget-backed UserActionsMenu (QMenu).
+bool isInternalQuickWindow(const KWin::EffectWindow *w)
+{
+    const QWindow *iw = w ? w->internalWindow() : nullptr;
+    return qobject_cast<const QQuickWindow *>(iw) != nullptr;
+}
 } // namespace
 
 bool WindowsModernCornersEffect::isFramelessMenuOrTipPopup(const KWin::EffectWindow *w) const
 {
-    if (!w || !w->window() || w->hasDecoration() || w->isFullScreen()) {
+    if (!w || !w->window() || w->hasDecoration() || w->isFullScreen()
+        || isInternalQuickWindow(w)) {
         return false;
     }
     if (w->isDesktop() || w->isDock() || w->isAppletPopup()
@@ -1538,7 +1549,8 @@ bool WindowsModernCornersEffect::shouldApplyAcrylicPass(const KWin::EffectWindow
     // Input methods own their background, shadow, blur hint and input region.
     // A second Acrylic veil would expose the rectangular corners of their
     // transparent margins. Let KWin clip the client's own blur instead.
-    if (!w || !m_transparencyEnabled || !m_blurEnabled || isInputMethodPopup(w)) {
+    if (!w || !m_transparencyEnabled || !m_blurEnabled || isInputMethodPopup(w)
+        || isInternalQuickWindow(w)) {
         return false;
     }
     if (m_windows.contains(const_cast<KWin::EffectWindow *>(w))) {
@@ -1574,7 +1586,7 @@ bool WindowsModernCornersEffect::shouldApplyAcrylicPass(const KWin::EffectWindow
 
 void WindowsModernCornersEffect::applyPopupForceBlurRole(KWin::EffectWindow *w) const
 {
-    if (!w || w->isDeleted() || isInputMethodPopup(w)) {
+    if (!w || w->isDeleted() || isInputMethodPopup(w) || isInternalQuickWindow(w)) {
         return;
     }
     const bool hasSlideOnShowHide = !w->isDock() && !w->isDesktop()

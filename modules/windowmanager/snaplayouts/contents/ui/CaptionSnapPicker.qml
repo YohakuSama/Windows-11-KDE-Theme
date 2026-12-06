@@ -30,9 +30,14 @@ PlasmaCore.Window {
     readonly property int diagramRows: Math.ceil(Layouts.layouts.length / diagramColumns)
 
     visible: false
-    flags: Qt.X11BypassWindowManagerHint | Qt.FramelessWindowHint
-        | (keyboardMode ? 0 : Qt.WindowDoesNotAcceptFocus)
+    // KWin's in-process InternalWindow delivers keyboard events and outside-click
+    // popupDone() dismissal via PopupInputFilter only when Qt.Popup is set without
+    // Qt.X11BypassWindowManagerHint. Keep hover mode passive so title-bar hover never
+    // steals client focus.
+    flags: (keyboardMode ? Qt.Popup : (Qt.X11BypassWindowManagerHint | Qt.WindowDoesNotAcceptFocus))
+        | Qt.FramelessWindowHint
     onActiveChanged: if (visible && keyboardMode && !active) dismissed()
+    onVisibleChanged: if (!visible && keyboardMode) dismissed()
     width: diagramColumns * diagramWidth + (diagramColumns - 1) * gap + leftPadding + rightPadding
     height: diagramRows * diagramHeight + (diagramRows - 1) * gap + topPadding + bottomPadding
 

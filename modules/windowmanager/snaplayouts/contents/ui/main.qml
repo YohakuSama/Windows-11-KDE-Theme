@@ -199,7 +199,8 @@ Item {
     function hideCaptionPicker() {
         captionWindow = null;
         captionGeometry = Qt.rect(0, 0, 0, 0);
-        captionPicker.visible = false;
+        if (captionPicker.visible)
+            captionPicker.visible = false;
         captionPicker.keyboardMode = false;
     }
 

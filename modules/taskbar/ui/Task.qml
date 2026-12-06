@@ -815,7 +815,11 @@ FloatingToolTipArea {
         active: Boolean(task.smartLauncherItem && task.smartLauncherItem.progressVisible)
 
         function syncSource(): void {
-            if (active && item === null && status !== Loader.Loading) {
+            if (!active) {
+                source = "";
+                return;
+            }
+            if (item === null && status !== Loader.Loading) {
                 setSource("TaskProgressOverlay.qml", {
                     smartLauncherItem: Qt.binding(() => task.smartLauncherItem),
                 });
@@ -852,7 +856,11 @@ FloatingToolTipArea {
                 && Boolean(task.smartLauncherItem && task.smartLauncherItem.countVisible)
 
         function syncSource(): void {
-            if (active && item === null && status !== Loader.Loading) {
+            if (!active) {
+                source = "";
+                return;
+            }
+            if (item === null && status !== Loader.Loading) {
                 setSource("TaskBadgeOverlay.qml", {
                     taskItem: task,
                     iconItem: icon,

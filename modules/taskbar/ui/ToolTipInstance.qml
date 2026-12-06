@@ -380,7 +380,11 @@ Item {
                 asynchronous: true
 
                 function syncSource(): void {
-                    if (active && item === null && status !== Loader.Loading) {
+                    if (!active) {
+                        source = "";
+                        return;
+                    }
+                    if (item === null && status !== Loader.Loading) {
                         setSource("PipeWireThumbnail.qml", {
                             winId: Qt.binding(() => thumbnailSourceItem.winId),
                         });

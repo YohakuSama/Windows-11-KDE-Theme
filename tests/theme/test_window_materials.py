@@ -1897,13 +1897,17 @@ class WindowMaterialTests(unittest.TestCase):
                 for side in ('top', 'bottom', 'left', 'right'):
                     self.assertIn('frame.' + side + '=8', menu)
                 items = config.split('[MenuItem]\n', 1)[1].split('[MenuBar]', 1)[0]
-                # WinUI MenuFlyoutItemThemePaddingNarrow = [11, 4, 11, 5].
+                # 8x6 SVG slices embed MenuFlyoutItemMargin = [4, 2, 4, 2]; pairing
+                # frame = [8, 6, 8, 6] with text.margin = [7, 0, 7, 1] renders 1:1
+                # corners and WinUI MenuFlyoutItemThemePaddingNarrow = [11, 4, 11, 5].
                 self.assertIn('text.margin.top=0', items)
                 self.assertIn('text.margin.bottom=1', items)
-                self.assertIn('text.margin.left=3', items)
-                self.assertIn('text.margin.right=3', items)
-                self.assertIn('frame.top=4', items)
-                self.assertIn('frame.bottom=4', items)
+                self.assertIn('text.margin.left=7', items)
+                self.assertIn('text.margin.right=7', items)
+                self.assertIn('frame.top=6', items)
+                self.assertIn('frame.bottom=6', items)
+                self.assertIn('frame.left=8', items)
+                self.assertIn('frame.right=8', items)
                 self.assertIn('min_height=32', items)
 
     def test_kvantum_shared_artwork_geometry_and_states(self):
