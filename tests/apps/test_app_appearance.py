@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -19,6 +20,9 @@ class AppAppearanceTest(unittest.TestCase):
         app.CONFIG = Path(self.temp.name) / "config"
         app.STATE = Path(self.temp.name) / "state"
         app.BACKUP = app.DATA / "windows-modern/backup/app-appearance.json"
+        version = patch.object(app, "konsole_menu_version_supported", return_value=False)
+        self.version = version.start()
+        self.addCleanup(version.stop)
         self.values = {("konsolerc", "Desktop Entry", "DefaultProfile"): "My.profile"}
         app.read = lambda *args: self.values.get(args, app.MISSING)
         def write(file, group, key, value):
@@ -76,10 +80,30 @@ class AppAppearanceTest(unittest.TestCase):
         self.assertFalse(path.exists())
         self.assertFalse(app.BACKUP.exists())
 
-    def test_activation_does_not_create_stock_menu_overrides(self):
+    def test_unsupported_konsole_does_not_create_menu_overrides(self):
         app.apply_native_menu_icons()
         for name in ("konsoleui.rc", "sessionui.rc"):
             self.assertFalse((app.DATA / "kxmlgui5/konsole" / name).exists())
+        self.assertFalse(app.BACKUP.exists())
+
+    def test_verified_konsole_only_adds_split_icon_and_restores(self):
+        self.version.return_value = True
+        original = dict(self.values)
+        session = app.DATA / "kxmlgui5/konsole/sessionui.rc"
+        stock = app.source_file("config/kxmlgui5/konsole/stock-26.08-sessionui.rc").read_bytes()
+        session.parent.mkdir(parents=True)
+        custom = stock.replace(b"<text>Split View</text>", b"<text>Split View</text><!-- user -->", 1)
+        session.write_bytes(custom)
+        expected = custom.replace(b'<Menu name="view-split">',
+                                  b'<Menu name="view-split" icon="view-split-left-right">', 1)
+        app.apply_native_menu_icons()
+        self.assertEqual(session.read_bytes(), expected)
+        app.apply_native_menu_icons()
+        self.assertEqual(session.read_bytes(), expected)
+        self.assertEqual(self.values, original)
+        app.restore()
+        self.assertEqual(session.read_bytes(), custom)
+        self.assertFalse((session.parent / "konsoleui.rc").exists())
         self.assertFalse(app.BACKUP.exists())
 
     def test_activation_preserves_modified_menu_override(self):

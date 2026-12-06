@@ -63,7 +63,7 @@ Item {
         }
         contentItem: Item {
             readonly property bool mirroredRow: !entry.tile && entry.LayoutMirroring.enabled
-            Kirigami.Icon {
+            ApplicationIcon {
                 id: entryIcon
                 width: entry.tile ? StartMetrics.gridAppIconSize : StartMetrics.listAppIconSize
                 height: width

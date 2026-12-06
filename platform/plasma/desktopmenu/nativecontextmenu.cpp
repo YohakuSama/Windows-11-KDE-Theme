@@ -107,7 +107,22 @@ public:
                               undo, terminalAvailable() ? &m_openTerminal : nullptr);
     }
 protected:
-    static void syncMenuAppearance(QMenu *menu)
+    static bool isPanelMenu(const QMenu *menu)
+    {
+        // Plasma attaches its native context QMenu to the PanelView.
+        // Follow popup parents for native submenus, not settings dialogs.
+        const auto *window = menu ? menu->windowHandle() : nullptr;
+        for (auto *parent = window ? window->transientParent() : nullptr;
+             parent; parent = parent->transientParent()) {
+            if (parent->inherits("PanelView"))
+                return true;
+            if (parent->type() != Qt::Popup)
+                break;
+        }
+        return false;
+    }
+
+    static void syncMenuAppearance(QMenu *menu, bool panelMenu = false)
     {
         if (!menu || !qApp) return;
         // Desktop surfaces follow the Plasma theme, even when Qt apps
@@ -123,7 +138,7 @@ protected:
                                     .readEntry("blurEnabled", true);
         const bool translucent = PopupEffects::transparencyEffectsEnabled()
             && blurPlugin && KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind);
-        DesktopMenuLayout::applyAppearance(menu, dark, translucent);
+        DesktopMenuLayout::applyAppearance(menu, dark, translucent, panelMenu);
     }
 
     static void ensureAlphaFormatBeforeCreate(QWindow *win)
@@ -158,13 +173,14 @@ protected:
     {
         auto *menu = qobject_cast<QMenu *>(object);
         if (menu && qApp) {
+            const bool panelMenu = isPanelMenu(menu);
             if ((event->type() == QEvent::Polish || event->type() == QEvent::PolishRequest
                  || event->type() == QEvent::WinIdChange || event->type() == QEvent::PlatformSurface)
-                && m_layout.ownsMenu(menu)) {
+                && (m_layout.ownsMenu(menu) || panelMenu)) {
                 // Install DesktopMenuStyle before Qt invokes QStyle::polish(menu)
                 // so Kvantum never attaches its inset BlurHelper filter or margins,
                 // and pre-commit rounded blur before the first Wayland frame is shown.
-                syncMenuAppearance(menu);
+                syncMenuAppearance(menu, panelMenu);
                 if (QWindow *win = menu->windowHandle()) {
                     ensureAlphaFormatBeforeCreate(win);
                     updateMenuBlur(menu, false);
@@ -173,9 +189,9 @@ protected:
                 DesktopMenuLayout::restoreAppearance(menu);
             } else if ((event->type() == QEvent::Show || event->type() == QEvent::Resize
                         || event->type() == QEvent::Expose)
-                       && m_layout.ownsMenu(menu)) {
+                       && (m_layout.ownsMenu(menu) || panelMenu)) {
                 if (event->type() == QEvent::Show)
-                    syncMenuAppearance(menu);
+                    syncMenuAppearance(menu, panelMenu);
                 updateMenuBlur(menu, true);
                 QPointer<QMenu> guarded(menu);
                 for (const int delayMs : {0, 32}) {

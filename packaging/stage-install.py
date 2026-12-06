@@ -657,6 +657,12 @@ def cmd_stage(args: argparse.Namespace) -> int:
     for font_file in sorted(fonts_dst.glob("*.ttf")):
         (wm_native_fonts / font_file.name).symlink_to(f"../../../fonts/windows-modern-26h2/{font_file.name}")
 
+    # The version-checked native Konsole icon repair needs the upstream XML
+    # references, not the legacy themed toolbar layouts.
+    for name in ("stock-26.08-konsoleui.rc", "stock-26.08-sessionui.rc"):
+        _stage_file(mat_root / "config/kxmlgui5/konsole" / name,
+                    wm_share / "config/kxmlgui5/konsole" / name, 0o644)
+
     for rel_script in RUNTIME_SCRIPTS:
         src_script = mat_root / "scripts" / rel_script
         if not src_script.exists():

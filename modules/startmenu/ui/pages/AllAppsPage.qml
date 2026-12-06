@@ -365,7 +365,7 @@ Item {
                                             : slot.hovered ? 0.07 : 0)
                                 }
 
-                                Kirigami.Icon {
+                                ApplicationIcon {
                                     anchors.centerIn: parent
                                     width: Math.min(Metrics.gridAppIconSize, parent.width * 0.7)
                                     height: width
@@ -382,7 +382,7 @@ Item {
                                     spacing: 2
                                     Repeater {
                                         model: Math.min(4, Math.max(0, card.appCount - 3))
-                                        delegate: Kirigami.Icon {
+                                        delegate: ApplicationIcon {
                                             required property int index
                                             width: Math.min(15, slot.width * 0.34)
                                             height: width

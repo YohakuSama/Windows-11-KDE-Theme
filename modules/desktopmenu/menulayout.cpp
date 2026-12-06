@@ -216,7 +216,8 @@ QString visibleShortcutText(const QMenu *menu, const QAction *action, const QStr
     // Windows 11 desktop background menus show shortcuts only on genuine edit
     // verbs (Paste / Undo / Redo), never KDE's F5 or Ctrl+Shift+D clutter.
     if (!action || !menu) return {};
-    if (!action->property("wmMenuShowShortcut").toBool())
+    if (!action->property("wmMenuShowShortcut").toBool()
+        && !(menu->property("wmDesktopMenuPanel").toBool() && action->isShortcutVisibleInContextMenu()))
         return {};
     if (!tabPart.isEmpty())
         return tabPart;
@@ -742,11 +743,11 @@ bool DesktopMenuLayout::darkMode(const QString &plasmaTheme, const QString &sche
     return paletteDark;
 }
 
-void DesktopMenuLayout::applyAppearance(QMenu *menu, bool dark, bool translucent)
+void DesktopMenuLayout::applyAppearance(QMenu *menu, bool dark, bool translucent, bool panelMenu)
 {
     if (!menu) return;
-    // Only the desktop background menu and its attached submenus get
-    // this surface. Never change the application's global style.
+    // The shell's desktop and native panel menus share the same surface.
+    // Never change application-wide styles or rewrite panel actions.
     if (!menu->property("wmDesktopMenuStyled").toBool()) {
         menu->setProperty("wmDesktopMenuOriginalStyle", menu->styleSheet());
         menu->setProperty("wmDesktopMenuOriginalPalette", QVariant::fromValue(menu->palette()));
@@ -764,10 +765,11 @@ void DesktopMenuLayout::applyAppearance(QMenu *menu, bool dark, bool translucent
     }
     menu->setProperty("wmDesktopMenuDark", dark);
     menu->setProperty("wmDesktopMenuTranslucent", translucent);
+    menu->setProperty("wmDesktopMenuPanel", panelMenu);
 
     menu->setAttribute(Qt::WA_TranslucentBackground, true);
     menu->setAttribute(Qt::WA_NoSystemBackground, true);
-    if (!menu->isVisible())
+    if (!panelMenu && !menu->isVisible())
         menu->setWindowFlag(Qt::NoDropShadowWindowHint, true);
     if (!menu->styleSheet().isEmpty())
         menu->setStyleSheet(QString());
@@ -795,7 +797,7 @@ void DesktopMenuLayout::applyAppearance(QMenu *menu, bool dark, bool translucent
         palette.setColor(role, fg);
     menu->setPalette(palette);
 
-    if (!menu->property("wmDesktopMenuPreserveIcons").toBool()) {
+    if (!panelMenu && !menu->property("wmDesktopMenuPreserveIcons").toBool()) {
         for (auto *action : menu->actions()) setMenuActionIcon(action, dark, accent);
     }
 
@@ -827,6 +829,7 @@ void DesktopMenuLayout::restoreAppearance(QMenu *menu)
     menu->setProperty("wmDesktopMenuStyled", QVariant());
     menu->setProperty("wmDesktopMenuDark", QVariant());
     menu->setProperty("wmDesktopMenuTranslucent", QVariant());
+    menu->setProperty("wmDesktopMenuPanel", QVariant());
     menu->setProperty("wmDesktopMenuOriginalStyle", QVariant());
     menu->setProperty("wmDesktopMenuOriginalPalette", QVariant());
     menu->setProperty("wmDesktopMenuOriginalMinWidth", QVariant());

@@ -412,7 +412,7 @@ Item {
                 anchors.rightMargin: Kirigami.Units.largeSpacing
                 spacing: Kirigami.Units.largeSpacing
 
-                Kirigami.Icon {
+                ApplicationIcon {
                     Layout.preferredWidth: StartMetrics.listAppIconSize
                     Layout.preferredHeight: StartMetrics.listAppIconSize
                     roundToIconSize: false

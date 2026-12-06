@@ -15,7 +15,7 @@ public:
     static QAction *sortAction(QAction *view);
     bool ownsMenu(const QMenu *menu) const;
     static bool darkMode(const QString &plasmaTheme, const QString &scheme, bool paletteDark);
-    static void applyAppearance(QMenu *menu, bool dark, bool translucent = false);
+    static void applyAppearance(QMenu *menu, bool dark, bool translucent = false, bool panelMenu = false);
     static void restoreAppearance(QMenu *menu);
 private:
     QMenu m_view, m_more;

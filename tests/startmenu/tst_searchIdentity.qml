@@ -84,6 +84,18 @@ TestCase {
             decoration: "kmenuedit"}, locate, true), "/usr/share/" + app);
     }
 
+    function test_nativeRoleRecoveryDoesNotNeedDecorationName() {
+        const cases = [
+            ["org.kde.kbd-layout-viewer", "icons/breeze/devices/64/input-keyboard.svg"],
+            ["org.kde.kwalletmanager5", "icons/breeze/apps/48/kwalletmanager.svg"]
+        ];
+        for (const [id, relative] of cases) {
+            compare(Tools.applicationIconSource({favoriteId: id + ".desktop"},
+                path => path === relative ? "file:///usr/share/" + path : "", false),
+                "/usr/share/" + relative);
+        }
+    }
+
     function test_welcomeUsesDeclaredPlasmaLogo() {
         const logo = "icons/breeze/places/64/start-here-kde-plasma.svg";
         const locate = relative => relative === logo ? "/usr/share/" + relative : "";

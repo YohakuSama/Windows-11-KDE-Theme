@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Recover legacy application layouts without injecting menu overrides."""
+"""Recover legacy layouts and add the verified native Konsole menu icon."""
 import argparse
 import hashlib
 import json
 import os
 from pathlib import Path
+import re
+import shutil
 import subprocess
 import xml.etree.ElementTree as ET
 
@@ -195,9 +197,56 @@ def apply():
         save(state)
         write(file, group, key, value)
 
+def konsole_menu_version_supported():
+    executable = shutil.which("konsole")
+    if not executable:
+        return False
+    try:
+        result = subprocess.run([executable, "--version"], capture_output=True, text=True,
+                                env={**os.environ, "LC_ALL": "C"}, timeout=10, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0 and re.fullmatch(r"konsole 26\.08\.[0-3]", result.stdout.strip()) is not None
+
+
 def apply_native_menu_icons():
-    """Compatibility entry point: remove previous theme-owned menu overrides."""
+    """Restore legacy layouts, then add only the missing stock menu icon."""
     restore()
+    if not konsole_menu_version_supported():
+        return
+    state = {"keys": {}, "files": {}}
+    # These stock documents are identical in the verified upstream releases
+    # 26.08.0 through 26.08.3. Keep their original KXMLGUI version so a
+    # newer upstream document can supersede this user-local icon fix.
+    for name in ("konsoleui.rc", "sessionui.rc"):
+        relative = "kxmlgui5/konsole/" + name
+        path = DATA / relative
+        if path.is_symlink() or not path.parent.resolve().is_relative_to(DATA.resolve()):
+            continue
+        stock_path = source_file("config/kxmlgui5/konsole/stock-26.08-" + name)
+        if not stock_path.is_file():
+            print("Keeping native Konsole menu: stock reference unavailable:", name)
+            continue
+        stock = stock_path.read_bytes()
+        old = path.read_bytes() if path.is_file() else None
+        original = stock if old is None else old
+        try:
+            stock_root = ET.fromstring(stock)
+            current_root = ET.fromstring(original)
+        except ET.ParseError:
+            continue
+        if (current_root.tag != stock_root.tag or current_root.get("name") != stock_root.get("name")
+                or current_root.get("version") != stock_root.get("version")):
+            continue
+        marker = b'<Menu name="view-split">'
+        if original.count(marker) != 1:
+            continue
+        new = original.replace(marker, b'<Menu name="view-split" icon="view-split-left-right">', 1)
+        state["files"][relative] = {"original": old.hex() if old is not None else None,
+                                    "applied": new.hex()}
+        save(state)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(new)
 
 
 def restore():

@@ -628,13 +628,14 @@ ContainmentItem {
 
         Item {
             id: overflowPopupAnchor
-            parent: expander.visible ? expander : root
-            width: expander.visible ? expander.width : 0
-            height: expander.visible ? expander.height : 0
+            parent: root
+            width: 0
+            height: 0
 
             function sync() {
                 const target = expander.visible ? expander : null;
-                if (!target || !target.Window.window) return;
+                if (!target || !target.Window.window || target.width <= 0 || target.height <= 0)
+                    return false;
                 const edge = Plasmoid.location === PlasmaCore.Types.BottomEdge ? "bottom"
                     : Plasmoid.location === PlasmaCore.Types.TopEdge ? "top"
                     : Plasmoid.location === PlasmaCore.Types.LeftEdge ? "left"
@@ -642,8 +643,12 @@ ContainmentItem {
                 const pos = target.mapToGlobal(0, 0);
                 const offset = PopupGeometry.normalOffset(edge, root.panelGeometry,
                     {x: pos.x, y: pos.y, width: target.width, height: target.height});
-                x = offset.x;
-                y = offset.y;
+                const local = target.mapToItem(root, 0, 0);
+                x = local.x + offset.x;
+                y = local.y + offset.y;
+                width = target.width;
+                height = target.height;
+                return true;
             }
         }
 
@@ -657,7 +662,9 @@ ContainmentItem {
             flags: Qt.Dialog
             visualParent: overflowPopupAnchor
             location: Plasmoid.location
-            floating: PopupGeometry.popupGap()
+            // The anchor already includes the reference panel gap. Do not
+            // also shrink the available screen rectangle by that distance.
+            floating: 0
             backgroundHints: PlasmaCore.Dialog.NoBackground
             readonly property bool coordinatedPopup: typeof Plasmoid.prepareShellPopup === "function"
             hideOnWindowDeactivate: !coordinatedPopup && !Plasmoid.configuration.pin
@@ -680,12 +687,10 @@ ContainmentItem {
             }
             function openForState() {
                 if (systemTrayState.overflowOpen) {
-                    if (!overflowDialog.visualParent || !overflowDialog.visualParent.Window.window || !expander.visible
-                            || overflowDialog.visualParent.width <= 0 || overflowDialog.visualParent.height <= 0) {
+                    if (!overflowPopupAnchor.sync()) {
                         systemTrayState.expanded = false;
                         return;
                     }
-                    overflowPopupAnchor.sync();
                     expandedSync.stop();
                     if (overflowDialog.coordinatedPopup)
                         Plasmoid.prepareShellPopup("tray", overflowDialog);
@@ -699,12 +704,10 @@ ContainmentItem {
             function refreshOpenState() {
                 if (!overflowDialog.visible || !systemTrayState.overflowOpen)
                     return;
-                if (!overflowDialog.visualParent || !overflowDialog.visualParent.Window.window || !expander.visible
-                        || overflowDialog.visualParent.width <= 0 || overflowDialog.visualParent.height <= 0) {
+                if (!overflowPopupAnchor.sync()) {
                     systemTrayState.expanded = false;
                     return;
                 }
-                overflowPopupAnchor.sync();
                 expandedSync.stop();
                 if (overflowDialog.coordinatedPopup)
                     Plasmoid.prepareShellPopup("tray", overflowDialog);

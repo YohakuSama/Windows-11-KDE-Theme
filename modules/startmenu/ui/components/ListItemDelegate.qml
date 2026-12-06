@@ -165,7 +165,7 @@ Item {
             ? Math.max(0, contentWrapper.width - 2 * Kirigami.Units.smallSpacing)
             : Math.max(0, contentWrapper.width - (icon.width + 2 * Kirigami.Units.largeSpacing) - Kirigami.Units.smallSpacing - trailingReserve)
 
-        Kirigami.Icon {
+        ApplicationIcon {
             id: icon
             x: item.gridMode
                 ? (parent.width - width) / 2
