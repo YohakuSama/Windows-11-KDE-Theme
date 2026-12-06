@@ -356,8 +356,8 @@ Item {
         visualParent: toastAnchor
         location: Plasmoid.location
         // toastAnchor.sync() already applies PopupGeometry.popupGap() minus the
-        // transparent shadow inset; keep PlasmaQuick::Dialog's boolean floating off.
-        floating: false
+        // transparent shadow inset; do not add another integer floating margin.
+        floating: 0
         type: PlasmaCore.Dialog.Notification
         // Passive banners set WindowDoesNotAcceptFocus so PlasmaQuick sets Wayland
         // org_kde_plasma_surface.set_panel_takes_focus(false) and never steals focus.
