@@ -31,8 +31,9 @@ QQC2.Popup {
     height: Math.max(1, Math.min(
         parent ? parent.height - 2 * Metrics.popupEdgeInset : Metrics.viewModeMenuFallbackHeight,
         modes.length * rowExtent + 2 * Metrics.menuInset))
-    // Match the footer popup: consume the complete outside click before dismissing.
-    closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnReleaseOutside
+    // Close on press outside while modal blockInput consumes the press,
+    // preventing Qt 6.11 QQuickOverlay release-drop hangs when dim is false.
+    closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
 
     function openAt(button) {
         if (!parent || !button || !button.visible) return;

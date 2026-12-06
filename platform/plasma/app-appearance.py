@@ -257,8 +257,9 @@ def apply_native_menu_icons():
             print("Keeping unrecognized Split View menu:", path)
             continue
         menu = menus[0]
-        if menu.get("icon"):
-            print("Split View already has an icon:", path, menu.get("icon"))
+        existing_icon = menu.get("icon")
+        if existing_icon and existing_icon != "view-split-left-right":
+            print("Split View already has an icon:", path, existing_icon)
             continue
         tags = [match for match in re.finditer(rb'<Menu(?=\s|>)[^>]*>', original)
                 if re.search(rb"""\sname\s*=\s*(["'])view-split\1""", match.group())]
@@ -268,7 +269,7 @@ def apply_native_menu_icons():
         tag = tags[0]
         old_tag = tag.group()
         if "icon" in menu.attrib:
-            new_tag, count = re.subn(rb"""\sicon\s*=\s*(["'])\1""",
+            new_tag, count = re.subn(rb"""\sicon\s*=\s*(["'])(?:view-split-left-right)?\1""",
                                      b' icon="view-split-auto"', old_tag)
             if count != 1:
                 print("Keeping unrecognized icon attribute:", path)

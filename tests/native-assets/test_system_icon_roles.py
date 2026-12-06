@@ -30,30 +30,33 @@ class SystemIconRolesTests(unittest.TestCase):
 
     def test_split_view_roles_keep_native_direction_icons(self):
         manifest = json.loads((ROOT / 'native-assets/core/manifest.json').read_text())
-        names = {path for group in MAPPING['icons'].values() for path in group.split()}
-        for role in ('view-split-left-right', 'view-split-top-bottom'):
+        expected = {
+            'f0e2': 'view-split-auto',
+            'f57c': 'view-split-left-right',
+            'e90e': 'view-split-top-bottom',
+        }
+        glyph_bytes = {}
+        for glyph, role in expected.items():
             for suffix in ('', '-symbolic'):
-                target = 'actions/' + role + suffix
-                self.assertNotIn(target, names)
-                self.assertNotIn('icons/' + target + '.svg', manifest['outputs'])
-                self.assertFalse((ROOT / 'native-assets/core/icons' / (target + '.svg')).exists())
-        for suffix in ('', '-symbolic'):
-            target = 'actions/view-split-auto' + suffix
-            self.assertIn(target, MAPPING['icons']['f0e2'].split())
-            self.assertEqual(manifest['outputs']['icons/' + target + '.svg'],
-                             manifest['outputs']['icons/actions/view-grid' + suffix + '.svg'])
-            self.assertEqual((ROOT / 'native-assets/core/icons' / (target + '.svg')).read_bytes(),
-                             (ROOT / 'native-assets/core/icons/actions' / ('view-grid' + suffix + '.svg')).read_bytes())
+                target = f'actions/{role}{suffix}'
+                self.assertIn(target, MAPPING['icons'][glyph].split())
+                path = f'icons/{target}.svg'
+                self.assertEqual(manifest['outputs'][path]['source'], glyph)
+                data = (ROOT / 'native-assets/core' / path).read_bytes()
+                glyph_bytes.setdefault(role, data)
+                self.assertEqual(data, glyph_bytes[role])
+        self.assertEqual(len(set(glyph_bytes.values())), 3)
 
     def test_generic_application_launch_keeps_native_icon(self):
-        # KIO uses system-run for both Open With and Run Executable.
-        names = {path.split('/')[-1] for group in MAPPING['icons'].values()
-                 for path in group.split()}
-        self.assertNotIn('system-run', names)
-        self.assertNotIn('system-run-symbolic', names)
+        # KIO and Konsole use actions/system-run for Open With / Open Folder With;
+        # map only the menu/toolbar action role to 26H2 OpenWith (U+E7AC), never Terminal (U+E756) or apps/.
+        self.assertIn('actions/system-run', MAPPING['icons']['e7ac'].split())
+        self.assertIn('actions/system-run-symbolic', MAPPING['icons']['e7ac'].split())
+        self.assertNotIn('actions/system-run', MAPPING['icons']['e756'].split())
+        self.assertNotIn('actions/system-run-symbolic', MAPPING['icons']['e756'].split())
         self.assertIn('actions/wm-run-symbolic', MAPPING['icons']['e756'].split())
         manifest = json.loads((ROOT / 'native-assets/core/manifest.json').read_text())
-        self.assertNotIn('icons/actions/system-run.svg', manifest['outputs'])
+        self.assertEqual(manifest['outputs']['icons/actions/system-run.svg']['source'], 'e7ac')
         self.assertNotIn('icons/apps/system-run.svg', manifest['outputs'])
         self.assertEqual(manifest['outputs']['icons/actions/wm-run-symbolic.svg'],
                          manifest['outputs']['icons/actions/utilities-terminal-symbolic.svg'])

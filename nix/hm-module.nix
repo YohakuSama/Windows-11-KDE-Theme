@@ -215,6 +215,12 @@ in
             shell-extras-apply >/dev/null 2>&1 || true
         ''}
 
+        ${lib.optionalString (!cfg.apps.konsole.enable) ''
+          PATH="$PATH:/run/current-system/sw/bin:/etc/profiles/per-user/''${USER:-$(id -un)}/bin:${pkgs.kdePackages.kconfig}/bin" \
+            "${wmPkgs.pythonEnv}/bin/python3" -I "${wmPkgs.theme}/share/windows-modern/scripts/app-appearance.py" \
+            apply-menu >/dev/null 2>&1 || true
+        ''}
+
         printf '{"managedBy":"home-manager","flavor":"%s","accent":"%s"}\n' \
           "${cfg.flavor}" "${cfg.accent}" > "$wm_state/windows-modern-declarative/state.json"
       fi

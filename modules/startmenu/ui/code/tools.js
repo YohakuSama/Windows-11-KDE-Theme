@@ -402,6 +402,21 @@ function createFavoriteActions(i18n, favoriteModel, favoriteId) {
 
 // Map Kicker/Start context-menu action identities and known KCM jump-list
 // icon names to imported Windows 11 Segoe Fluent native glyph roles.
+function jumpListFallbackIconRole(text) {
+    const label = String(text || "").replace(/&/g, "").trim().toLowerCase();
+    if (!label)
+        return "window-new-symbolic";
+    if (/(profile|account|配置文件|配置方案|个人资料|账户|账号|プロファイル|프로필)/.test(label))
+        return "user-identity-symbolic";
+    if (/(private|incognito|inprivate|隐私|无痕|プライベート|시크릿|priv[éea]|приват)/.test(label))
+        return "security-medium-symbolic";
+    if (/(\btab\b|new\s*tab|标签页|分页|タブ|탭)/.test(label))
+        return "tab-new-symbolic";
+    if (/(setting|preferenc|configure|设置|首选项)/.test(label))
+        return "configure-symbolic";
+    return "window-new-symbolic";
+}
+
 function actionIconRole(action) {
     if (!action || action.type === "separator")
         return "";
@@ -425,8 +440,9 @@ function actionIconRole(action) {
     case "_kicker_forgetRecentDocuments":
     case "forget":
     case "forgetAll":
-        return "list-remove-symbolic";
+        return "edit-clear-history-symbolic";
     case "_kicker_fileItem_openWith":
+        return "system-run-symbolic";
     case "_milou_open":
         return "document-open-symbolic";
     case "openNewWindow":
@@ -453,7 +469,7 @@ function actionIconRole(action) {
             : (typeof action.iconName === "string" ? action.iconName : ""));
     if (!rawIcon) {
         if (actionId === "_kicker_jumpListAction")
-            return "configure-symbolic";
+            return jumpListFallbackIconRole(action.text);
         return "";
     }
     const clean = rawIcon.trim().replace(/\.svg$/i, "").replace(/^.*\//, "");

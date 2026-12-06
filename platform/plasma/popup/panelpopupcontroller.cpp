@@ -17,6 +17,11 @@ PanelPopupController::PanelPopupController()
     m_shellPopupDismissTimer.setInterval(180);
     connect(qGuiApp, &QGuiApplication::focusWindowChanged, this,
             [this](QWindow *) { scheduleShellPopupDismissal(); });
+    connect(qGuiApp, &QGuiApplication::applicationStateChanged, this,
+            [this](Qt::ApplicationState state) {
+                if (state != Qt::ApplicationActive)
+                    scheduleShellPopupDismissal();
+            });
     connect(&m_shellPopupDismissTimer, &QTimer::timeout, this, [this] {
         if (shellPopupHasFocus())
             return;

@@ -93,12 +93,17 @@ Item {
     }
 
     function open(actionList, localX, localY, details) {
-        if (!actionList || !actionList.length || opened || width <= 2 * gap || height <= 2 * gap)
+        if (!actionList || !actionList.length || width <= 2 * gap || height <= 2 * gap)
             return;
         context = details || ({});
         pendingAction = null;
         measureAndPlace(actionList, localX, localY);
-        popup.open();
+        if (opened) {
+            list.currentIndex = -1;
+            list.forceActiveFocus();
+        } else {
+            popup.open();
+        }
     }
 
     function close() {
@@ -117,8 +122,9 @@ Item {
         dim: false
         focus: true
         padding: Metrics.menuInset
-        // Consume the whole outside click, just like the footer and view menus.
-        closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnReleaseOutside
+        // Close on press outside while modal blockInput consumes the press,
+        // avoiding Qt 6.11 QQuickOverlay dropping hardware release events when dim is false.
+        closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
         enter: Transition {}
         exit: Transition {}
         onOpened: {

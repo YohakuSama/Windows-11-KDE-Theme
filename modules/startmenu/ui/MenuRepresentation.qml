@@ -133,8 +133,13 @@ Item {
     }
 
     function toggleMenu(searchMode, searchAnchor, taskbarBox) {
-        if (quickLinksDialog.visible)
+        if (quickLinksDialog.visible) {
+            if (!searchMode) {
+                quickLinksDialog.dismiss();
+                return;
+            }
             quickLinksDialog.visible = false;
+        }
         if (root.visible) {
             if (!searchMode && root.taskbarSearchAnchor !== null) {
                 root.refreshApplicationModels();
@@ -163,6 +168,10 @@ Item {
         root.applyDialogBlur();
         root.visible = true;
         root.requestActivate();
+        Qt.callLater(() => {
+            if (root.visible)
+                root.requestActivate();
+        });
     }
 
     function updatePopupAnchor() {
@@ -252,6 +261,7 @@ Item {
         quickLinksList.positionViewAtBeginning();
         Qt.callLater(() => {
             if (!quickLinksDialog.visible) return;
+            quickLinksDialog.requestActivate();
             if (fromPointer)
                 quickLinksList.forceActiveFocus();
             else
@@ -273,7 +283,11 @@ Item {
         floating: PopupGeometry.popupGap()
         backgroundHints: root.backgroundHints
         visible: false
-        hideOnWindowDeactivate: !main.popupCoordinator
+        hideOnWindowDeactivate: true
+        onActiveChanged: {
+            if (!active && visible)
+                quickLinksDialog.dismiss();
+        }
         function applyQuickLinksSlide() {
             if (!main.splitBlurProvider || typeof main.splitBlurProvider.setPanelPopupSlide !== "function")
                 return;
@@ -1399,7 +1413,11 @@ Item {
 
                 if (event.key === Qt.Key_Escape) {
                     event.accepted = true;
-                    if (powerMenu.opened) {
+                    if (sharedContextMenu.opened) {
+                        sharedContextMenu.close();
+                    } else if (modeMenu.opened) {
+                        modeMenu.close();
+                    } else if (powerMenu.opened) {
                         powerMenu.close();
                     } else if (root.searching && startSearch.searchText.length > 0) {
                         startSearch.searchText = "";

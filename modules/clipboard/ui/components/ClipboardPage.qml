@@ -351,7 +351,7 @@ ColumnLayout {
                         y: moreButton.height + 4
                         modal: true
                         dim: false
-                        closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnReleaseOutside
+                        closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
                         NativeMenuItem {
                             objectName: "wmClipboardDelete"
                             text: i18n("Delete")

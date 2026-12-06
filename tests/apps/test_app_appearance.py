@@ -126,6 +126,14 @@ class AppAppearanceTest(unittest.TestCase):
         session = app.DATA / "kxmlgui5/konsole/sessionui.rc"
         stock = app.source_file("config/kxmlgui5/konsole/stock-26.08-sessionui.rc").read_bytes()
         session.parent.mkdir(parents=True)
+        legacy = stock.replace(b'<Menu name="view-split">',
+                               b'<Menu name="view-split" icon="view-split-left-right">')
+        session.write_bytes(legacy)
+        app.apply_native_menu_icons()
+        self.assertEqual(session.read_bytes(),
+                         stock.replace(b'<Menu name="view-split">',
+                                       b'<Menu name="view-split" icon="view-split-auto">'))
+        app.restore()
         custom = stock.replace(b'<Menu name="view-split">',
                                b'<Menu icon="my-custom-icon" name="view-split">')
         session.write_bytes(custom)

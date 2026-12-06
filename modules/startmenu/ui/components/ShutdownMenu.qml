@@ -73,9 +73,9 @@ Item {
         dim: false
         focus: true
         padding: 0
-        // Retain the modal grab through release so the click which closes
-        // this menu cannot also activate the underlying footer button.
-        closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnReleaseOutside
+        // Close on press outside while modal blockInput consumes the press,
+        // so clicking the footer button dismisses cleanly without reopening or hanging on Qt 6.11.
+        closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
         z: 100
         enter: Transition {}
         exit: Transition {}

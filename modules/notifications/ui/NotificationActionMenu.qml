@@ -412,7 +412,7 @@ Item {
         dim: false
         focus: true
         padding: 0
-        closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnReleaseOutside
+        closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
         enter: Transition {}
         exit: Transition {}
         background: Item {}
