@@ -21,7 +21,7 @@ function locations(i18n) {
         { key: "recent", text: i18n("Recent Items"), icon: "document-open-recent-symbolic", command: "dolphin recentlyused:/files" },
         { key: "update", text: i18n("Software Center"), icon: "system-software-install-symbolic", command: "plasma-discover" },
         { key: "terminal", text: i18n("Terminal"), icon: "utilities-terminal-symbolic", command: "konsole" },
-        { key: "run", text: i18n("Run..."), icon: "system-run-symbolic", command: "krunner" }
+        { key: "run", text: i18n("Run..."), icon: "wm-run-symbolic", command: "krunner" }
     ];
 }
 

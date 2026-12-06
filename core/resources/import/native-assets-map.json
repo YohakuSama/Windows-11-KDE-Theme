@@ -187,7 +187,7 @@
     "e71d": "actions/view-list-icons actions/view-list-icons-symbolic categories/applications-all categories/applications-all-symbolic actions/applications-all actions/applications-all-symbolic apps/kmenuedit apps/kmenuedit-symbolic actions/kmenuedit actions/kmenuedit-symbolic",
     "e765": "status/input-keyboard-symbolic devices/input-keyboard-symbolic devices/input-keyboard status/keyboard-layout status/keyboard-layout-symbolic status/input-num-on status/input-num-on-symbolic status/input-scroll-on status/input-scroll-on-symbolic apps/preferences-desktop-keyboard apps/preferences-desktop-keyboard-symbolic categories/preferences-desktop-keyboard categories/preferences-desktop-keyboard-symbolic apps/fcitx apps/fcitx-symbolic categories/fcitx categories/fcitx-symbolic apps/org.fcitx.fcitx5",
     "e92e": "devices/input-keyboard-virtual-symbolic status/input-keyboard-virtual-on status/input-keyboard-virtual-on-symbolic apps/input-keyboard-virtual apps/input-keyboard-virtual-symbolic devices/input-keyboard-virtual",
-    "e756": "actions/utilities-terminal-symbolic actions/system-run apps/system-run categories/utilities-terminal-symbolic apps/utilities-terminal-symbolic",
+    "e756": "actions/utilities-terminal-symbolic actions/wm-run-symbolic categories/utilities-terminal-symbolic apps/utilities-terminal-symbolic",
     "e707": "status/location-active-symbolic status/location-active status/mark-location-symbolic actions/mark-location-symbolic",
     "e755": "actions/rotation-locked-symbolic actions/rotation-locked",
     "e917": "actions/clock-symbolic actions/clock",

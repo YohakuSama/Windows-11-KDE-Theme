@@ -156,7 +156,7 @@ Item {
                         id: runGlyph
                         objectName: "wmRunGlyph"
                         anchors.fill: parent
-                        roleName: "system-run"
+                        roleName: "wm-run-symbolic"
                     }
                 }
 

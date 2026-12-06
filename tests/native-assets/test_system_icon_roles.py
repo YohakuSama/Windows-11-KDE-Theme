@@ -45,6 +45,19 @@ class SystemIconRolesTests(unittest.TestCase):
             self.assertEqual((ROOT / 'native-assets/core/icons' / (target + '.svg')).read_bytes(),
                              (ROOT / 'native-assets/core/icons/actions' / ('view-grid' + suffix + '.svg')).read_bytes())
 
+    def test_generic_application_launch_keeps_native_icon(self):
+        # KIO uses system-run for both Open With and Run Executable.
+        names = {path.split('/')[-1] for group in MAPPING['icons'].values()
+                 for path in group.split()}
+        self.assertNotIn('system-run', names)
+        self.assertNotIn('system-run-symbolic', names)
+        self.assertIn('actions/wm-run-symbolic', MAPPING['icons']['e756'].split())
+        manifest = json.loads((ROOT / 'native-assets/core/manifest.json').read_text())
+        self.assertNotIn('icons/actions/system-run.svg', manifest['outputs'])
+        self.assertNotIn('icons/apps/system-run.svg', manifest['outputs'])
+        self.assertEqual(manifest['outputs']['icons/actions/wm-run-symbolic.svg'],
+                         manifest['outputs']['icons/actions/utilities-terminal-symbolic.svg'])
+
     def test_unique_output_paths(self):
         targets = [path for names in MAPPING['icons'].values() for path in names.split()]
         self.assertEqual(len(targets), len(set(targets)))

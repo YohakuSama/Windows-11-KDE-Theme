@@ -3339,11 +3339,7 @@
       "source": "e756",
       "sha256": "72f930d967daaa66bae370da643d3ab37d5f267fc509eedea57339334a64117e"
     },
-    "icons/actions/system-run.svg": {
-      "source": "e756",
-      "sha256": "72f930d967daaa66bae370da643d3ab37d5f267fc509eedea57339334a64117e"
-    },
-    "icons/apps/system-run.svg": {
+    "icons/actions/wm-run-symbolic.svg": {
       "source": "e756",
       "sha256": "72f930d967daaa66bae370da643d3ab37d5f267fc509eedea57339334a64117e"
     },
@@ -8360,7 +8356,7 @@
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     }
   },
-  "icon_names": 1753,
+  "icon_names": 1752,
   "icon_light_names": 17,
   "font_files": 21,
   "wallpaper_images": 22,
@@ -11366,6 +11362,6 @@
       ]
     }
   },
-  "mapping_sha256": "8ca44b586fdbbc310361d8a9662aefae62fc3b75cb0a288ba0fad658bac99677",
+  "mapping_sha256": "0316ae43c9a79e5e785884728d2c02065bd60c059cbaa9432e9d2dd509a0139f",
   "importer_sha256": "c9dbaef3f58c302857e7a51d6d5dd3f7d3a81db734b4c54945fdc737d3852e86"
 }
