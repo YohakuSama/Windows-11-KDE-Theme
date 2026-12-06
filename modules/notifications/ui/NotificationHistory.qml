@@ -171,8 +171,8 @@ ColumnLayout {
             return sender.length > 0 && String(rowData(row, "originName",
                 NotificationManager.Notifications.OriginNameRole) || "") === target.originName;
         return target.id !== undefined && target.id !== null
-            && rowData(row, "id", NotificationManager.Notifications.IdRole) === target.id
-            && rowData(row, "type", NotificationManager.Notifications.TypeRole) === target.type;
+            && Number(rowData(row, "id", NotificationManager.Notifications.IdRole)) === Number(target.id)
+            && Number(rowData(row, "type", NotificationManager.Notifications.TypeRole)) === Number(target.type);
     }
 
     function menuTargetRow(target) {

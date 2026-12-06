@@ -7,7 +7,9 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
+import QtQuick.Window
 import QtCore
+import Qt5Compat.GraphicalEffects
 
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
@@ -175,8 +177,20 @@ Item {
             const pos = toastHost.anchorItem.mapToGlobal(0, 0);
             const offset = PopupGeometry.normalOffset(edge, toastHost.panelGeometry,
                 {x: pos.x, y: pos.y, width: toastHost.anchorItem.width, height: toastHost.anchorItem.height});
-            x = offset.x;
-            y = offset.y;
+            // Compensate for toastRoot's transparent shadow margins so the visible
+            // card edge sits at PopupGeometry.popupGap() (12 DIP) from the panel.
+            let nextX = offset.x;
+            let nextY = offset.y;
+            if (edge === "bottom")
+                nextY += toastRoot.shadowInsetY;
+            else if (edge === "top")
+                nextY -= toastRoot.shadowInsetY;
+            else if (edge === "left")
+                nextX -= toastRoot.shadowInsetX;
+            else if (edge === "right")
+                nextX += toastRoot.shadowInsetX;
+            x = nextX;
+            y = nextY;
         }
     }
 
@@ -198,8 +212,8 @@ Item {
                 return;
             for (let row = topLeft.row; row <= bottomRight.row; ++row) {
                 const idx = popupModel.index(row, 0);
-                if (!idx.valid || popupModel.data(idx, NotificationManager.Notifications.TypeRole)
-                        !== NotificationManager.Notifications.NotificationType)
+                if (!idx.valid || Number(popupModel.data(idx, NotificationManager.Notifications.TypeRole))
+                        !== Number(NotificationManager.Notifications.NotificationType))
                     continue;
                 popupModel.stopTimeout(idx);
                 const notificationId = popupModel.data(idx, NotificationManager.Notifications.IdRole);
@@ -232,6 +246,15 @@ Item {
         function onPopupBlurPreferencesChanged() { Qt.callLater(toastHost.applyToastEffects); }
     }
     property bool wantsKeyboardFocus: false
+    readonly property bool interactiveFocus: wantsKeyboardFocus || toastActionMenu.menuOpen
+    onInteractiveFocusChanged: {
+        if (interactiveFocus && toastDialog.visible) {
+            Qt.callLater(() => {
+                if (toastDialog.visible && toastHost.interactiveFocus)
+                    toastDialog.requestActivate();
+            });
+        }
+    }
 
     function applyToastSlide() {
         if (!toastHost.splitBlurProvider
@@ -332,14 +355,18 @@ Item {
         objectName: "wmToastPopupDialog"
         visualParent: toastAnchor
         location: Plasmoid.location
-        // Reserve room for a card-owned shadow without doubling the
-        // existing floating gap between the notification and the panel.
-        floating: Math.max(0, PopupGeometry.popupGap()
-            - (toastHost.verticalPanel ? toastRoot.shadowInsetX : toastRoot.shadowInsetY))
+        // toastAnchor.sync() already applies PopupGeometry.popupGap() minus the
+        // transparent shadow inset; keep PlasmaQuick::Dialog's boolean floating off.
+        floating: false
         type: PlasmaCore.Dialog.Notification
-        // Keep window flags constant while mapped so Wayland never destroys and
-        // recreates the surface when opening/closing the inline ··· action menu.
-        flags: Qt.ToolTip | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint
+        // Passive banners set WindowDoesNotAcceptFocus so PlasmaQuick sets Wayland
+        // org_kde_plasma_surface.set_panel_takes_focus(false) and never steals focus.
+        // Opening the inline ··· menu or focusing an inline reply field clears only
+        // that hint bit (keeping WindowType constant) to enable keyboard input and
+        // outside-click deactivation.
+        flags: Qt.Window | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint
+            | (toastHost.interactiveFocus ? 0 : Qt.WindowDoesNotAcceptFocus)
+        onFlagsChanged: if (visible) Qt.callLater(toastHost.applyToastEffects)
         backgroundHints: PlasmaCore.Dialog.NoBackground
         hideOnWindowDeactivate: false
         outputOnly: false
@@ -347,8 +374,10 @@ Item {
             if (visible) {
                 Qt.callLater(toastHost.applyToastEffects);
                 Qt.callLater(toastHost.resumeToastTimers);
-            } else
+            } else {
+                toastHost.wantsKeyboardFocus = false;
                 toastHost.pauseToastTimers();
+            }
         }
         onActiveChanged: {
             if (!active) {
@@ -373,10 +402,12 @@ Item {
                 2 * PopupGeometry.popupGap(), 900)
             readonly property int shadowInsetX: Math.min(shadowInsetLimit, Math.floor(availableWidth / 4))
             readonly property int toastWidth: Math.max(1, Math.min(364, availableWidth - 2 * shadowInsetX))
-            readonly property int stackHeight: Math.max(toastActionMenu.menuOpen ? 168 : 1,
-                Math.ceil(toastColumn.implicitHeight))
+            readonly property int stackHeight: Math.max(toastActionMenu.requiredMenuHeight,
+                Math.max(1, Math.ceil(toastColumn.implicitHeight)))
             readonly property int shadowInsetY: Math.min(shadowInsetLimit,
                 Math.max(0, Math.floor((availableHeight - stackHeight) / 2)))
+            onShadowInsetXChanged: if (toastDialog.visible) toastAnchor.sync()
+            onShadowInsetYChanged: if (toastDialog.visible) toastAnchor.sync()
             readonly property real cardShadowSize: Math.max(0, Math.min(ControlMetrics.popupShadowSpread,
                 Math.min(shadowInsetX, shadowInsetY) - Math.abs(ControlMetrics.popupShadowOffsetY)))
             implicitWidth: toastWidth + 2 * shadowInsetX
@@ -401,6 +432,22 @@ Item {
                 return -1;
             }
 
+            property var pendingDismissals: []
+            function enqueueDismissTarget(target) {
+                if (!target || !Number.isFinite(Number(target.id)) || !Number.isFinite(Number(target.type)))
+                    return;
+                pendingDismissals.push({ id: Number(target.id), type: Number(target.type) });
+                Qt.callLater(toastRoot.flushPendingDismissals);
+            }
+            function flushPendingDismissals() {
+                if (!pendingDismissals.length)
+                    return;
+                const batch = pendingDismissals.slice();
+                pendingDismissals = [];
+                for (const target of batch)
+                    toastRoot.dismissTarget(target);
+            }
+
             // KDE distinguishes expiring normal banners from minimizing live
             // jobs and resident notifications. Never cancel a background job.
             function dismissTarget(target) {
@@ -409,8 +456,8 @@ Item {
                 const idx = popupModel.index(row, 0);
                 if (!idx.valid) return;
                 const job = Number(target.type) === Number(NotificationManager.Notifications.JobType);
-                const running = job && popupModel.data(idx, NotificationManager.Notifications.JobStateRole)
-                    !== NotificationManager.Notifications.JobStateStopped;
+                const running = job && Number(popupModel.data(idx, NotificationManager.Notifications.JobStateRole))
+                    !== Number(NotificationManager.Notifications.JobStateStopped);
                 const resident = !!popupModel.data(idx, NotificationManager.Notifications.ResidentRole);
                 const dismissable = running || (!job && resident
                     && Number(popupModel.data(idx, NotificationManager.Notifications.TimeoutRole)) === 0);
@@ -431,10 +478,10 @@ Item {
                 id: toastActionMenu
                 inlineOverlay: true
                 settings: toastHost.settings
-                onMenuOpenChanged: if (menuOpen) toastDialog.requestActivate()
                 onToggleExpandRequested: target => {
                     if (target && target.card && target.card.notificationId === target.id
-                            && target.card.model.type === target.type && toastRoot.rowForTarget(target) >= 0)
+                            && Number(target.card.model.type) === Number(target.type)
+                            && toastRoot.rowForTarget(target) >= 0)
                         target.card.toggleExpandFromMenu();
                 }
                 onSenderDisabled: target => {
@@ -445,12 +492,12 @@ Item {
                 onSettingsOpened: {
                     toastHost.wantsKeyboardFocus = false;
                     for (let r = Math.min(popupModel.count, toastHost.visibleToastLimit) - 1; r >= 0; --r) {
-                        const card = toastRepeater.itemAt(r)?.item;
                         const idx = popupModel.index(r, 0);
-                        if (card && card.persistentPopup)
-                            popupModel.setData(idx, true, NotificationManager.Notifications.DismissedRole);
-                        else
-                            popupModel.expire(idx);
+                        if (!idx.valid) continue;
+                        toastRoot.dismissTarget({
+                            id: Number(popupModel.data(idx, NotificationManager.Notifications.IdRole)),
+                            type: Number(popupModel.data(idx, NotificationManager.Notifications.TypeRole))
+                        });
                     }
                     toastDialog.visible = false;
                 }
@@ -667,13 +714,12 @@ Item {
                                     return;
                                 if (toastCard.index >= 0 && toastCard.index < popupModel.count) {
                                     const idx = popupModel.index(toastCard.index, 0);
-                                    if (toastCard.persistentPopup) {
-                                        // Free a slot without expiring the notification or cancelling a job.
-                                        if (toastHost.queueWaiting)
-                                            popupModel.setData(idx, true, NotificationManager.Notifications.DismissedRole);
-                                    } else {
-                                        popupModel.expire(idx);
-                                    }
+                                    if (!idx.valid || (toastCard.persistentPopup && !toastHost.queueWaiting))
+                                        return;
+                                    toastRoot.enqueueDismissTarget({
+                                        id: Number(popupModel.data(idx, NotificationManager.Notifications.IdRole)),
+                                        type: Number(popupModel.data(idx, NotificationManager.Notifications.TypeRole))
+                                    });
                                 }
                             }
                         }
@@ -689,9 +735,10 @@ Item {
                             if (menuOpenForThis)
                                 toastActionMenu.close();
                             expireTimer.stop();
-                            // Removing the row destroys its delegate. Defer until
-                            // the button release/swipe handler has returned.
-                            Qt.callLater(toastRoot.dismissTarget, target);
+                            // Removing the row destroys its delegate. Queue and defer
+                            // until the button release/swipe handler has returned so
+                            // multiple dismissals in the same frame are all processed.
+                            toastRoot.enqueueDismissTarget(target);
                         }
 
                         function invoke(actionName) {
@@ -798,7 +845,51 @@ Item {
                             }
                         }
 
-                        Kirigami.ShadowedRectangle {
+                        // Render elevation shadow outside the rounded card only; punching out
+                        // the interior prevents Kirigami.ShadowedRectangle's 0.22 black fill
+                        // from graying out the semi-transparent Acrylic base veil.
+                        Item {
+                            id: cardShadowLayer
+                            readonly property int pad: Math.ceil(
+                                toastRoot.cardShadowSize + Math.abs(ControlMetrics.popupShadowOffsetY) + 2)
+                            visible: toastRoot.cardShadowSize > 0
+                            x: surface.x - pad
+                            y: surface.y - pad
+                            width: surface.width + 2 * pad
+                            height: surface.height + 2 * pad
+                            opacity: surface.opacity
+                            layer.enabled: visible && toastHost.toastAcrylic
+                                && GraphicsInfo.api !== GraphicsInfo.Software
+                            layer.effect: OpacityMask {
+                                invert: true
+                                maskSource: Item {
+                                    width: cardShadowLayer.width
+                                    height: cardShadowLayer.height
+                                    Rectangle {
+                                        x: cardShadowLayer.pad + 0.5
+                                        y: cardShadowLayer.pad + 0.5
+                                        width: Math.max(0, surface.width - 1)
+                                        height: Math.max(0, surface.height - 1)
+                                        radius: Math.max(0, surface.radius - 0.5)
+                                        color: "#ffffff"
+                                    }
+                                }
+                            }
+
+                            Kirigami.ShadowedRectangle {
+                                x: cardShadowLayer.pad
+                                y: cardShadowLayer.pad
+                                width: surface.width
+                                height: surface.height
+                                radius: surface.radius
+                                color: "transparent"
+                                shadow.size: toastRoot.cardShadowSize
+                                shadow.yOffset: ControlMetrics.popupShadowOffsetY
+                                shadow.color: Qt.rgba(0, 0, 0, ControlMetrics.popupShadowOpacity)
+                            }
+                        }
+
+                        Rectangle {
                             id: surface
                             objectName: "wmToastCardSurface"
                             x: toastCard.swipeOffset
@@ -811,9 +902,6 @@ Item {
                                 : toastHost.themePalette.detachedPanel
                             border.width: ClockMetrics.flyoutCardBorderWidth
                             border.color: toastHost.themePalette.surfaceBorder
-                            shadow.size: toastRoot.cardShadowSize
-                            shadow.yOffset: toastRoot.cardShadowSize > 0 ? ControlMetrics.popupShadowOffsetY : 0
-                            shadow.color: Qt.rgba(0, 0, 0, toastRoot.cardShadowSize > 0 ? ControlMetrics.popupShadowOpacity : 0)
                             opacity: Math.max(0.08, 1.0 - Math.abs(toastCard.swipeOffset) / Math.max(140, width * 0.85))
                             onHeightChanged: if (toastDialog.visible) Qt.callLater(toastHost.applyToastEffects)
 
@@ -1101,7 +1189,12 @@ Item {
                                         placeholderText: toastCard.model.replyPlaceholderText || i18n("Reply")
                                         onPressed: {
                                             toastHost.wantsKeyboardFocus = true;
-                                            forceActiveFocus();
+                                            Qt.callLater(() => {
+                                                if (toastDialog.visible && toastHost.wantsKeyboardFocus) {
+                                                    toastDialog.requestActivate();
+                                                    replyField.forceActiveFocus();
+                                                }
+                                            });
                                         }
                                         onActiveFocusChanged: {
                                             if (!activeFocus) toastHost.wantsKeyboardFocus = false;

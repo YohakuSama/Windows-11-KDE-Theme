@@ -390,5 +390,22 @@
   "System Monitor": "Systemmonitor",
   "File Manager": "Dateiverwaltung",
   "Terminal": "Terminal",
-  "Quick links": "Schnellzugriff"
+  "Quick links": "Schnellzugriff",
+  "View: %1": "Ansicht: %1",
+  "List": "Liste",
+  "Grid": "Raster",
+  "Account": "Konto",
+  "Focusing": "Fokussitzung aktiv",
+  "%1 mins": "%1 Min.",
+  "Decrease focus duration": "Fokusdauer verringern",
+  "Increase focus duration": "Fokusdauer erhöhen",
+  "Hide": "Ausblenden",
+  "Show": "Einblenden",
+  "Collapse calendar": "Kalender einklappen",
+  "Expand calendar": "Kalender erweitern",
+  ", today": ", heute",
+  ", selected": ", ausgewählt",
+  "Use region defaults": "Regionsstandards verwenden",
+  "@info:tooltip\u0004There is %1 new message.\u0000There are %1 new messages.": "Es gibt %1 neue Nachricht.\u0000Es gibt %1 neue Nachrichten.",
+  "Show all user Places\u0004%1 more Place…\u0000%1 more Places…": "%1 weiterer Ort …\u0000%1 weitere Orte …"
 }

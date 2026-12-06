@@ -37,7 +37,15 @@ Item {
     property bool canTogglePriority: false
     property bool isHighPriority: false
     property var actionTarget: null
-    onMenuOpenChanged: if (!menuOpen) actionTarget = null
+    property int requiredMenuHeight: 0
+    property Item currentAnchorItem: null
+    property real currentAnchorX: 0
+    property real currentAnchorY: 0
+    onMenuOpenChanged: if (!menuOpen) {
+        actionTarget = null;
+        requiredMenuHeight = 0;
+        currentAnchorItem = null;
+    }
     readonly property bool menuOpen: inlineOverlay
         ? inlinePopup.visible
         : (dialogLoader.item !== null && dialogLoader.item.dialogVisible)
@@ -85,6 +93,29 @@ Item {
         return { width: w, height: h };
     }
 
+    function repositionInlinePopup() {
+        const overlay = inlinePopup.parent;
+        const anchorItem = currentAnchorItem;
+        const edgeGap = 6;
+        if (!overlay || !anchorItem || overlay.width <= 2 * edgeGap)
+            return false;
+        const size = computeMenuSize();
+        if (overlay.height < 2 * edgeGap + 10 + ControlMetrics.menuItemMinimumHeight)
+            return false;
+        const popupW = Math.max(1, Math.min(overlay.width - edgeGap * 2, size.width));
+        const popupH = Math.max(1, Math.min(overlay.height - edgeGap * 2, size.height));
+        const mapped = anchorItem.mapToItem(overlay, currentAnchorX, currentAnchorY);
+        inlinePopup.width = popupW;
+        inlinePopup.height = popupH;
+        inlinePopup.x = Math.round(Math.max(edgeGap, Math.min(mapped.x, overlay.width - popupW - edgeGap)));
+        const belowY = mapped.y + 4;
+        const aboveY = mapped.y - popupH - 4;
+        inlinePopup.y = Math.round(Math.max(edgeGap,
+            Math.min(belowY + popupH <= overlay.height - edgeGap ? belowY : aboveY,
+                     overlay.height - popupH - edgeGap)));
+        return true;
+    }
+
     function openFor(anchorItem, localX, localY, options) {
         if (!anchorItem) return;
         actionTarget = options.target || null;
@@ -101,27 +132,29 @@ Item {
         if (inlineOverlay) {
             const overlay = anchorItem.QQC2.Overlay.overlay || menuRoot.QQC2.Overlay.overlay;
             const edgeGap = 6;
-            // A transient undersized overlay cannot show an actionable row.
-            if (!overlay || overlay.width <= 2 * edgeGap
-                    || overlay.height < 2 * edgeGap + 10 + ControlMetrics.menuItemMinimumHeight) {
+            if (!overlay || overlay.width <= 2 * edgeGap) {
                 close();
                 actionTarget = null;
+                requiredMenuHeight = 0;
                 return;
             }
-            inlinePopup.parent = overlay;
             const size = computeMenuSize();
-            const popupW = Math.max(1, Math.min(overlay.width - edgeGap * 2, size.width));
-            const popupH = Math.max(1, Math.min(overlay.height - edgeGap * 2, size.height));
-            const mapped = anchorItem.mapToItem(overlay, localX, localY);
-            inlinePopup.width = popupW;
-            inlinePopup.height = popupH;
-            inlinePopup.x = Math.round(Math.max(edgeGap, Math.min(mapped.x, overlay.width - popupW - edgeGap)));
-            const belowY = mapped.y + 4;
-            const aboveY = mapped.y - popupH - 4;
-            inlinePopup.y = Math.round(Math.max(edgeGap,
-                Math.min(belowY + popupH <= overlay.height - edgeGap ? belowY : aboveY,
-                         overlay.height - popupH - edgeGap)));
+            currentAnchorItem = anchorItem;
+            currentAnchorX = localX;
+            currentAnchorY = localY;
+            inlinePopup.parent = overlay;
+            // Expand compact host overlays (such as a single short desktop toast)
+            // before mapping anchor coordinates so the menu never floats above the card.
+            requiredMenuHeight = size.height + 2 * edgeGap;
+            if (!repositionInlinePopup()) {
+                close();
+                actionTarget = null;
+                requiredMenuHeight = 0;
+                currentAnchorItem = null;
+                return;
+            }
             inlinePopup.open();
+            Qt.callLater(() => { if (inlinePopup.visible) menuRoot.repositionInlinePopup(); });
             return;
         }
 
@@ -363,6 +396,14 @@ Item {
         }
     }
 
+    Connections {
+        target: inlinePopup.parent
+        enabled: inlinePopup.visible
+        ignoreUnknownSignals: true
+        function onWidthChanged() { menuRoot.repositionInlinePopup(); }
+        function onHeightChanged() { menuRoot.repositionInlinePopup(); }
+    }
+
     QQC2.Popup {
         id: inlinePopup
         objectName: "wmNotificationActionPopup"
@@ -372,6 +413,8 @@ Item {
         focus: true
         padding: 0
         closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnReleaseOutside
+        enter: Transition {}
+        exit: Transition {}
         background: Item {}
         contentItem: MenuSurface {
             id: inlineSurface

@@ -45,10 +45,16 @@ MouseArea {
     readonly property rect effectiveScreenGeometry: PopupGeometry.resolveScreenGeometry(
         panelWindow, plasmoidItem.panelContainment, Plasmoid.screenGeometry)
     property rect previousPanelGeometry: Qt.rect(0, 0, 0, 0)
+    Component.onCompleted: previousPanelGeometry = panelGeometry
     onPanelGeometryChanged: {
         const previous = previousPanelGeometry;
         previousPanelGeometry = panelGeometry;
         if (!clockDialog || !clockDialog.visible) return;
+        if (previous.width <= 0 || previous.height <= 0) {
+            clockPopupAnchor.sync();
+            clockDialog.applyNotificationSlide();
+            return;
+        }
         const horizontal = Plasmoid.location === PlasmaCore.Types.BottomEdge
             || Plasmoid.location === PlasmaCore.Types.TopEdge;
         // A fit-content panel can change length when the bell becomes visible.

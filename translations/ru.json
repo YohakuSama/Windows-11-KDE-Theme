@@ -390,5 +390,22 @@
   "System Monitor": "Системный монитор",
   "File Manager": "Файловый менеджер",
   "Terminal": "Терминал",
-  "Quick links": "Быстрые ссылки"
+  "Quick links": "Быстрые ссылки",
+  "View: %1": "Вид: %1",
+  "List": "Список",
+  "Grid": "Сетка",
+  "Account": "Учётная запись",
+  "Focusing": "Фокусировка",
+  "%1 mins": "%1 мин",
+  "Decrease focus duration": "Уменьшить длительность фокусировки",
+  "Increase focus duration": "Увеличить длительность фокусировки",
+  "Hide": "Скрыть",
+  "Show": "Показать",
+  "Collapse calendar": "Свернуть календарь",
+  "Expand calendar": "Развернуть календарь",
+  ", today": ", сегодня",
+  ", selected": ", выбрано",
+  "Use region defaults": "Использовать региональные настройки по умолчанию",
+  "@info:tooltip\u0004There is %1 new message.\u0000There are %1 new messages.": "Новых сообщений: %1\u0000Новых сообщений: %1",
+  "Show all user Places\u0004%1 more Place…\u0000%1 more Places…": "Ещё %1 точка входа…\u0000Ещё точек входа: %1…"
 }

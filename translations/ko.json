@@ -420,5 +420,19 @@
   "System Monitor": "시스템 모니터",
   "File Manager": "파일 관리자",
   "Terminal": "터미널",
-  "Quick links": "빠른 링크"
+  "Quick links": "빠른 링크",
+  "View: %1": "보기: %1",
+  "Account": "계정",
+  "Focusing": "집중 중",
+  "Decrease focus duration": "집중 시간 줄이기",
+  "Increase focus duration": "집중 시간 늘리기",
+  "Hide": "숨기기",
+  "Show": "표시",
+  "Collapse calendar": "일정 접기",
+  "Expand calendar": "일정 펼치기",
+  ", today": ", 오늘",
+  ", selected": ", 선택됨",
+  "Use region defaults": "지역 기본값 사용",
+  "@info:tooltip\u0004There is %1 new message.\u0000There are %1 new messages.": "새 메시지가 %1개 있습니다.",
+  "Show all user Places\u0004%1 more Place…\u0000%1 more Places…": "위치 %1개 더 보기…"
 }

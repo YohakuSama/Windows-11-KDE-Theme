@@ -529,7 +529,7 @@ ColumnLayout {
                                 verticalAlignment: Text.AlignVCenter
                                 textFormat: Text.PlainText
                                 text: Calendar.isoWeekNumber(Calendar.dateAfterDays(calendarView.gridStartDate,
-                                    index * 7 + (8 - calendarView.firstDayOfWeek) % 7))
+                                    index * 7 + (11 - (calendarView.firstDayOfWeek % 7)) % 7))
                                 color: wmColors.textSecondary
                                 font.pixelSize: Kirigami.Theme.smallFont.pixelSize
                             }

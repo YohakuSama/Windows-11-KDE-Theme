@@ -315,8 +315,11 @@ PlasmoidItem {
             ++root.panelCapabilityRevision;
         }
         function onDestroyedChanged() {
-            if (Plasmoid.destroyed)
+            if (Plasmoid.destroyed) {
                 root.closeFlyout();
+                if (focusSessionState?.running)
+                    focusSessionState.stop();
+            }
         }
     }
 

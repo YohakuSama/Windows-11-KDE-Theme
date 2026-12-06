@@ -419,5 +419,20 @@
   "System Monitor": "システムモニター",
   "File Manager": "ファイルマネージャー",
   "Terminal": "ターミナル",
-  "Quick links": "クイックリンク"
+  "Quick links": "クイックリンク",
+  "View: %1": "表示: %1",
+  "Account": "アカウント",
+  "Focusing": "フォーカス中",
+  "Decrease focus duration": "フォーカス時間を短くする",
+  "Increase focus duration": "フォーカス時間を長くする",
+  "Hide": "非表示",
+  "Show": "表示",
+  "Collapse calendar": "カレンダーを折りたたむ",
+  "Expand calendar": "カレンダーを展開",
+  ", today": "、今日",
+  ", selected": "、選択済み",
+  "Use region defaults": "地域の既定値を使用",
+  "Show week numbers": "週番号を表示",
+  "@info:tooltip\u0004There is %1 new message.\u0000There are %1 new messages.": "%1 件の新着メッセージがあります。",
+  "Show all user Places\u0004%1 more Place…\u0000%1 more Places…": "他 %1 件の場所…"
 }
