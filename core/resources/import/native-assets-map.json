@@ -11,7 +11,7 @@
   },
   "icons": {
     "i:2": "mimetypes/application-octet-stream mimetypes/text-x-generic",
-    "i:3": "places/folder places/folder-yellow",
+    "i:3": "places/folder places/folder-yellow mimetypes/inode-directory",
     "i:4": "places/folder-open actions/folder-open",
     "i:18": "places/folder-saved-search actions/folder-saved-search",
     "i:21": "mimetypes/image-x-generic",

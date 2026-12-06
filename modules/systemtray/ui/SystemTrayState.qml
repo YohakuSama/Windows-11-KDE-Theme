@@ -20,6 +20,8 @@ QtObject {
     signal hostExpansionRequested(bool value)
     // Hide the native surface before changing its route/geometry on close.
     signal popupClosing()
+    // Refresh anchor and reclaim focus when switching routes inside an already-open popup.
+    signal routeActivated()
 
     function reconcileHostExpansion(value) {
         if (acceptExpandedChange) {
@@ -47,10 +49,12 @@ QtObject {
     // applet (or its shortcut) has no parent page: Back dismisses it.
     function backFromApplet() {
         if (!expanded || !activeApplet) return;
-        if (overflowMode || quickSettingsRoute)
+        if (overflowMode || quickSettingsRoute) {
             setActiveApplet(null);
-        else
+            routeActivated();
+        } else {
             closePopup();
+        }
     }
 
     function toggleHome(overflow, wasOpen) {
@@ -64,6 +68,7 @@ QtObject {
         quickSettingsRoute = !overflow;
         setActiveApplet(null);
         expanded = true;
+        routeActivated();
     }
     //set when there is an applet selected
     property Item activeApplet
@@ -110,8 +115,10 @@ QtObject {
             if (applet)
                 applet.expanded = true;
             activeApplet = applet;
-            if (applet)
+            if (applet) {
                 expanded = true;
+                routeActivated();
+            }
         } finally {
             changingApplet = false;
         }

@@ -80,6 +80,8 @@ Item {
             root.applyDialogSlide();
             root.scheduleDialogBlur();
         }
+        if (quickLinksDialog && quickLinksDialog.visible)
+            quickLinksDialog.applyQuickLinksSlide();
     }
     Connections {
         target: main.panelContainment
@@ -202,7 +204,7 @@ Item {
 
     // Win+X and the Start button context entry share one small native popup.
     // Only installed, unprivileged system tools are offered.
-    function toggleQuickLinks() {
+    function toggleQuickLinks(fromPointer = false) {
         if (quickLinksDialog.visible) {
             quickLinksDialog.dismiss();
             return;
@@ -211,14 +213,14 @@ Item {
             || startButton.width <= 0 || startButton.height <= 0)
             return;
         const entries = [
-            { text: i18n("Software Center"), icon: "system-software-install", command: "plasma-discover" },
-            { text: i18n("Power Management"), icon: "preferences-system-power-management", command: "systemsettings kcm_powerdevilprofilesconfig" },
-            { text: i18n("System Information"), icon: "computer", command: "kinfocenter" },
-            { text: i18n("System Monitor"), icon: "utilities-system-monitor", command: "plasma-systemmonitor" },
-            { text: i18n("Settings"), icon: "preferences-system", command: "systemsettings" },
-            { text: i18n("File Manager"), icon: "system-file-manager", command: "dolphin" },
-            { text: i18n("Terminal"), icon: "utilities-terminal", command: "konsole" },
-            { text: i18n("Search"), icon: "edit-find", command: "", search: true }
+            { text: i18n("Software Center"), icon: "applications-all-symbolic", command: "plasma-discover" },
+            { text: i18n("Power Management"), icon: "preferences-system-power-management-symbolic", command: "systemsettings kcm_powerdevilprofilesconfig" },
+            { text: i18n("System Information"), icon: "computer-symbolic", command: "kinfocenter" },
+            { text: i18n("System Monitor"), icon: "speedometer-symbolic", command: "plasma-systemmonitor" },
+            { text: i18n("Settings"), icon: "preferences-system-symbolic", command: "systemsettings" },
+            { text: i18n("File Manager"), icon: "system-file-manager-symbolic", command: "dolphin" },
+            { text: i18n("Terminal"), icon: "utilities-terminal-symbolic", command: "konsole" },
+            { text: i18n("Search"), icon: "edit-find-symbolic", command: "", search: true }
         ].filter(entry => entry.search || String(StandardPaths.findExecutable(entry.command.split(" ")[0], [])).length > 0);
         quickLinksList.model = entries;
         if (root.visible)
@@ -235,18 +237,26 @@ Item {
         quickLinksAnchor.width = startButton.width;
         quickLinksAnchor.height = startButton.height;
         if (!verticalPanel) {
-            const extent = quickLinksList.implicitWidth + quickLinksDialog.margins.left + quickLinksDialog.margins.right;
+            const frameMargins = (quickLinksDialog.margins.left + quickLinksDialog.margins.right) || 16;
+            const extent = quickLinksList.implicitWidth + frameMargins;
             quickLinksAnchor.width = extent;
             if (Qt.application.layoutDirection === Qt.RightToLeft)
                 quickLinksAnchor.x += startButton.width - extent;
         }
         if (popupCoordinator)
             popupCoordinator.prepareShellPopup("start", quickLinksDialog);
+        quickLinksDialog.applyQuickLinksSlide();
+        quickLinksList.currentIndex = fromPointer ? -1 : 0;
         quickLinksDialog.visible = true;
         quickLinksDialog.requestActivate();
-        quickLinksList.currentIndex = 0;
         quickLinksList.positionViewAtBeginning();
-        Qt.callLater(() => { if (quickLinksDialog.visible) quickLinksList.focusRow(); });
+        Qt.callLater(() => {
+            if (!quickLinksDialog.visible) return;
+            if (fromPointer)
+                quickLinksList.forceActiveFocus();
+            else
+                quickLinksList.focusRow();
+        });
     }
 
     Item {
@@ -264,8 +274,26 @@ Item {
         backgroundHints: root.backgroundHints
         visible: false
         hideOnWindowDeactivate: !main.popupCoordinator
-        function closeCoordinatedPopup() { visible = false; }
+        function applyQuickLinksSlide() {
+            if (!main.splitBlurProvider || typeof main.splitBlurProvider.setPanelPopupSlide !== "function")
+                return;
+            const edge = Plasmoid.location === PlasmaCore.Types.BottomEdge ? "bottom"
+                : Plasmoid.location === PlasmaCore.Types.TopEdge ? "top"
+                : Plasmoid.location === PlasmaCore.Types.LeftEdge ? "left"
+                : Plasmoid.location === PlasmaCore.Types.RightEdge ? "right" : "";
+            const offset = PopupGeometry.panelSlideOffset(
+                edge, main.effectiveScreenGeometry, main.panelGeometry, main.panelExtent);
+            main.splitBlurProvider.setPanelPopupSlide(quickLinksList, Plasmoid.location, offset);
+        }
+        onWidthChanged: if (visible) applyQuickLinksSlide()
+        onHeightChanged: if (visible) applyQuickLinksSlide()
+        onVisibleChanged: if (visible) applyQuickLinksSlide()
+        function closeCoordinatedPopup() {
+            applyQuickLinksSlide();
+            visible = false;
+        }
         function dismiss() {
+            applyQuickLinksSlide();
             visible = false;
             if (main.popupCoordinator)
                 main.popupCoordinator.restoreShellPopupFocus();
@@ -280,7 +308,7 @@ Item {
             readonly property int rowHeight: StartMetrics.menuRowExtent(quickLinksMetrics.height)
             implicitWidth: Math.max(1, Math.min(
                 main.effectiveScreenGeometry.width - (main.verticalPanel ? main.panelExtent : 0) - 32,
-                Math.max(232, ...model.map(entry => Math.ceil(quickLinksMetrics.advanceWidth(entry.text)) + 64))))
+                Math.max(232, ...model.map(entry => Math.ceil(quickLinksMetrics.advanceWidth(entry.text)) + 68))))
             implicitHeight: Math.max(1, Math.min(count * rowHeight,
                 main.effectiveScreenGeometry.height - (main.verticalPanel ? 0 : main.panelExtent) - 32))
             Layout.minimumWidth: implicitWidth
@@ -289,24 +317,39 @@ Item {
             Layout.maximumHeight: implicitHeight
             FontMetrics { id: quickLinksMetrics; font: Kirigami.Theme.defaultFont }
             function focusRow() {
-                if (currentItem)
+                if (currentIndex >= 0 && currentItem)
                     currentItem.forceActiveFocus();
                 else
                     forceActiveFocus();
             }
             function moveRow(direction) {
                 if (count <= 0) return;
-                currentIndex = (currentIndex + direction + count) % count;
+                if (currentIndex < 0)
+                    currentIndex = direction >= 0 ? 0 : count - 1;
+                else
+                    currentIndex = (currentIndex + direction + count) % count;
                 positionViewAtIndex(currentIndex, ListView.Contain);
                 focusRow();
             }
             Keys.onEscapePressed: quickLinksDialog.dismiss()
+            Keys.onUpPressed: moveRow(-1)
+            Keys.onDownPressed: moveRow(1)
+            Keys.onBacktabPressed: moveRow(-1)
+            Keys.onTabPressed: event => moveRow(event.modifiers & Qt.ShiftModifier ? -1 : 1)
+            Keys.onReturnPressed: event => { if (!event.isAutoRepeat && currentItem) currentItem.activated(); }
+            Keys.onEnterPressed: event => { if (!event.isAutoRepeat && currentItem) currentItem.activated(); }
+            Keys.onSpacePressed: event => { if (!event.isAutoRepeat && currentItem) currentItem.activated(); }
             delegate: PowerOption {
                 required property var modelData
                 required property int index
                 width: quickLinksList.width
                 iconSource: modelData.icon
                 label: modelData.text
+                onHovered: {
+                    quickLinksList.currentIndex = index;
+                    if (!activeFocus)
+                        quickLinksList.forceActiveFocus();
+                }
                 onNavigationRequested: direction => quickLinksList.moveRow(direction)
                 onActivated: {
                     const entry = modelData;
@@ -328,6 +371,9 @@ Item {
             toggleMenu(true, searchAnchor, taskbarBox);
             return;
         }
+        modeMenu.close();
+        sharedContextMenu.close();
+        powerMenu.close();
         if (root.searching) {
             if (taskbarBox && root.taskbarSearchBox) {
                 root.requestActivate();
@@ -488,6 +534,8 @@ Item {
         }
 
         function reset(searchMode, searchAnchor, taskbarBox) {
+            modeMenu.close();
+            sharedContextMenu.close();
             powerMenu.close();
             const wantSearch = !!searchMode;
             startSearch.searchText = "";
@@ -527,6 +575,8 @@ Item {
         }
 
         function closeMenu() {
+            modeMenu.close();
+            sharedContextMenu.close();
             powerMenu.close();
             applyDialogSlide();
             root.visible = false;
@@ -885,7 +935,7 @@ Item {
                                     leftPadding: 8
                                     rightPadding: 8
                                     Layout.minimumWidth: 0
-                                    Layout.preferredWidth: Math.ceil(widestLabel) + leftPadding + rightPadding + 6 + 12
+                                    Layout.preferredWidth: Math.ceil(widestLabel) + 4 + leftPadding + rightPadding + 6 + 12
                                     Layout.maximumWidth: Layout.preferredWidth
                                     text: i18n("View: %1", modes[Plasmoid.configuration.allAppsViewMode] || modes[0])
                                     FontMetrics { id: selectorFont; font: viewSelector.font }

@@ -76,12 +76,21 @@ ContainmentItem {
             dialog.openForState();
         if (!wantOverflow && overflowDialog.visible)
             overflowDialog.openForState();
-        // A visible window already owns its slide and blur state. Do not
-        // re-enter the show path for every intermediate route notification.
-        if (wantMain && !dialog.visible)
-            dialog.openForState();
-        if (wantOverflow && !overflowDialog.visible)
-            overflowDialog.openForState();
+        // A visible window already owns its slide and blur state; refresh its
+        // anchor, disarm the 180ms focus-loss timer, and reclaim focus on
+        // in-place route switches without re-entering the show path.
+        if (wantMain) {
+            if (!dialog.visible)
+                dialog.openForState();
+            else
+                dialog.refreshOpenState();
+        }
+        if (wantOverflow) {
+            if (!overflowDialog.visible)
+                overflowDialog.openForState();
+            else
+                overflowDialog.refreshOpenState();
+        }
     }
 
     Layout.minimumWidth: vertical ? Kirigami.Units.iconSizes.small : mainLayout.implicitWidth
@@ -538,6 +547,7 @@ ContainmentItem {
                 if (systemTrayState.expanded) Qt.callLater(root.syncTrayPopups);
             }
             function onOverflowOpenChanged() { Qt.callLater(root.syncTrayPopups); }
+            function onRouteActivated() { Qt.callLater(root.syncTrayPopups); }
         }
         Connections {
             target: Plasmoid
@@ -685,6 +695,25 @@ ContainmentItem {
                 } else {
                     overflowDialog.visible = false;
                 }
+            }
+            function refreshOpenState() {
+                if (!overflowDialog.visible || !systemTrayState.overflowOpen)
+                    return;
+                if (!overflowDialog.visualParent || !overflowDialog.visualParent.Window.window || !expander.visible
+                        || overflowDialog.visualParent.width <= 0 || overflowDialog.visualParent.height <= 0) {
+                    systemTrayState.expanded = false;
+                    return;
+                }
+                overflowPopupAnchor.sync();
+                expandedSync.stop();
+                if (overflowDialog.coordinatedPopup)
+                    Plasmoid.prepareShellPopup("tray", overflowDialog);
+                overflowContent.applyOverflowBlur(true, false);
+                overflowDialog.requestActivate();
+                Qt.callLater(() => {
+                    if (!overflowDialog.visible || !systemTrayState.overflowOpen) return;
+                    overflowItemsView.layout.forceActiveFocus();
+                });
             }
             onWidthChanged: if (overflowDialog.visible) overflowDialog.applyPanelSlide()
             onHeightChanged: if (overflowDialog.visible) overflowDialog.applyPanelSlide()
@@ -851,6 +880,24 @@ ContainmentItem {
                 } else {
                     dialog.visible = false;
                 }
+            }
+            function refreshOpenState() {
+                if (!dialog.visible || !systemTrayState.expanded || systemTrayState.overflowOpen)
+                    return;
+                if (!trayPopupAnchor.sync() || !dialog.visualParent
+                        || !dialog.visualParent.Window.window || !dialog.visualParent.visible) {
+                    systemTrayState.expanded = false;
+                    return;
+                }
+                expandedSync.stop();
+                if (dialog.coordinatedPopup)
+                    Plasmoid.prepareShellPopup("tray", dialog);
+                expandedRepresentation.scheduleSplitBlur(true);
+                dialog.requestActivate();
+                Qt.callLater(() => {
+                    if (!dialog.visible || !systemTrayState.expanded || systemTrayState.overflowOpen) return;
+                    expandedRepresentation.focusCurrentPage();
+                });
             }
 
             backgroundHints: expandedRepresentation.customCard ? PlasmaCore.Dialog.NoBackground

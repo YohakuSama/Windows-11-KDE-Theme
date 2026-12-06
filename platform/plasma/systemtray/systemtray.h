@@ -62,6 +62,7 @@ public:
     // Keep Start/Search independent of the mutually exclusive tray and clock.
     Q_INVOKABLE void prepareShellPopup(const QString &role, QWindow *window);
     Q_INVOKABLE void restoreShellPopupFocus();
+    Q_INVOKABLE void dismissAllPopups();
     Q_INVOKABLE bool setSplitPopupBlur(QQuickItem *content, QQuickItem *first, QQuickItem *second,
                                       qreal radius, bool enabled);
     Q_INVOKABLE bool setPopupCardsBlur(QQuickItem *content, const QVariantList &cards,

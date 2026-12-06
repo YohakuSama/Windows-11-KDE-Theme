@@ -79,6 +79,12 @@ void SystemTray::restoreShellPopupFocus()
         QMetaObject::invokeMethod(host, "restoreShellPopupFocus", Qt::DirectConnection);
 }
 
+void SystemTray::dismissAllPopups()
+{
+    if (auto *host = ensurePopupHost())
+        QMetaObject::invokeMethod(host, "dismissAllPopups", Qt::DirectConnection);
+}
+
 void SystemTray::registerShellShortcuts(QQuickItem *representation)
 {
     ShellShortcutRouter::attach(corona(), this, representation);

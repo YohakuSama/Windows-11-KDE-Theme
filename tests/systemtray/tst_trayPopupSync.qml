@@ -12,6 +12,7 @@ Item {
     property bool mainDialogVisible: false
     property bool overflowDialogVisible: false
     property int mainOpenCalls: 0
+    property int mainRefreshCalls: 0
     property int overflowOpenCalls: 0
     property bool closeSawOutgoingPage: false
 
@@ -22,9 +23,13 @@ Item {
             root.mainDialogVisible = false;
         if (!wantOverflow && root.overflowDialogVisible)
             root.overflowDialogVisible = false;
-        if (wantMain && !root.mainDialogVisible) {
-            root.mainDialogVisible = true;
-            root.mainOpenCalls++;
+        if (wantMain) {
+            if (!root.mainDialogVisible) {
+                root.mainDialogVisible = true;
+                root.mainOpenCalls++;
+            } else {
+                root.mainRefreshCalls++;
+            }
         }
         if (wantOverflow && !root.overflowDialogVisible) {
             root.overflowDialogVisible = true;
@@ -47,6 +52,7 @@ Item {
             readonly property bool quickSettingsOpen: expanded && !overflowMode && !activeApplet
             readonly property bool quickSettingsSessionOpen: quickSettingsOpen || (expanded && quickSettingsRoute)
             signal popupClosing()
+            signal routeActivated()
             onExpandedChanged: {
                 if (!expanded) {
                     popupClosing();
@@ -61,14 +67,17 @@ Item {
                 quickSettingsRoute = false;
                 activeApplet = applet;
                 expanded = true;
+                routeActivated();
             }
 
             function backFromApplet() {
                 if (!expanded || !activeApplet) return;
-                if (overflowMode || quickSettingsRoute)
+                if (overflowMode || quickSettingsRoute) {
                     activeApplet = null;
-                else
+                    routeActivated();
+                } else {
                     expanded = false;
+                }
             }
 
             function toggleHome(overflow, wasOpen) {
@@ -82,6 +91,7 @@ Item {
                 quickSettingsRoute = !overflow;
                 activeApplet = null;
                 expanded = true;
+                routeActivated();
             }
         }
 
@@ -95,6 +105,7 @@ Item {
                 if (trayState.expanded) Qt.callLater(root.syncTrayPopups);
             }
             function onOverflowOpenChanged() { Qt.callLater(root.syncTrayPopups); }
+            function onRouteActivated() { Qt.callLater(root.syncTrayPopups); }
         }
     }
 
@@ -187,6 +198,17 @@ Item {
             trayState.overflowMode = false;
             compare(root.mainDialogVisible, false);
             compare(root.overflowDialogVisible, false);
+
+            // Cross-entry switch while main dialog is already visible refreshes focus/anchor without reopening
+            trayState.openNativeHiddenApplet(fakeHiddenApplet);
+            tryCompare(root, "mainDialogVisible", true);
+            const openBefore = root.mainOpenCalls;
+            const refreshBefore = root.mainRefreshCalls;
+            trayState.toggleHome(false);
+            compare(trayState.quickSettingsOpen, true);
+            tryCompare(root, "mainRefreshCalls", refreshBefore + 1);
+            compare(root.mainOpenCalls, openBefore);
+            trayState.expanded = false;
         }
     }
 }

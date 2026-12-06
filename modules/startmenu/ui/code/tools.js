@@ -21,6 +21,18 @@ function resolveFavoriteId(favoriteId, url) {
     return "";
 }
 
+function desktopIdFromApplicationUrl(value) {
+    const raw = String(value || "").replace(/[?#].*$/, "");
+    if (/^applications:\/*/i.test(raw)) {
+        const name = raw.replace(/^applications:\/*/i, "").split("/").pop();
+        if (/^[A-Za-z0-9_][A-Za-z0-9_.+-]*\.desktop$/i.test(name))
+            return name.slice(0, -8);
+        return /^[A-Za-z0-9_][A-Za-z0-9_.+-]*$/.test(name) ? name : "";
+    }
+    const match = raw.match(/(?:^|\/)applications\/([A-Za-z0-9_][A-Za-z0-9_.+-]*)\.desktop$/i);
+    return match ? match[1] : "";
+}
+
 // KRunner service matches expose the real desktop-file URL. Display names
 // are localized, non-unique, and are never a valid application identity.
 function findAppByUrls(entries, urls) {
@@ -30,7 +42,20 @@ function findAppByUrls(entries, urls) {
         const identity = String(entry.url || "");
         return identity && identities.includes(identity);
     });
-    return matches.length === 1 ? matches[0] : null;
+    if (matches.length === 1) return matches[0];
+    if (matches.length > 1) return null;
+
+    // On NixOS and Flatpak, Kicker resolves .desktop symlinks into /nix/store
+    // or /var/lib/flatpak/app while KRunner keeps /run/current-system/sw or
+    // /exports/share/applications. Fall back to the canonical desktop ID only
+    // for genuine application URLs, never arbitrary local files.
+    const appIds = Array.from(new Set(identities.map(desktopIdFromApplicationUrl).filter(Boolean)));
+    if (!appIds.length) return null;
+    const idMatches = entries.filter(entry => {
+        const entryId = desktopIdFromApplicationUrl(entry.url) || desktopIdFromApplicationUrl(entry.favoriteId);
+        return entryId && appIds.includes(entryId);
+    });
+    return idMatches.length === 1 ? idMatches[0] : null;
 }
 
 // Application identity, not a translated name or a generic icon role,
@@ -55,7 +80,8 @@ const nativeApplicationIcons = Object.freeze({
     "org.kde.kinfocenter": "hwinfo",
     "org.kde.kmenuedit": "kmenuedit",
     "org.kde.kcharselect": "accessories-character-map",
-    "org.kde.kdebugsettings": "kdebugsettings",
+    "org.kde.kdebugsettings": "debug-run",
+    "org.kde.khelpcenter": "help-browser",
     "org.kde.kjournaldbrowser": "org.kde.kjournaldbrowser",
     "org.kde.plasma-welcome": "start-here-kde-plasma",
     "org.kde.kdeconnect.app": "kdeconnect",
@@ -82,6 +108,8 @@ function desktopApplicationId(entry) {
 // Folders and application groups are navigation entries, not desktop apps.
 function isFolderEntry(entry) {
     if (!entry || desktopApplicationId(entry)) return false;
+    const rawUrl = String(entry.url || "").replace(/[?#].*$/, "");
+    if (/^file:\/\/\/.+\/$/i.test(rawUrl)) return true;
     const explicit = localIconPath(entry.decoration);
     const name = namedApplicationIcon(entry.decoration)
         || (explicit ? explicit.split("/").pop().replace(/\.(svgz?|png|xpm)$/i, "") : "");
@@ -162,12 +190,12 @@ function originalApplicationIcon(id, declared, locate, dark) {
     // Search actual application artwork in both theme variants before any
     // small action glyph. A missing dark app asset must not select a dark
     // action icon while a full-size stock app asset exists in Breeze.
-    const appDirectories = ["apps/48", "apps/64", "apps/32", "apps/scalable", "apps/96", "apps/128"];
+    const appDirectories = ["apps/48", "apps/64", "apps/32", "apps/scalable", "apps/96", "apps/128", "devices/64"];
     if (nativeName === "start-here-kde-plasma")
         appDirectories.push("places/64", "places/48", "places/32", "places/scalable");
     for (const directories of [appDirectories,
             ["apps/24", "apps/22", "apps/16", "preferences/32", "preferences/22",
-                "devices/48", "places/32", "places/22", "actions/32", "actions/22", "actions/16"]]) {
+                "devices/48", "devices/32", "devices/22", "places/32", "places/22", "actions/32", "actions/22", "actions/16"]]) {
         for (const theme of themes) {
             for (const directory of directories) {
                 if (path) break;

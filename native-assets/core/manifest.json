@@ -479,6 +479,10 @@
       "source": "i:3",
       "sha256": "6d0465e5aebf151fffa230fefbddb2fb1fed411f4b0a04e4911e112179c96b6d"
     },
+    "icons/mimetypes/inode-directory.svg": {
+      "source": "i:3",
+      "sha256": "6d0465e5aebf151fffa230fefbddb2fb1fed411f4b0a04e4911e112179c96b6d"
+    },
     "icons/places/folder-open.svg": {
       "source": "i:4",
       "sha256": "6d0465e5aebf151fffa230fefbddb2fb1fed411f4b0a04e4911e112179c96b6d"
@@ -11378,6 +11382,6 @@
       ]
     }
   },
-  "mapping_sha256": "cf0b0b8013f2386902f3114cc0b9faa0d62a15fbcbd0ee11c7379b63decabe3e",
+  "mapping_sha256": "1b7134c44588939ed040d26696edd05003f3c1d9a8828a8129c8c6713a8e8f12",
   "importer_sha256": "c9dbaef3f58c302857e7a51d6d5dd3f7d3a81db734b4c54945fdc737d3852e86"
 }

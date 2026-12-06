@@ -168,6 +168,11 @@ void PanelPopupHost::restoreShellPopupFocus()
     m_popupController.restoreShellPopupFocus();
 }
 
+void PanelPopupHost::dismissAllPopups()
+{
+    m_popupController.dismissAllPopups();
+}
+
 void PanelPopupHost::setPanelPopupSlide(QQuickItem *content, int plasmaLocation, int offset)
 {
     m_popupEffects.setPanelPopupSlide(content, plasmaLocation, offset);

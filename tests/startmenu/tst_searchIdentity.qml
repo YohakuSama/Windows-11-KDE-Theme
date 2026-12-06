@@ -60,7 +60,8 @@ TestCase {
             ["org.kde.plasma.emojier", "icons/breeze/preferences/32/preferences-desktop-emoticons.svg"],
             ["org.kde.kinfocenter", "icons/breeze/apps/48/hwinfo.svg"],
             ["org.kde.kmenuedit", "icons/breeze/apps/48/kmenuedit.svg"],
-            ["org.kde.kdebugsettings", "icons/hicolor/scalable/apps/kdebugsettings.svg"],
+            ["org.kde.kdebugsettings", "icons/breeze/actions/22/debug-run.svg"],
+            ["org.kde.khelpcenter", "icons/breeze/apps/48/help-browser.svg"],
             ["org.kde.kcharselect", "icons/breeze/apps/48/accessories-character-map.svg"],
             ["org.kde.kjournaldbrowser", "icons/breeze/apps/48/org.kde.kjournaldbrowser.svg"]
         ];
@@ -69,6 +70,10 @@ TestCase {
             compare(Tools.applicationIconSource({favoriteId: id + ".desktop",
                 decoration: {name: ""}}, locate, false), "/usr/share/" + path);
         }
+        const kbdDevice = "icons/breeze/devices/64/input-keyboard.svg";
+        compare(Tools.applicationIconSource({favoriteId: "org.kde.kbd-layout-viewer.desktop",
+            decoration: "input-keyboard"}, relative => relative === kbdDevice ? "/usr/share/" + relative : "", false),
+            "/usr/share/" + kbdDevice);
     }
 
     function test_fullApplicationArtPrecedesActionAcrossBreezeVariants() {
@@ -103,6 +108,8 @@ TestCase {
         compare(Tools.applicationIconSource(folder, locate, false), "/usr/share/" + relative);
         compare(Tools.applicationIconSource({isParent: true, decoration: "folder"}, locate, true), "/usr/share/" + relative);
         compare(Tools.applicationIconSource({isParent: true, url: "applications:/Utilities", decoration: "folder-symbolic"}, locate, false), "/usr/share/" + relative);
+        compare(Tools.applicationIconSource({url: "file:///home/user/Documents/", decoration: {name: ""}}, locate, false), "/usr/share/" + relative);
+        compare(Tools.applicationIconSource({url: "file:///home/user/Documents", decoration: "inode-directory"}, locate, false), "/usr/share/" + relative);
         verify(!Tools.isFolderEntry({favoriteId: "org.example.app.desktop", decoration: "folder"}));
         Tools.clearApplicationIconCache();
     }
@@ -165,10 +172,14 @@ TestCase {
 
     function test_resolveOnlyStableUniqueUrl() {
         const apps = [{display: "Editor", url: "file:///usr/share/applications/one.desktop", index: 0},
-                      {display: "Editor", url: "file:///usr/share/applications/two.desktop", index: 1}];
+                      {display: "Editor", url: "file:///usr/share/applications/two.desktop", index: 1},
+                      {display: "KRDC", url: "file:///nix/store/abc123-krdc/share/applications/org.kde.krdc.desktop", index: 2}];
         compare(Tools.findAppByUrls(apps, ["file:///usr/share/applications/two.desktop"]).index, 1);
+        compare(Tools.findAppByUrls(apps, ["file:///run/current-system/sw/share/applications/org.kde.krdc.desktop"]).index, 2);
+        compare(Tools.findAppByUrls(apps, ["applications:org.kde.krdc.desktop"]).index, 2);
         compare(Tools.findAppByUrls(apps, ["Editor"]), null);
         compare(Tools.findAppByUrls(apps, ["file:///home/user/Editor"]), null);
+        compare(Tools.findAppByUrls(apps, ["file:///home/user/org.kde.krdc.desktop"]), null);
         compare(Tools.findAppByUrls(apps, []), null);
         compare(Tools.findAppByUrls(apps.concat([apps[0]]), [apps[0].url]), null);
     }

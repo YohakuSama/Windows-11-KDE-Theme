@@ -22,8 +22,11 @@ Item {
     property string iconSource
     property string label
     property bool optionEnabled: true
+    readonly property real implicitLabelWidth: Math.ceil(Math.max(
+        optionLabel.implicitWidth, labelMetrics.advanceWidth(option.label))) + 4
 
     signal activated
+    signal hovered
     signal navigationRequested(int direction)
 
     enabled: optionEnabled
@@ -93,6 +96,7 @@ Item {
         hoverEnabled: true
         cursorShape: option.optionEnabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         enabled: option.optionEnabled
+        onEntered: option.hovered()
         onClicked: option.activated()
         PlasmaComponents3.ToolTip {
             text: option.label

@@ -39,6 +39,7 @@ public Q_SLOTS:
     void updateFocusSession(QObject *session, bool active);
     void prepareShellPopup(const QString &role, QWindow *window);
     void restoreShellPopupFocus();
+    void dismissAllPopups();
     void setPanelPopupSlide(QQuickItem *content, int plasmaLocation, int offset);
     void setNotificationPopupSlide(QQuickItem *content, int offset = 0, bool leftEdge = false);
     bool setSplitPopupBlur(QQuickItem *content, QQuickItem *first, QQuickItem *second,

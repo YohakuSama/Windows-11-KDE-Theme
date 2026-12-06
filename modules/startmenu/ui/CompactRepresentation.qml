@@ -263,7 +263,7 @@ Item {
         }
         onClicked: mouse => {
             if (mouse.button === Qt.RightButton) {
-                if (root.dashWindow) root.dashWindow.toggleQuickLinks();
+                if (root.dashWindow) root.dashWindow.toggleQuickLinks(true);
             } else {
                 root.activateStart(true);
             }

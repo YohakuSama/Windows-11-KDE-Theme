@@ -91,9 +91,11 @@ Item {
         width: Math.max(0, Math.min(root.width - 2 * Metrics.popupEdgeInset,
             Metrics.accountMenuMaximumWidth,
             Math.max(Metrics.shutdownMenuTextWidthPadding
-                 + (visibleOptions.length ? 0 : footerMetrics.advanceWidth(noOptionsLabel.text)),
+                 + (visibleOptions.length ? 0 : Math.ceil(footerMetrics.advanceWidth(noOptionsLabel.text)) + 4),
                  ...visibleOptions.map(option =>
-                     Math.ceil(footerMetrics.advanceWidth(option.label)) + Metrics.shutdownMenuTextWidthPadding))))
+                     Math.max(option.implicitLabelWidth,
+                              Math.ceil(footerMetrics.advanceWidth(option.label)) + 4)
+                     + Metrics.shutdownMenuTextWidthPadding))))
         property rect anchorRect: Qt.rect(0, 0, 0, 0)
         readonly property real naturalHeight: visibleOptions.reduce((sum, option) => sum + option.height, 0)
             + (!root.accountMode && !root.hasAnyPowerOption ? noOptionsLabel.implicitHeight : 0)
