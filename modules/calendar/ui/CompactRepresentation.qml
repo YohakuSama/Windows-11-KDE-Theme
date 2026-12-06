@@ -45,7 +45,6 @@ MouseArea {
     readonly property rect effectiveScreenGeometry: PopupGeometry.resolveScreenGeometry(
         panelWindow, plasmoidItem.panelContainment, Plasmoid.screenGeometry)
     property rect previousPanelGeometry: Qt.rect(0, 0, 0, 0)
-    Component.onCompleted: previousPanelGeometry = panelGeometry
     onPanelGeometryChanged: {
         const previous = previousPanelGeometry;
         previousPanelGeometry = panelGeometry;
@@ -252,7 +251,10 @@ MouseArea {
         }
     }
 
-    Component.onCompleted: plasmoidItem.panelPopup = clockDialog
+    Component.onCompleted: {
+        previousPanelGeometry = panelGeometry;
+        plasmoidItem.panelPopup = clockDialog;
+    }
     Component.onDestruction: {
         if (plasmoidItem && plasmoidItem.panelPopup === clockDialog)
             plasmoidItem.panelPopup = null;
