@@ -8,7 +8,7 @@ Lib.Tile {
     property bool touchpadEnabled: true
 
     label: touchpadEnabled ? i18n("Touchpad On") : i18n("Touchpad Off")
-    iconSource: "input-touchpad"
+    iconSource: "input-touchpad-symbolic"
     active: !touchpadEnabled
 
     function _checkState() {

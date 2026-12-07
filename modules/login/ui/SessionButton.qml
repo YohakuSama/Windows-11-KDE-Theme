@@ -14,7 +14,7 @@ import org.kde.plasma.login as PlasmaLogin
 
 StatusIconButton {
     id: root
-    icon.name: "preferences-desktop"
+    icon.name: "preferences-desktop-symbolic"
     focusPolicy: Qt.TabFocus
 
     property int currentIndex: PlasmaLogin.GreeterState.sessionIndex

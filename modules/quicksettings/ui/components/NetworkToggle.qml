@@ -97,7 +97,7 @@ Lib.SplitTile {
         NativeMenuItem {
             text: i18n("Create hotspot…")
             visible: tile.wifiAvailable
-            nativeRole: "network-wireless-hotspot"
+            nativeRole: "network-wireless-hotspot-symbolic"
             enabled: handler.hotspotSupported && !handler.hotspotActive
             onClicked: handler.createHotspot()
         }

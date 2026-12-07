@@ -13,7 +13,7 @@ Lib.Tile {
     readonly property bool hotspotActive: handler.hotspotActive
 
     label: i18n("Hotspot")
-    iconSource: "network-wireless-hotspot"
+    iconSource: "network-wireless-hotspot-symbolic"
     active: hotspotActive
     visible: hotspotSupported || hotspotActive
 

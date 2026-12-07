@@ -52,7 +52,7 @@ Lib.SplitTile {
 
         NativeMenuItem {
             text: i18n("Bluetooth devices")
-            nativeRole: "preferences-system-bluetooth"
+            nativeRole: "preferences-system-bluetooth-symbolic"
             onClicked: tile.arrowClicked()
         }
         NativeMenuItem {

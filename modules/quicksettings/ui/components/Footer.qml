@@ -98,7 +98,7 @@ Rectangle {
 
         NativeMenuItem {
             text: i18n("Display settings")
-            nativeRole: "preferences-desktop-display"
+            nativeRole: "preferences-desktop-display-symbolic"
             onClicked: KCMLauncher.openSystemSettings("kcm_kscreen")
         }
         NativeMenuItem {

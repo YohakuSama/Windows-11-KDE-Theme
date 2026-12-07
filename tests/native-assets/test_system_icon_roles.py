@@ -234,12 +234,13 @@ class SystemIconRolesTests(unittest.TestCase):
                 'preferences-security'
             ]
         }
+        all_mapped = {path for group in MAPPING['icons'].values() for path in group.split()}
         for glyph, roles in expected.items():
             for role in roles:
                 for context in ('apps', 'categories'):
-                    for suffix in ('', '-symbolic'):
-                        with self.subTest(glyph=glyph, role=role, context=context, suffix=suffix):
-                            self.assertIn(f'{context}/{role}{suffix}', MAPPING['icons'][glyph].split())
+                    with self.subTest(glyph=glyph, role=role, context=context):
+                        self.assertIn(f'{context}/{role}-symbolic', MAPPING['icons'][glyph].split())
+                        self.assertNotIn(f'{context}/{role}', all_mapped)
         for glyph, path in (
                 ('e703', 'actions/network-connect-symbolic'),
                 ('e71d', 'categories/applications-all-symbolic'),
@@ -253,50 +254,49 @@ class SystemIconRolesTests(unittest.TestCase):
         self.assertNotIn('actions/utilities-terminal', MAPPING['icons']['e756'].split())
 
     def test_reviewed_26h2_kcm_aliases(self):
-        expected = {
-            "e950": ["devices/cpu", "devices/cpu-symbolic", "apps/preferences-devices-cpu", "apps/preferences-devices-cpu-symbolic", "categories/preferences-devices-cpu", "categories/preferences-devices-cpu-symbolic"],
-            "e88e": ["devices/drive-removable-media-usb-pendrive", "devices/drive-removable-media-usb-pendrive-symbolic"],
-            "ec4f": ["status/emblem-music-symbolic"],
-            "e92e": ["apps/input-keyboard-virtual", "apps/input-keyboard-virtual-symbolic", "devices/input-keyboard-virtual", "devices/input-keyboard-virtual-symbolic"],
-            "e946": ["apps/ktip", "apps/ktip-symbolic"],
-            "e721": ["apps/plasma-search", "apps/plasma-search-symbolic", "apps/preferences-desktop-baloo", "apps/preferences-desktop-baloo-symbolic", "categories/preferences-desktop-baloo", "categories/preferences-desktop-baloo-symbolic"],
-            "e8b0": ["apps/preferences-desktop-cursors", "apps/preferences-desktop-cursors-symbolic", "categories/preferences-desktop-cursors", "categories/preferences-desktop-cursors-symbolic"],
-            "e7f4": ["apps/preferences-desktop-display-randr", "apps/preferences-desktop-display-randr-symbolic", "categories/preferences-desktop-display-randr", "categories/preferences-desktop-display-randr-symbolic", "status/preferences-desktop-display-randr", "status/preferences-desktop-display-randr-symbolic"],
-            "ed15": ["apps/preferences-desktop-feedback", "apps/preferences-desktop-feedback-symbolic", "categories/preferences-desktop-feedback", "categories/preferences-desktop-feedback-symbolic"],
-            "e8d2": ["apps/preferences-desktop-font-installer", "apps/preferences-desktop-font-installer-symbolic", "categories/preferences-desktop-font-installer", "categories/preferences-desktop-font-installer-symbolic"],
-            "e7fc": ["apps/preferences-desktop-gaming", "apps/preferences-desktop-gaming-symbolic", "categories/preferences-desktop-gaming", "categories/preferences-desktop-gaming-symbolic"],
-            "eda7": ["apps/preferences-desktop-keyboard-shortcut", "apps/preferences-desktop-keyboard-shortcut-symbolic", "categories/preferences-desktop-keyboard-shortcut", "categories/preferences-desktop-keyboard-shortcut-symbolic"],
-            "efa5": ["apps/preferences-desktop-touchpad", "apps/preferences-desktop-touchpad-symbolic", "categories/preferences-desktop-touchpad", "categories/preferences-desktop-touchpad-symbolic"],
-            "eda4": ["apps/preferences-desktop-touchscreen", "apps/preferences-desktop-touchscreen-symbolic", "categories/preferences-desktop-touchscreen", "categories/preferences-desktop-touchscreen-symbolic"],
-            "e72e": ["apps/preferences-desktop-user-password", "apps/preferences-desktop-user-password-symbolic", "categories/preferences-desktop-user-password", "categories/preferences-desktop-user-password-symbolic"],
-            "e7c4": ["apps/preferences-desktop-virtual", "apps/preferences-desktop-virtual-symbolic", "categories/preferences-desktop-virtual", "categories/preferences-desktop-virtual-symbolic"],
-            "e7e8": ["apps/preferences-system-power-management", "apps/preferences-system-power-management-symbolic", "categories/preferences-system-power-management", "categories/preferences-system-power-management-symbolic"],
-            "e8f9": ["apps/preferences-system-tabbox", "apps/preferences-system-tabbox-symbolic", "categories/preferences-system-tabbox", "categories/preferences-system-tabbox-symbolic"],
-            "e716": ["apps/preferences-system-users", "apps/preferences-system-users-symbolic", "categories/preferences-system-users", "categories/preferences-system-users-symbolic"],
-            "e8ea": ["devices/smartphone", "devices/smartphone-symbolic"],
-            "ec50": ["apps/system-file-manager", "apps/system-file-manager-symbolic"],
-            "eda3": ["devices/network-card", "devices/network-card-symbolic"],
-            "e8af": ["apps/preferences-system-network-remote", "apps/preferences-system-network-remote-symbolic", "categories/preferences-system-network-remote", "categories/preferences-system-network-remote-symbolic"],
-            "eea0": ["devices/memory", "devices/memory-symbolic", "apps/memory", "apps/memory-symbolic"],
-            "e964": ["apps/hwinfo", "apps/hwinfo-symbolic", "devices/hwinfo", "devices/hwinfo-symbolic"],
-            "e70a": ["apps/preferences-desktop-tablet", "apps/preferences-desktop-tablet-symbolic", "categories/preferences-desktop-tablet", "categories/preferences-desktop-tablet-symbolic", "devices/tablet", "devices/tablet-symbolic"],
-            "e9ca": ["status/temperature-normal", "status/temperature-normal-symbolic"],
-            "e968": ["apps/preferences-system-network-sharing", "apps/preferences-system-network-sharing-symbolic", "categories/preferences-system-network-sharing", "categories/preferences-system-network-sharing-symbolic"],
-            "e8e5": ["apps/preferences-desktop-filetype-association", "apps/preferences-desktop-filetype-association-symbolic", "categories/preferences-desktop-filetype-association", "categories/preferences-desktop-filetype-association-symbolic"],
-            "eda2": ["devices/drive-multidisk", "devices/drive-multidisk-symbolic"],
-            "e7f5": ["devices/audio-card", "devices/audio-card-symbolic"],
-            "f08c": ["apps/redshift-status-on", "apps/redshift-status-on-symbolic", "categories/redshift-status-on", "categories/redshift-status-on-symbolic"],
-            "e839": ["apps/preferences-system-network-connection", "apps/preferences-system-network-connection-symbolic"],
-            "e774": ["apps/preferences-system-network-proxy", "apps/preferences-system-network-proxy-symbolic"],
-            "e765": ["apps/fcitx", "apps/fcitx-symbolic", "categories/fcitx", "categories/fcitx-symbolic", "apps/org.fcitx.fcitx5"],
-            "e8d7": ["apps/kwallet", "apps/kwalletmanager", "apps/kwalletmanager-symbolic", "categories/kwalletmanager", "categories/kwalletmanager-symbolic"],
-            "ec46": ["actions/lighttable", "actions/lighttable-symbolic", "apps/lighttable", "categories/lighttable"],
+        expected_symbolic = {
+            "e950": ["devices/cpu-symbolic", "apps/preferences-devices-cpu-symbolic", "categories/preferences-devices-cpu-symbolic"],
+            "e88e": ["devices/drive-removable-media-symbolic", "devices/drive-removable-media-usb-pendrive-symbolic"],
+            "e92e": ["apps/input-keyboard-virtual-symbolic", "devices/input-keyboard-virtual-symbolic"],
+            "e946": ["apps/ktip-symbolic"],
+            "e721": ["apps/plasma-search-symbolic", "apps/preferences-desktop-baloo-symbolic", "categories/preferences-desktop-baloo-symbolic"],
+            "e8b0": ["apps/preferences-desktop-cursors-symbolic", "categories/preferences-desktop-cursors-symbolic"],
+            "e7f4": ["apps/preferences-desktop-display-randr-symbolic", "categories/preferences-desktop-display-randr-symbolic", "status/preferences-desktop-display-randr-symbolic"],
+            "ed15": ["apps/preferences-desktop-feedback-symbolic", "categories/preferences-desktop-feedback-symbolic"],
+            "e8d2": ["apps/preferences-desktop-font-installer-symbolic", "categories/preferences-desktop-font-installer-symbolic"],
+            "e7fc": ["apps/preferences-desktop-gaming-symbolic", "categories/preferences-desktop-gaming-symbolic"],
+            "eda7": ["apps/preferences-desktop-keyboard-shortcut-symbolic", "categories/preferences-desktop-keyboard-shortcut-symbolic"],
+            "efa5": ["apps/preferences-desktop-touchpad-symbolic", "categories/preferences-desktop-touchpad-symbolic"],
+            "eda4": ["apps/preferences-desktop-touchscreen-symbolic", "categories/preferences-desktop-touchscreen-symbolic"],
+            "e72e": ["apps/preferences-desktop-user-password-symbolic", "categories/preferences-desktop-user-password-symbolic"],
+            "e7c4": ["apps/preferences-desktop-virtual-symbolic", "categories/preferences-desktop-virtual-symbolic"],
+            "e7e8": ["apps/preferences-system-power-management-symbolic", "categories/preferences-system-power-management-symbolic"],
+            "e8f9": ["apps/preferences-system-tabbox-symbolic", "categories/preferences-system-tabbox-symbolic"],
+            "e716": ["apps/preferences-system-users-symbolic", "categories/preferences-system-users-symbolic"],
+            "e8ea": ["devices/smartphone-symbolic"],
+            "ec50": ["actions/system-file-manager-symbolic", "apps/system-file-manager-symbolic"],
+            "eda3": ["devices/network-card-symbolic"],
+            "e8af": ["apps/preferences-system-network-remote-symbolic", "categories/preferences-system-network-remote-symbolic"],
+            "eea0": ["devices/memory-symbolic", "apps/memory-symbolic"],
+            "e964": ["apps/hwinfo-symbolic", "devices/hwinfo-symbolic"],
+            "e70a": ["apps/preferences-desktop-tablet-symbolic", "categories/preferences-desktop-tablet-symbolic", "devices/tablet-symbolic"],
+            "e9ca": ["status/temperature-normal-symbolic"],
+            "e968": ["apps/preferences-system-network-sharing-symbolic", "categories/preferences-system-network-sharing-symbolic"],
+            "e8e5": ["apps/preferences-desktop-filetype-association-symbolic", "categories/preferences-desktop-filetype-association-symbolic"],
+            "eda2": ["devices/drive-multidisk-symbolic"],
+            "e7f5": ["devices/audio-card-symbolic"],
+            "f08c": ["status/redshift-status-on-symbolic", "apps/redshift-status-on-symbolic", "categories/redshift-status-on-symbolic"],
+            "e839": ["apps/preferences-system-network-connection-symbolic", "categories/preferences-system-network-connection-symbolic"],
+            "e774": ["apps/preferences-system-network-proxy-symbolic", "categories/preferences-system-network-proxy-symbolic"],
+            "e765": ["apps/fcitx-symbolic", "categories/fcitx-symbolic"],
+            "e8d7": ["apps/kwalletmanager-symbolic", "categories/kwalletmanager-symbolic"],
+            "ec46": ["actions/lighttable-symbolic", "apps/lighttable-symbolic", "categories/lighttable-symbolic"],
         }
         for preserved_brand in ("kwin", "wayland", "xorg"):
             self.assertFalse(any(path.split("/")[-1] in (preserved_brand, preserved_brand + "-symbolic")
                                  for names in MAPPING["icons"].values()
                                  for path in names.split()))
-        for glyph, paths in expected.items():
+        for glyph, paths in expected_symbolic.items():
             for path in paths:
                 with self.subTest(glyph=glyph, path=path):
                     self.assertIn(path, MAPPING['icons'][glyph].split())
@@ -309,11 +309,40 @@ class SystemIconRolesTests(unittest.TestCase):
             for context in ("apps", "categories"):
                 for suffix in ("", "-symbolic"):
                     self.assertNotIn(context + "/" + name + suffix, names)
-        for context in ("apps", "categories"):
-            self.assertIn(context + "/preferences-desktop-color", MAPPING["icons"]["e790"].split())
-        self.assertIn("apps/preferences-desktop-theme-global", MAPPING["icons"]["e771"].split())
+        for reverted_kcm in (
+                "apps/preferences-desktop-color", "categories/preferences-desktop-color",
+                "apps/preferences-desktop-theme-global", "categories/preferences-desktop-theme-global",
+                "categories/preferences-system", "categories/applications-all",
+                "apps/fcitx", "apps/org.fcitx.fcitx5", "apps/kwalletmanager",
+                "apps/hwinfo", "apps/kinfocenter", "apps/ktip", "apps/krunner",
+                "apps/plasma-search", "apps/lighttable", "actions/lighttable",
+                "apps/redshift-status-on", "status/redshift-status-on",
+                "apps/system-file-manager", "apps/system-software-update",
+                "actions/network-connect", "status/network-connect",
+                "actions/network-wireless-hotspot", "status/network-wireless-hotspot",
+                "devices/input-keyboard", "devices/smartphone", "status/battery"):
+            with self.subTest(reverted_kcm=reverted_kcm):
+                self.assertNotIn(reverted_kcm, names)
+        self.assertIn("apps/preferences-system",
+                      MAPPING["icons"]["png:ImmersiveControlPanel/images/logo.targetsize-256_altform-unplated.png"].split())
         self.assertIn("Inherits=breeze,hicolor",
                       (ROOT / "icons/windows-modern/index.theme").read_text())
+
+    def test_dolphin_places_and_devices_use_26h2_assets(self):
+        for legacy in ("i:143", "s:21", "s:32", "s:16", "s:39"):
+            self.assertNotIn(legacy, MAPPING["icons"])
+        for role in ("places/document-open-recent", "places/folder-recent", "places/folder-open-recent"):
+            self.assertIn(role, MAPPING["icons"]["s:37219"].split())
+        for role in ("places/network-workgroup", "places/folder-network", "places/folder-remote"):
+            self.assertIn(role, MAPPING["icons"]["i:25"].split())
+        for role in ("places/folder-desktop", "places/user-desktop", "places/desktop"):
+            self.assertIn(role, MAPPING["icons"]["i:183"].split())
+        for role in ("places/user-trash", "places/user-trash-empty"):
+            self.assertIn(role, MAPPING["icons"]["i:55"].split())
+        self.assertIn("devices/drive-harddisk-encrypted", MAPPING["icons"]["i:1031"].split())
+        self.assertIn("devices/drive-removable-media", MAPPING["icons"]["i:58"].split())
+        self.assertIn("devices/drive-removable-media-usb-pendrive", MAPPING["icons"]["ddo:2526"].split())
+        self.assertIn("devices/phone", MAPPING["icons"]["ddo:2035"].split())
 
     def test_original_wifi_locked_states_and_pager(self):
         expected = {"e670": ("0", "20"), "e671": ("40",),

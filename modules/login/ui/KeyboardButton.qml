@@ -13,7 +13,7 @@ import org.kde.plasma.workspace.components as WorkspaceComponents
 StatusIconButton {
     focusPolicy: Qt.TabFocus
     Accessible.description: i18ndc("plasma_login", "Button to change keyboard layout", "Switch layout")
-    icon.name: "input-keyboard"
+    icon.name: "input-keyboard-symbolic"
 
     WorkspaceComponents.KeyboardLayoutSwitcher {
         id: keyboardLayoutSwitcher

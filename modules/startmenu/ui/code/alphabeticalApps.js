@@ -107,7 +107,7 @@ function letterIndex(rows) {
         const found = available[label] !== undefined;
         result.push({label: label, available: found, sourceIndex: found ? available[label] : -1});
     }
-    result.push({label: "world", icon: "preferences-desktop-locale", available: extra.length > 0,
+    result.push({label: "world", icon: "preferences-desktop-locale-symbolic", available: extra.length > 0,
         sourceIndex: extra.length ? available[extra[0]] : -1});
     for (const label of extra)
         result.push({label: label, available: true, sourceIndex: available[label]});

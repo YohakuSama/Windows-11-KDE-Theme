@@ -395,7 +395,7 @@ ColumnLayout {
                     checkable: false
                     included: Plasmoid.accessibilityAvailable
                     label: i18n("Accessibility")
-                    iconSource: "preferences-desktop-accessibility"
+                    iconSource: "preferences-desktop-accessibility-symbolic"
                     tooltipText: i18n("Accessibility settings")
                     onClicked: KCMUtils.KCMLauncher.openSystemSettings("kcm_access")
                 }

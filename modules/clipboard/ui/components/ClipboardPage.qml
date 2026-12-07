@@ -71,7 +71,7 @@ ColumnLayout {
         spacing: 4
         Repeater {
             model: picker.status === Loader.Ready ? [
-                {key: "emoji", label: i18n("Emoji"), icon: "preferences-desktop-emoticons", glyph: ""},
+                {key: "emoji", label: i18n("Emoji"), icon: "preferences-desktop-emoticons-symbolic", glyph: ""},
                 {key: "kaomoji", label: i18n("Kaomoji"), icon: "", glyph: ";-)"},
                 {key: "symbols", label: i18n("Symbols"), icon: "", glyph: "Ω+"},
                 {key: "clipboard", label: i18n("Clipboard"), icon: "edit-paste", glyph: ""}

@@ -216,7 +216,7 @@ PlasmoidItem {
         PlasmaCore.Action {
             text: i18n("Edit Applications…")
             // KDE menu editor action mapped to 26H2 SegoeIcons AllApps (U+E71D).
-            icon.name: "kmenuedit"
+            icon.name: "kmenuedit-symbolic"
             visible: Plasmoid.immutability !== PlasmaCore.Types.SystemImmutable
             onTriggered: processRunner.runMenuEditor()
         }
