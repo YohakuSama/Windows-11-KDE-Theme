@@ -588,8 +588,16 @@ Item {
                         || !!popupModel.data(idx, NotificationManager.Notifications.HasReplyActionRole)
                         || (!!actionNames && actionNames.length > 0);
                     if (!isTransient && (resident || hasInteractiveActions)) {
-                        if (popupModel.setData(idx, true, NotificationManager.Notifications.ExpiredRole))
-                            return;
+                        // Hide the banner without delivering NotificationClosed.
+                        // If the source refuses a presentation role, do not
+                        // fall through to expire(): history actions would be lost.
+                        if (!popupModel.setData(idx, true, NotificationManager.Notifications.ExpiredRole)) {
+                            const currentRow = rowForTarget(target);
+                            if (currentRow >= 0)
+                                popupModel.setData(popupModel.index(currentRow, 0), true,
+                                                   NotificationManager.Notifications.DismissedRole);
+                        }
+                        return;
                     }
                 }
                 const remainingRow = rowForTarget(target);

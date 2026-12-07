@@ -16,6 +16,7 @@ Item {
     property bool menuOpen: false
     property var context: ({})
     property var actions: []
+    property var menuStack: []
     property Item returnFocus: null
     z: 100
     readonly property int rowHeight: Metrics.menuRowExtent(metrics.height)
@@ -85,8 +86,18 @@ Item {
     function activate(index) {
         if (!opened || !selectable(index)) return;
         const chosen = actions[index];
+        if (chosen.menuBack) {
+            back();
+            return;
+        }
         if (Array.isArray(chosen.subActions) && chosen.subActions.length > 0) {
-            measureAndPlace(chosen.subActions, popup.x, popup.y - Metrics.popupAnchorGap);
+            menuStack = menuStack.concat([{actions, index, x: popup.x, y: popup.y,
+                                          width: popup.width, height: popup.height}]);
+            const backIcon = Qt.application.layoutDirection === Qt.RightToLeft
+                ? "go-next-symbolic" : "go-previous-symbolic";
+            const backRow = {text: i18n("Back"), icon: backIcon,
+                             actionId: "", menuBack: true};
+            measureAndPlace([backRow, ...chosen.subActions], popup.x, popup.y - Metrics.popupAnchorGap);
             list.currentIndex = -1;
             list.forceActiveFocus();
             return;
@@ -96,11 +107,29 @@ Item {
         actionTriggered(chosen.actionId, chosen.actionArgument ?? null, details);
     }
 
+    function back() {
+        if (!opened || menuStack.length === 0)
+            return false;
+        const parentMenu = menuStack[menuStack.length - 1];
+        menuStack = menuStack.slice(0, -1);
+        actions = parentMenu.actions;
+        popup.x = parentMenu.x;
+        popup.y = parentMenu.y;
+        popup.width = parentMenu.width;
+        popup.height = parentMenu.height;
+        list.currentIndex = parentMenu.index;
+        list.forceLayout();
+        list.positionViewAtIndex(parentMenu.index, ListView.Contain);
+        list.forceActiveFocus(Qt.PopupFocusReason);
+        return true;
+    }
+
     function open(actionList, localX, localY, details) {
         if (!actionList || !actionList.length || width <= 2 * gap || height <= 2 * gap)
             return;
         if (!opened)
             returnFocus = contextMenu.Window.window?.activeFocusItem ?? null;
+        menuStack = [];
         context = details || ({});
         measureAndPlace(actionList, localX, localY);
         menuOpen = true;
@@ -114,6 +143,7 @@ Item {
         returnFocus = null;
         menuOpen = false;
         actions = [];
+        menuStack = [];
         context = ({});
         if (contextMenu.Window.window?.visible && previous && previous.visible && previous.enabled)
             previous.forceActiveFocus(Qt.PopupFocusReason);
@@ -167,7 +197,23 @@ Item {
                 case Qt.Key_Space:
                     if (!event.isAutoRepeat) contextMenu.activate(currentIndex);
                     break;
-                case Qt.Key_Escape: contextMenu.close(); break;
+                case Qt.Key_Left:
+                case Qt.Key_Right: {
+                    const forward = Qt.application.layoutDirection === Qt.RightToLeft
+                        ? Qt.Key_Left : Qt.Key_Right;
+                    if (event.key === forward) {
+                        const action = contextMenu.actions[currentIndex];
+                        if (!event.isAutoRepeat && action?.subActions?.length)
+                            contextMenu.activate(currentIndex);
+                    } else if (!event.isAutoRepeat) {
+                        contextMenu.back();
+                    }
+                    break;
+                }
+                case Qt.Key_Escape:
+                    if (!event.isAutoRepeat && !contextMenu.back())
+                        contextMenu.close();
+                    break;
                 default: return;
                 }
                 event.accepted = true;

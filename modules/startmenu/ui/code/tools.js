@@ -59,15 +59,9 @@ function findAppByUrls(entries, urls) {
 }
 
 // Application identity, not a translated name or a generic icon role,
-// controls the small set of Windows app replacements. These six roles
-// all have verified Windows artwork in the installed theme.
+// controls the two explicit Windows app replacements: Store and Task Manager.
 const windowsApplicationIcons = Object.freeze({
-    "org.kde.dolphin": "org.kde.dolphin",
-    "org.kde.systemsettings": "org.kde.systemsettings",
-    "systemsettings": "org.kde.systemsettings",
-    "org.kde.konsole": "org.kde.konsole",
     "org.kde.discover": "org.kde.discover",
-    "org.kde.gwenview": "org.kde.gwenview",
     "org.kde.plasma-systemmonitor": "org.kde.plasma-systemmonitor"
 });
 
@@ -75,6 +69,11 @@ const windowsApplicationIcons = Object.freeze({
 // a QIcon whose name is empty or has already been resolved by our global
 // theme. Recover these apps' own artwork instead of showing shell glyphs.
 const nativeApplicationIcons = Object.freeze({
+    "org.kde.dolphin": "org.kde.dolphin",
+    "org.kde.systemsettings": "preferences-system",
+    "systemsettings": "preferences-system",
+    "org.kde.konsole": "utilities-terminal",
+    "org.kde.gwenview": "gwenview",
     "org.kde.drkonqi.coredump.gui": "tools-report-bug",
     "org.kde.plasma.emojier": "preferences-desktop-emoticons",
     "org.kde.kinfocenter": "hwinfo",

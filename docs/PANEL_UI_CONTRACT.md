@@ -58,7 +58,11 @@ geometry and interaction constraints, not a second progress inventory.
 - Preserve real Kicker/Milou actions, configurable Pinned/Recent/All,
   category/list/grid views, alphabetical navigation, user preferences,
   app previews and the footer. No dummy Windows services or promotions.
-- Follow the system font and locale. Use reviewed original icon roles.
+- Follow the system font and locale. Shell actions use reviewed Windows icon
+  roles; Start/Search app identities stay native except the Store and Task
+  Manager aliases. Folders keep the color folder artwork. Nested native
+  actions (such as pinning to an Activity) return to the parent row on Back
+  or Escape; dismissing the menu restores focus to its origin.
   The owner audit records all four original Search state outputs and
   the source can select the private PNGs. Verify local installation,
   state selection and optical bounds; the legacy mask is not 26H2 parity.
@@ -131,6 +135,16 @@ geometry and interaction constraints, not a second progress inventory.
   input without repeated inertia paging. Verify real touchpad gestures.
 
 ## Desktop acceptance
+
+- Compare each menu family against its own captured 26H2 resource before
+  changing dimensions. Do not impose the Start right-click row geometry on
+  desktop Qt menus or taskbar jump lists. At 150%, compare tray artwork
+  bounds and group gaps separately from hit regions.
+- For delayed or missing notification banners, record receipt, popup and
+  history separately; compare Win+N open/closed, burst traffic, DND and an
+  app with action buttons. Verify that banner expiry still lets a retained
+  action reach its originating app. Do not infer dropped notifications from
+  a missed banner alone.
 
 Compare real light/dark captures at 100%, 125%, 150% and 200%. Exercise
 hover, wheel, drag, keyboard, input method, popup geometry, context menus,

@@ -9,15 +9,31 @@ TestCase {
 
     function test_coreApplicationsUseVerifiedWindowsRoles() {
         const locate = path => "";
-        for (const id of ["org.kde.dolphin", "org.kde.konsole", "org.kde.discover",
-                          "org.kde.gwenview", "org.kde.plasma-systemmonitor", "org.kde.systemsettings"]) {
+        for (const id of ["org.kde.discover", "org.kde.plasma-systemmonitor"]) {
             compare(Tools.applicationIconSource({favoriteId: "applications:" + id + ".desktop",
                 decoration: "other"}, locate, false), id);
         }
-        compare(Tools.applicationIconSource({favoriteId: "systemsettings.desktop"}, locate, true),
-            "org.kde.systemsettings");
         compare(Tools.applicationIconSource({favoriteId: "org.example.editor.desktop",
             decoration: "utilities-terminal"}, locate, false), "utilities-terminal");
+    }
+
+    function test_kdeApplicationsKeepNativeArtwork() {
+        const roles = {
+            "org.kde.dolphin": "org.kde.dolphin",
+            "org.kde.konsole": "utilities-terminal",
+            "org.kde.gwenview": "gwenview",
+            "org.kde.systemsettings": "preferences-system",
+            "systemsettings": "preferences-system"
+        };
+        for (const dark of [false, true]) {
+            for (const id in roles) {
+                const theme = dark ? "breeze-dark" : "breeze";
+                const path = "icons/" + theme + "/apps/48/" + roles[id] + ".svg";
+                const locate = relative => relative === path ? "/usr/share/" + path : "";
+                compare(Tools.applicationIconSource({favoriteId: id + ".desktop",
+                    decoration: "preferences-system-symbolic"}, locate, dark), "/usr/share/" + path);
+            }
+        }
     }
 
     function test_nonCoreAppUsesInstalledOriginalAndCaches() {

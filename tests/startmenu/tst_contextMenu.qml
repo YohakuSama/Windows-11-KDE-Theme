@@ -76,6 +76,37 @@ Item {
             tryCompare(menu, "opened", false);
             compare(invoked.count, 0);
         }
+        function test_submenuReturnRestoresSelection() {
+            menu.open([{text: "Open", actionId: "open"},
+                {text: "Activity", subActions: [{text: "Current", actionId: "pin"}]}],
+                120, 100, {});
+            const popup = findChild(menu, "wmStartContextPopup");
+            tryCompare(popup, "opened", true);
+            const list = popup.contentItem;
+            const originalRect = Qt.rect(popup.x, popup.y, popup.width, popup.height);
+            menu.activate(1);
+            tryCompare(menu, "opened", true);
+            tryVerify(() => list.itemAtIndex(0)?.modelData?.menuBack === true);
+            const back = list.itemAtIndex(0);
+            mouseClick(back, back.width / 2, back.height / 2);
+            compare(list.currentIndex, 1);
+            compare(Qt.rect(popup.x, popup.y, popup.width, popup.height), originalRect);
+            verify(list.activeFocus);
+            compare(invoked.count, 0);
+            const rtl = Qt.application.layoutDirection === Qt.RightToLeft;
+            keyClick(rtl ? Qt.Key_Left : Qt.Key_Right);
+            tryVerify(() => list.itemAtIndex(0)?.modelData?.menuBack === true);
+            keyClick(rtl ? Qt.Key_Right : Qt.Key_Left);
+            compare(list.currentIndex, 1);
+            menu.activate(1);
+            keyClick(Qt.Key_Escape);
+            tryCompare(menu, "opened", true);
+            compare(list.currentIndex, 1);
+            keyClick(Qt.Key_Escape);
+            tryCompare(menu, "opened", false);
+            compare(invoked.count, 0);
+        }
+
         function test_largeMenuBoundedAndDismissible() {
             const actions = [];
             for (let i = 0; i < 30; ++i) actions.push({text: "Action " + i, actionId: "action" + i});
