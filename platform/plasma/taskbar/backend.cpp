@@ -40,6 +40,7 @@
 #include <QIcon>
 #include <QImage>
 #include <QImageReader>
+#include <QFile>
 #include <QFileInfo>
 #include <QDateTime>
 #include <QHash>
@@ -212,7 +213,8 @@ QVariant Backend::normalizedPanelIcon(const QVariant &decoration,
 // can replace a missing Windows role with a KDE icon.
 QVariant Backend::nativeMenuIcon(const QString &role) const
 {
-    static const QRegularExpression validRole(QStringLiteral("^(actions|status|devices|apps)/[A-Za-z0-9_.+-]+$"));
+    static const QRegularExpression validRole(
+        QStringLiteral("^(actions|status|devices|apps|categories|places|emblems)/[A-Za-z0-9_.+-]+$"));
     if (!validRole.match(role).hasMatch())
         return QVariant::fromValue(QIcon());
 
@@ -220,6 +222,13 @@ QVariant Backend::nativeMenuIcon(const QString &role) const
         QStringLiteral("windows-modern/native-assets/icons/") + role + QStringLiteral(".svg"));
     const QFileInfo info(path);
     if (!info.isFile() || info.isSymLink())
+        return QVariant::fromValue(QIcon());
+
+    QFile svgFile(path);
+    if (!svgFile.open(QIODevice::ReadOnly))
+        return QVariant::fromValue(QIcon());
+    const QByteArray svgHead = svgFile.read(64 * 1024);
+    if (svgHead.isEmpty() || !svgHead.contains("<path") || svgHead.contains("<image"))
         return QVariant::fromValue(QIcon());
 
     const QPalette palette = QApplication::palette("QMenu");
@@ -444,6 +453,201 @@ QStringList Backend::applicationCategories(const QUrl &launcherUrl)
     return desktopFile.desktopGroup().readXdgListEntry(QStringLiteral("Categories"));
 }
 
+QIcon Backend::resolveJumpListMenuIcon(const QString &iconName,
+                                       const QString &actionText,
+                                       const QString &storageId) const
+{
+    auto tryBareOrContextualRole = [this](const QString &raw) -> QIcon {
+        if (raw.isEmpty()) {
+            return {};
+        }
+        if (raw.contains(QLatin1Char('/'))) {
+            return nativeMenuIcon(raw).value<QIcon>();
+        }
+        const QStringList stems = raw.endsWith(QStringLiteral("-symbolic"))
+            ? QStringList{raw, raw.left(raw.size() - 9)}
+            : QStringList{raw + QStringLiteral("-symbolic"), raw};
+        static const auto contexts = {
+            QStringLiteral("actions/"),
+            QStringLiteral("status/"),
+            QStringLiteral("devices/"),
+            QStringLiteral("apps/"),
+            QStringLiteral("categories/"),
+            QStringLiteral("places/"),
+            QStringLiteral("emblems/"),
+        };
+        for (const QString &stem : stems) {
+            for (const QString &ctx : contexts) {
+                const QIcon ic = nativeMenuIcon(ctx + stem).value<QIcon>();
+                if (!ic.isNull()) {
+                    return ic;
+                }
+            }
+        }
+        return {};
+    };
+
+    auto jumpListFallbackStem = [](const QString &text, const QString &key) -> QString {
+        QString label = text;
+        label.remove(QLatin1Char('&'));
+        const QString combined = (key + QLatin1Char(' ') + label).trimmed().toLower();
+        if (combined.isEmpty()) {
+            return QStringLiteral("window-new-symbolic");
+        }
+        if (QRegularExpression(QStringLiteral("(record|screencast|录制|录像)")).match(combined).hasMatch()) {
+            if (QRegularExpression(QStringLiteral("(rectangular|region|矩形|区域)")).match(combined).hasMatch()) {
+                return QStringLiteral("media-record-symbolic");
+            }
+            if (QRegularExpression(QStringLiteral("(window|窗口)")).match(combined).hasMatch()) {
+                return QStringLiteral("preferences-desktop-animations-symbolic");
+            }
+            return QStringLiteral("camera-video-symbolic");
+        }
+        static const struct {
+            const char *pattern;
+            const char *role;
+        } kRules[] = {
+            {"(private|incognito|inprivate|隐私|隐身|无痕|プライベート|시크릿|priv[éea]|приват)", "wm-inprivate-symbolic"},
+            {"(\\bcommunity\\b|社区|社群|论坛)", "preferences-desktop-feedback-symbolic"},
+            {"(\\bfriends?\\b|好友|朋友)", "preferences-system-users-symbolic"},
+            {"(profile|account|配置文件|配置方案|个人资料|账户|账号|プロファイル|프로필)", "user-identity-symbolic"},
+            {"(rectangular|region|crop|矩形|区域)", "transform-crop-symbolic"},
+            {"(cursor|pointer|光标|指针)", "preferences-desktop-cursors-symbolic"},
+            {"(active\\s*window|windowshot|活动窗口|当前窗口)", "window-symbolic"},
+            {"(entire\\s*desktop|whole\\s*desktop|fullscreenscreenshot|整个桌面|全桌面)", "view-fullscreen-symbolic"},
+            {"(fullscreen|full\\s*screen|current\\s*monitor|big\\s*picture|当前显示器|大屏幕|全屏)", "video-display-symbolic"},
+            {"(screenshot|capture|截图|捕获|拍照)", "camera-photo-symbolic"},
+            {"(\\bstore\\b|\\bshop\\b|商店|商城)", "applications-all-symbolic"},
+            {"(\\blibrary\\b|游戏库|^库$|\\s库$)", "preferences-desktop-gaming-symbolic"},
+            {"(\\bservers?\\b|服务器)", "network-wired-symbolic"},
+            {"(\\bnews\\b|新闻|资讯)", "view-list-details-symbolic"},
+            {"(\\btab\\b|new\\s*tab|标签页|分页|タブ|탭)", "tab-new-symbolic"},
+            {"(setting|preferenc|configure|设置|首选项)", "configure-symbolic"},
+            {"(update|更新)", "update-low-symbolic"},
+        };
+        for (const auto &rule : kRules) {
+            const QRegularExpression re(QString::fromUtf8(rule.pattern));
+            if (re.match(combined).hasMatch()) {
+                return QString::fromLatin1(rule.role);
+            }
+        }
+        return QStringLiteral("window-new-symbolic");
+    };
+
+    QString kcmId = storageId.trimmed().toLower();
+    if (kcmId.endsWith(QStringLiteral(".desktop"))) {
+        kcmId.chop(8);
+    }
+    if (kcmId == QLatin1String("kcm_plasmakeyboard") || kcmId == QLatin1String("kcm_virtualkeyboard")) {
+        return tryBareOrContextualRole(QStringLiteral("input-keyboard-virtual-symbolic"));
+    }
+    if (kcmId == QLatin1String("kcm_recentfiles")) {
+        return tryBareOrContextualRole(QStringLiteral("document-open-recent-symbolic"));
+    }
+    if (kcmId == QLatin1String("kcm_desktoptheme")) {
+        return tryBareOrContextualRole(QStringLiteral("plasma-symbolic"));
+    }
+    if (kcmId == QLatin1String("kcm_style")) {
+        return tryBareOrContextualRole(QStringLiteral("preferences-desktop-default-applications-symbolic"));
+    }
+    if (kcmId == QLatin1String("kcm_kwindecoration")
+        || kcmId == QLatin1String("kcm_kwinxwayland")
+        || kcmId == QLatin1String("kcm_wayland")) {
+        return tryBareOrContextualRole(QStringLiteral("window-symbolic"));
+    }
+    if (kcmId == QLatin1String("kcm_soundtheme")) {
+        return tryBareOrContextualRole(QStringLiteral("wm-start-music-symbolic"));
+    }
+    if (kcmId == QLatin1String("kcm_qtquicksettings")) {
+        return tryBareOrContextualRole(QStringLiteral("preferences-desktop-effects-symbolic"));
+    }
+    if (kcmId == QLatin1String("kcm_solid_actions")) {
+        return tryBareOrContextualRole(QStringLiteral("drive-removable-media-symbolic"));
+    }
+
+    QString clean = iconName.trimmed();
+    if (clean.endsWith(QStringLiteral(".svg"), Qt::CaseInsensitive)) {
+        clean.chop(4);
+    }
+    const qsizetype slash = clean.lastIndexOf(QLatin1Char('/'));
+    if (slash >= 0) {
+        clean = clean.mid(slash + 1);
+    }
+
+    QString label = actionText;
+    label.remove(QLatin1Char('&'));
+    const QString lowerLabel = label.trimmed().toLower();
+
+    QString mapped = clean;
+    if (clean == QLatin1String("input-keyboard")
+        && QRegularExpression(QStringLiteral("(屏幕键盘|虚拟键盘|触控键盘|on-screen\\s*keyboard|virtual\\s*keyboard|touch\\s*keyboard|화면\\s*키보드|スクリーン\\s*キーボード|bildschirmtastatur|clavier\\s*visuel|teclado\\s*en\\s*pantalla)"))
+               .match(lowerLabel)
+               .hasMatch()) {
+        mapped = QStringLiteral("input-keyboard-virtual-symbolic");
+    } else if (clean == QLatin1String("preferences-system-time")
+               && QRegularExpression(QStringLiteral("(最近文件|近期文件|recent\\s*files)")).match(lowerLabel).hasMatch()) {
+        mapped = QStringLiteral("document-open-recent-symbolic");
+    } else if (clean == QLatin1String("krunner") || clean == QLatin1String("org.kde.krunner")
+               || clean == QLatin1String("plasma-search") || clean == QLatin1String("baloo")) {
+        mapped = QStringLiteral("plasma-search-symbolic");
+    } else if (clean == QLatin1String("dolphin") || clean == QLatin1String("org.kde.dolphin")
+               || clean == QLatin1String("system-file-manager")) {
+        mapped = QStringLiteral("system-file-manager-symbolic");
+    } else if (clean == QLatin1String("konsole") || clean == QLatin1String("org.kde.konsole")
+               || clean == QLatin1String("yakuake") || clean == QLatin1String("org.kde.yakuake")
+               || clean == QLatin1String("terminal") || clean == QLatin1String("utilities-terminal")) {
+        mapped = QStringLiteral("utilities-terminal-symbolic");
+    } else if (clean == QLatin1String("systemsettings") || clean == QLatin1String("org.kde.systemsettings")
+               || clean == QLatin1String("preferences-system")) {
+        mapped = QStringLiteral("preferences-system-symbolic");
+    } else if (clean == QLatin1String("discover") || clean == QLatin1String("org.kde.discover")
+               || clean == QLatin1String("plasmadiscover") || clean == QLatin1String("software-store")
+               || clean == QLatin1String("system-software-install")) {
+        mapped = QStringLiteral("applications-all-symbolic");
+    } else if (clean == QLatin1String("plasma-systemmonitor") || clean == QLatin1String("org.kde.plasma-systemmonitor")
+               || clean == QLatin1String("ksysguard") || clean == QLatin1String("utilities-system-monitor")) {
+        mapped = QStringLiteral("speedometer-symbolic");
+    } else if (clean == QLatin1String("gwenview") || clean == QLatin1String("org.kde.gwenview")
+               || clean == QLatin1String("multimedia-photo-viewer") || clean == QLatin1String("accessories-image-viewer")) {
+        mapped = QStringLiteral("insert-image-symbolic");
+    } else if (clean == QLatin1String("preferences-desktop-theme-global")) {
+        mapped = QStringLiteral("preferences-desktop-theme-global-symbolic");
+    } else if (clean == QLatin1String("preferences-desktop-theme")) {
+        mapped = QStringLiteral("preferences-desktop-theme-symbolic");
+    } else if (clean == QLatin1String("preferences-desktop-plasma-theme")) {
+        mapped = QStringLiteral("plasma-symbolic");
+    } else if (clean == QLatin1String("preferences-desktop-theme-applications")) {
+        mapped = QStringLiteral("preferences-desktop-default-applications-symbolic");
+    } else if (clean == QLatin1String("preferences-desktop-theme-windowdecorations")
+               || clean == QLatin1String("xorg") || clean == QLatin1String("wayland")) {
+        mapped = QStringLiteral("window-symbolic");
+    } else if (clean == QLatin1String("preferences-system-power-management")) {
+        mapped = QStringLiteral("preferences-system-power-management-symbolic");
+    } else if (clean == QLatin1String("ktip") || clean == QLatin1String("dialog-information")) {
+        mapped = QStringLiteral("dialog-information-symbolic");
+    } else if (clean == QLatin1String("redshift-status-on")) {
+        mapped = QStringLiteral("wm-night-light-symbolic");
+    } else if (clean == QLatin1String("lighttable")) {
+        mapped = QStringLiteral("lighttable-symbolic");
+    } else if (clean == QLatin1String("emblem-music-symbolic") || clean == QLatin1String("emblem-music")) {
+        mapped = QStringLiteral("wm-start-music-symbolic");
+    } else if (clean == QLatin1String("update-low") || clean == QLatin1String("update-medium")
+               || clean == QLatin1String("update-high") || clean == QLatin1String("update-none")) {
+        mapped = QStringLiteral("update-low-symbolic");
+    } else if (clean == QLatin1String("view-private") || clean == QLatin1String("view-private-symbolic")) {
+        mapped = QStringLiteral("wm-inprivate-symbolic");
+    } else if (clean == QLatin1String("fcitx") || clean == QLatin1String("org.fcitx.fcitx5")) {
+        mapped = QStringLiteral("input-keyboard-symbolic");
+    }
+
+    if (!mapped.isEmpty()) {
+        if (const QIcon direct = tryBareOrContextualRole(mapped); !direct.isNull()) {
+            return direct;
+        }
+    }
+    return tryBareOrContextualRole(jumpListFallbackStem(actionText, storageId));
+}
+
 QVariantList Backend::jumpListActions(const QUrl &launcherUrl, QObject *parent)
 {
     QVariantList actions;
@@ -479,9 +683,10 @@ QVariantList Backend::jumpListActions(const QUrl &launcherUrl, QObject *parent)
 
         QAction *action = new QAction(parent);
         action->setText(serviceAction.text());
-        action->setIcon(QIcon::fromTheme(serviceAction.icon()));
         if (serviceAction.isSeparator()) {
             action->setSeparator(true);
+        } else {
+            action->setIcon(resolveJumpListMenuIcon(serviceAction.icon(), serviceAction.text(), serviceAction.name()));
         }
 
         connect(action, &QAction::triggered, this, [serviceAction]() {
@@ -528,7 +733,7 @@ QVariantList Backend::systemSettingsActions(QObject *parent) const
 
         QAction *action = new QAction(parent);
         action->setText(service->name());
-        action->setIcon(QIcon::fromTheme(service->icon()));
+        action->setIcon(resolveJumpListMenuIcon(service->icon(), service->name(), service->storageId()));
 
         connect(action, &QAction::triggered, this, [service]() {
             auto *job = new KIO::ApplicationLauncherJob(service);
@@ -602,6 +807,7 @@ QVariantList Backend::placesActions(const QUrl &launcherUrl, bool showAllPlaces,
         // Put all subsequent categories into a submenu.
         if (previousGroup != groupName) {
             QAction *subMenuAction = new QAction(groupName, parent);
+            subMenuAction->setIcon(nativeMenuIcon(QStringLiteral("actions/folder-symbolic")).value<QIcon>());
             subMenu = new QMenu();
             // Breeze and Oxygen have rounded corners on menus. They set this attribute in polish()
             // but at that time the underlying surface has already been created where setting this
@@ -703,7 +909,11 @@ QVariantList Backend::recentDocumentActions(const QUrl &launcherUrl, QObject *pa
 
         QAction *action = new QAction(parent);
         action->setText(name);
-        action->setIcon(QIcon::fromTheme(KIO::iconNameForUrl(url)));
+        QIcon mimeIcon = QIcon::fromTheme(KIO::iconNameForUrl(url));
+        if (mimeIcon.isNull()) {
+            mimeIcon = QIcon::fromTheme(QStringLiteral("application-octet-stream"));
+        }
+        action->setIcon(mimeIcon);
         action->setProperty("agent", storageId);
         action->setProperty("entryPath", desktopEntryUrl);
         action->setProperty("mimeType", mimetype);
@@ -739,7 +949,7 @@ QVariantList Backend::recentDocumentActions(const QUrl &launcherUrl, QObject *pa
         } else {
             action->setText(i18nc("@action:inmenu", "Forget Recent Files"));
         }
-        // KDE-specific history cleanup has no verified Windows shell role.
+        action->setIcon(nativeMenuIcon(QStringLiteral("actions/wm-clear-recent-symbolic")).value<QIcon>());
         action->setProperty("agent", storageId);
         connect(action, &QAction::triggered, this, &Backend::handleRecentDocumentAction);
         actions << QVariant::fromValue<QAction *>(action);

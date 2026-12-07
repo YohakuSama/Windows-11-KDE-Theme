@@ -258,7 +258,7 @@ PlasmaExtras.Menu {
             if (get(TaskManager.AbstractTasksModel.IsLauncher) && !startNewInstanceItem.visible && playerData.canRaise) {
                 menuItem = menu.newMenuItem(menu);
                 menuItem.text = i18nc("Open or bring to the front window of media player app", "Restore");
-                menuItem.icon = playerData.iconName;
+                menuItem.icon = menu.backend.nativeMenuIcon("actions/window-restore-symbolic");
                 menuItem.visible = Qt.binding(() => {
                     return !startNewInstanceItem.visible;
                 });
@@ -410,8 +410,7 @@ PlasmaExtras.Menu {
         enabled: visible
 
         text: i18nc("action:inmenu", "Show in &Activities")
-        // No verified Windows equivalent for this KDE-specific action.
-        icon: ""
+        icon: menu.backend.nativeMenuIcon("actions/activities-symbolic")
 
         readonly property Connections activityInfoConnections: Connections {
             target: activityInfo

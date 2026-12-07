@@ -166,6 +166,7 @@ private:
     void refreshModalSmokeStates();
 
     bool hasClientSideBufferMargin(const KWin::EffectWindow *w) const;
+    bool hasTranslucentUnfilledBuffer(const KWin::EffectWindow *w) const;
     bool isClientSidePopupApp(const KWin::EffectWindow *w) const;
     bool isFramelessMenuOrTipPopup(const KWin::EffectWindow *w) const;
     bool shouldManageWindow(const KWin::EffectWindow *w) const;

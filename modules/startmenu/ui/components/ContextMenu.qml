@@ -203,6 +203,7 @@ Item {
                         Layout.preferredHeight: Metrics.menuGlyphSize
                         Layout.alignment: Qt.AlignVCenter
                         readonly property bool recentDocumentRow: row.modelData.actionId === "_kicker_recentDocument"
+                        readonly property bool sectionTitleRow: row.modelData.type === "title"
                         readonly property string resolvedRole: Tools.actionIconRole(row.modelData)
                         NativeGlyph {
                             id: actionGlyph
@@ -210,20 +211,24 @@ Item {
                             anchors.fill: parent
                             visible: nativeSource.length > 0
                             // Prefer semantic Fluent glyphs; fall back to a generic
-                            // Fluent document glyph when a recent-file entry carries no MIME icon.
+                            // Fluent document glyph when a recent-file entry carries no MIME icon,
+                            // and fall back to semantic action glyphs so unknown custom action strings
+                            // never produce blank slots or raw KDE Breeze icons.
                             roleName: parent.recentDocumentRow
                                 ? (!row.modelData.icon ? "document-open-symbolic" : "")
                                 : parent.resolvedRole
+                            fallbackRoleName: parent.recentDocumentRow || parent.sectionTitleRow
+                                || !!row.modelData.checkable || !contextMenu.selectable(row.index)
+                                ? ""
+                                : Tools.jumpListFallbackIconRole(row.modelData.text, row.modelData.actionId || "")
                         }
                         Kirigami.Icon {
                             objectName: "wmStartRecentDocumentIcon"
                             anchors.fill: parent
-                            visible: (parent.recentDocumentRow && !!row.modelData.icon)
-                                || (!parent.recentDocumentRow && actionGlyph.nativeSource.length === 0
-                                    && typeof row.modelData.icon === "object" && row.modelData.icon !== null)
+                            visible: parent.recentDocumentRow && !!row.modelData.icon
                             source: visible ? row.modelData.icon : ""
                             fallback: parent.recentDocumentRow ? "application-octet-stream" : ""
-                            isMask: !parent.recentDocumentRow
+                            isMask: false
                             color: Kirigami.Theme.textColor
                             roundToIconSize: false
                             active: false

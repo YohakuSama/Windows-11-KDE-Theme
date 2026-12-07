@@ -109,13 +109,20 @@ Item {
             compare(Tools.actionIconRole({actionId: "addToTaskManager"}), "window-pin-symbolic");
             compare(Tools.actionIconRole({actionId: "editApplication"}), "document-edit-symbolic");
             compare(Tools.actionIconRole({actionId: "manageApplication"}), "edit-delete-symbolic");
-            compare(Tools.actionIconRole({actionId: "_kicker_forgetRecentDocuments"}), "edit-clear-history-symbolic");
-            compare(Tools.actionIconRole({actionId: "forget"}), "edit-clear-history-symbolic");
+            compare(Tools.actionIconRole({actionId: "_kicker_forgetRecentDocuments"}), "wm-clear-recent-symbolic");
+            compare(Tools.actionIconRole({actionId: "forget"}), "wm-forget-item-symbolic");
+            compare(Tools.actionIconRole({actionId: "forgetAll"}), "edit-clear-history-symbolic");
+            compare(Tools.actionIconRole({actionId: "addToDesktop"}), "wm-add-desktop-symbolic");
+            compare(Tools.actionIconRole({actionId: "addToPanel"}), "window-symbolic");
             compare(Tools.actionIconRole({actionId: "_kicker_fileItem_openWith"}), "system-run-symbolic");
             compare(Tools.actionIconRole({actionId: "_kicker_jumpListAction", text: "新建窗口"}), "window-new-symbolic");
-            compare(Tools.actionIconRole({actionId: "_kicker_jumpListAction", text: "新建隐私窗口"}), "security-medium-symbolic");
+            compare(Tools.actionIconRole({actionId: "_kicker_jumpListAction", text: "新建隐私窗口"}), "wm-inprivate-symbolic");
+            compare(Tools.actionIconRole({actionId: "_kicker_jumpListAction", text: "新建隐身窗口"}), "wm-inprivate-symbolic");
             compare(Tools.actionIconRole({actionId: "_kicker_jumpListAction", text: "打开配置文件管理器"}), "user-identity-symbolic");
             compare(Tools.actionIconRole({actionId: "_kicker_jumpListAction", icon: "krunner"}), "plasma-search-symbolic");
+            compare(Tools.actionIconRole({actionId: "_kicker_jumpListAction", icon: "ktip", text: "关于此系统"}), "dialog-information-symbolic");
+            compare(Tools.actionIconRole({actionId: "_kicker_jumpListAction", icon: "preferences-system-power-management", text: "电源管理"}), "preferences-system-power-management-symbolic");
+            compare(Tools.actionIconRole({actionId: "_kicker_jumpListAction", icon: "input-keyboard", text: "屏幕键盘"}), "input-keyboard-virtual-symbolic");
             compare(Tools.actionIconRole({actionId: "_kicker_recentDocument", icon: "image-x-generic"}), "");
 
             menu.open([

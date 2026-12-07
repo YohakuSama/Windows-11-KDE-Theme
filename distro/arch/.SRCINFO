@@ -68,6 +68,6 @@ pkgbase = windows-11-kde-theme
 	provides = windows-11-kde-theme
 	conflicts = windows-modern-kde-theme
 	source = windows-11-kde-theme-1.2.6.tar::https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/download/v1.2.6/windows-11-kde-theme-1.2.6.tar
-	sha256sums = 7909d48fd9922da87d6ae77f777f4cf92238fb6cc7d89d9815fb73bcb11d6292
+	sha256sums = 4d996c3b5cf9e379e2f35872a3e4e95ea8548bdbb95fa49418e7895dd913d431
 
 pkgname = windows-11-kde-theme

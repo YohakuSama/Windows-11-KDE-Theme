@@ -21,6 +21,7 @@
 #include <effect/quickeffect.h>
 #include <opengl/glframebuffer.h>
 #include <opengl/gltexture.h>
+#include <scene/surfaceitem.h>
 #include <wayland/slide.h>
 #include <wayland/surface.h>
 #include <window.h>
@@ -1281,6 +1282,48 @@ bool WindowsModernCornersEffect::hasClientSideBufferMargin(const KWin::EffectWin
         || (bg.bottom() - fg.bottom()) > 1.5;
 }
 
+bool WindowsModernCornersEffect::hasTranslucentUnfilledBuffer(const KWin::EffectWindow *w) const
+{
+    if (!w || w->hasDecoration()) {
+        return false;
+    }
+    const KWin::Window *kw = w->window();
+    const KWin::SurfaceItem *item = kw ? kw->surfaceItem() : nullptr;
+    if (!item || !item->hasAlphaChannel()) {
+        return false;
+    }
+    const KWin::RectF itemRect = item->rect();
+    if (itemRect.width() < 4.0 || itemRect.height() < 4.0) {
+        return false;
+    }
+
+    auto fillsItemBounds = [&itemRect](const KWin::RectF &r, double tol) -> bool {
+        return !r.isEmpty()
+            && (r.left() - itemRect.left()) <= tol
+            && (itemRect.right() - r.right()) <= tol
+            && (r.top() - itemRect.top()) <= tol
+            && (itemRect.bottom() - r.bottom()) <= tol;
+    };
+
+    const KWin::RegionF opaqueReg = item->opaque();
+    if (!opaqueReg.isEmpty() && fillsItemBounds(opaqueReg.boundingRect(), 2.0)) {
+        return false;
+    }
+
+    if (const KWin::SurfaceInterface *surf = w->surface()) {
+        const KWin::RegionF blurReg = surf->blurRegion();
+        if (!blurReg.isEmpty() && fillsItemBounds(blurReg.boundingRect(), 4.0)) {
+            return false;
+        }
+    }
+
+    // Translucent ARGB frameless clients without a full-frame opaque or blur region (e.g.
+    // Electron `frame: false, transparent: true` apps such as LX Music / WeChat / QQ / floating
+    // lyrics, or Qt WA_TranslucentBackground CSD cards) carry their own inner rounded card and
+    // CSS/client drop-shadow padding inside frameGeometry.
+    return true;
+}
+
 bool WindowsModernCornersEffect::isClientSidePopupApp(const KWin::EffectWindow *w) const
 {
     if (!w) {
@@ -1676,6 +1719,12 @@ bool WindowsModernCornersEffect::needsFramelessAnalyticalShadow(const KWin::Effe
             return false;
         }
     }
+    if (hasClientSideBufferMargin(w)) {
+        return false;
+    }
+    if (!m_popups.contains(const_cast<KWin::EffectWindow *>(w)) && hasTranslucentUnfilledBuffer(w)) {
+        return false;
+    }
     const KWin::RectF fg = w->frameGeometry();
     const KWin::RectF eg = w->expandedGeometry();
     const bool hasExteriorMargin =
@@ -1727,6 +1776,7 @@ void WindowsModernCornersEffect::syncWindowState(KWin::EffectWindow *w, bool imm
 
     const bool hasCorners = !radiiAllZero(state.targetRadiiDip) || !radiiAllZero(state.currentRadiiDip);
     const bool hasSmoke = state.targetSmokeWeight > 0.01f || state.currentSmokeWeight > 0.01f;
+    const bool translucentUnfilled = hasTranslucentUnfilledBuffer(w);
     const bool wantRedirect = !w->isFullScreen() && (hasCorners || hasSmoke);
 
     KWin::Window *kw = w->window();
@@ -1741,10 +1791,15 @@ void WindowsModernCornersEffect::syncWindowState(KWin::EffectWindow *w, bool imm
                 state.savedBorderRadius = kw->borderRadius();
                 state.radiusOverridden = true;
             }
-            const KWin::BorderRadius br(state.currentRadiiDip.x(),
-                                        state.currentRadiiDip.y(),
-                                        state.currentRadiiDip.w(),
-                                        state.currentRadiiDip.z());
+            // Do not pre-clip translucent self-shadowed CSD buffers in ItemRendererOpenGL;
+            // kWindowFragmentShader already rounds full-bleed opaque corners (alpha >= 0.75)
+            // while passing client-drawn CSS shadows and floating overlays through intact.
+            const KWin::BorderRadius br = (w->hasDecoration() || !translucentUnfilled)
+                ? KWin::BorderRadius(state.currentRadiiDip.x(),
+                                     state.currentRadiiDip.y(),
+                                     state.currentRadiiDip.w(),
+                                     state.currentRadiiDip.z())
+                : state.savedBorderRadius;
             if (kw->borderRadius() != br) {
                 kw->setBorderRadius(br);
             }
@@ -1755,7 +1810,7 @@ void WindowsModernCornersEffect::syncWindowState(KWin::EffectWindow *w, bool imm
             state.redirected = false;
         }
         if (kw && state.radiusOverridden) {
-            kw->setBorderRadius(KWin::BorderRadius());
+            kw->setBorderRadius(state.savedBorderRadius);
         }
     }
 
@@ -1767,7 +1822,12 @@ void WindowsModernCornersEffect::syncWindowState(KWin::EffectWindow *w, bool imm
     }
     state.hasFramelessShadow = wantFramelessShadow;
 
-    const bool wantForceBlur = wantFramelessShadow && m_transparencyEnabled && m_blurEnabled;
+    // Never force compositor blur on normal/frameless application windows that did not commit
+    // their own org_kde_kwin_blur region; doing so turns transparent CSD shadow padding into a
+    // frosted-glass frame.
+    const bool clientRequestedBlur = w->surface() && !w->surface()->blurRegion().isEmpty();
+    const bool wantForceBlur = wantFramelessShadow && clientRequestedBlur
+        && m_transparencyEnabled && m_blurEnabled;
     if (wantForceBlur) {
         w->setData(KWin::WindowForceBlurRole, QVariant(true));
         state.forceBlurOverridden = true;
@@ -1957,10 +2017,13 @@ void WindowsModernCornersEffect::handleWindowAdded(KWin::EffectWindow *w)
             }));
         }
         if (KWin::SurfaceInterface *surf = w->surface()) {
+            conns.append(connect(surf, &KWin::SurfaceInterface::opaqueChanged, this,
+                                 [onGeom](const KWin::RegionF &) { onGeom(); }));
             conns.append(connect(surf, &KWin::SurfaceInterface::blurChanged, this,
                                  [this, guardedW, isLive]() {
                                      if (isLive()) {
                                          KWin::EffectWindow *ew = guardedW.data();
+                                         syncWindowState(ew, false);
                                          syncPopupState(ew);
                                          applyPopupForceBlurRole(ew);
                                          ew->addRepaintFull();
@@ -2213,6 +2276,14 @@ void WindowsModernCornersEffect::prePaintScreen(KWin::ScreenPrePaintData &data)
                 data.paint += KWin::Region(shadowRect.toAlignedRect());
             }
             continue;
+        }
+
+        // XWayland / Wayland clients may attach their first ARGB8888 GraphicsBuffer after
+        // windowAdded without emitting a geometry signal; reconcile shadow/border state before painting.
+        const bool liveHasCorners = !radiiAllZero(it->targetRadiiDip) || !radiiAllZero(it->currentRadiiDip);
+        const bool liveWantShadow = !w->isFullScreen() && liveHasCorners && needsFramelessAnalyticalShadow(w);
+        if (liveWantShadow != it->hasFramelessShadow) {
+            syncWindowState(w, false);
         }
 
         const bool radiiDiff = !radiiNearlyEqual(it->currentRadiiDip, it->targetRadiiDip);

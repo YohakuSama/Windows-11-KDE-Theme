@@ -97,16 +97,19 @@ void main(void)
     }
 
     // Partition-of-unity composition: effectiveInner + effectiveBorder + (1 - shapeMask) == shapeMask + (1 - shapeMask).
-    // On CSD windows (u_shadowParams.z >= 1.5), gate the 8 DIP border by texNits.a so clients
-    // with larger native corner radii (e.g. GTK4/Libadwaita 12 DIP) never receive a floating
-    // 8 DIP ring outside their own rounded corner.
+    // On all frameless/CSD windows (u_shadowParams.z < 0.5 || u_shadowParams.z >= 1.5), gate the
+    // 1 DIP border strictly to solid/translucent window surfaces (alpha >= 0.50..0.85) so clients
+    // with larger native corner radii (e.g. GTK4/Libadwaita 12 DIP) or transparent CSD drop-shadow
+    // margins (e.g. Electron `frame: false, transparent: true` apps) never receive a floating
+    // border ring over transparent pixels or faint CSS shadow tails.
     float innerMask = shapeMask;
     float borderBand = 0.0;
     if (u_borderThickness > 0.0 && u_borderColor.a > 0.0) {
         innerMask = 1.0 - clamp(0.5 + (d + u_borderThickness) / aa, 0.0, 1.0);
         borderBand = clamp(shapeMask - innerMask, 0.0, 1.0);
     }
-    float csdCoverage = (u_shadowParams.z >= 1.5) ? clamp(texNits.a * 1.25, 0.0, 1.0) : 1.0;
+    bool isServerDecorated = (u_shadowParams.z > 0.5 && u_shadowParams.z < 1.5);
+    float csdCoverage = isServerDecorated ? 1.0 : smoothstep(0.50, 0.85, texNits.a);
     float effectiveBorder = borderBand * csdCoverage;
     float effectiveInner = shapeMask - effectiveBorder;
     vec3 borderLin = srgbToLinear(clamp(u_borderColor.rgb, 0.0, 1.0));

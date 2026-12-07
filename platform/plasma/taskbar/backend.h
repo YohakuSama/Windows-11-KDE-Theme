@@ -135,6 +135,9 @@ private:
     bool m_showsOnlyCurrentScreen = false;
     int m_iconThemeRevision = 0;
 
+    QIcon resolveJumpListMenuIcon(const QString &iconName,
+                                  const QString &actionText,
+                                  const QString &storageId = QString()) const;
     QVariantList systemSettingsActions(QObject *parent) const;
 
     QActionGroup *m_actionGroup = nullptr;

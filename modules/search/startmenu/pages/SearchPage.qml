@@ -412,25 +412,42 @@ Item {
                 anchors.rightMargin: Kirigami.Units.largeSpacing
                 spacing: Kirigami.Units.largeSpacing
 
-                ApplicationIcon {
+                Item {
                     Layout.preferredWidth: StartMetrics.listAppIconSize
                     Layout.preferredHeight: StartMetrics.listAppIconSize
-                    roundToIconSize: false
                     readonly property var iconEntry: resultDelegate.matchedApp || ({
                         decoration: resultDelegate.model.decoration,
                         url: (resultDelegate.model.urls || [])[0] || ""
                     })
-                    source: resultDelegate.matchedApp || Tools.isFolderEntry(iconEntry)
-                            || Tools.desktopApplicationId(iconEntry) || String(iconEntry.url).startsWith("file:")
-                        ? Tools.applicationIconSource(iconEntry,
-                            relative => StandardPaths.locate(StandardPaths.GenericDataLocation,
-                                relative, StandardPaths.LocateFile),
-                            Theme.isDark(Kirigami.Theme.backgroundColor))
-                        : resultDelegate.model.decoration || ""
-                    fallback: resultDelegate.matchedApp || Tools.isFolderEntry(iconEntry)
-                            || Tools.desktopApplicationId(iconEntry) || String(iconEntry.url).startsWith("file:")
-                        ? Tools.entryFallbackIcon(iconEntry) : "unknown"
-                    animated: false
+                    readonly property string kcmGlyphRole: resultDelegate.matchedApp
+                        ? ""
+                        : Tools.searchResultGlyphRole(iconEntry)
+
+                    NativeGlyph {
+                        id: kcmSearchGlyph
+                        anchors.centerIn: parent
+                        width: 18
+                        height: 18
+                        roleName: parent.kcmGlyphRole
+                        visible: parent.kcmGlyphRole.length > 0 && nativeSource.length > 0
+                    }
+
+                    ApplicationIcon {
+                        anchors.fill: parent
+                        visible: !kcmSearchGlyph.visible
+                        roundToIconSize: false
+                        source: resultDelegate.matchedApp || Tools.isFolderEntry(parent.iconEntry)
+                                || Tools.desktopApplicationId(parent.iconEntry) || String(parent.iconEntry.url).startsWith("file:")
+                            ? Tools.applicationIconSource(parent.iconEntry,
+                                relative => StandardPaths.locate(StandardPaths.GenericDataLocation,
+                                    relative, StandardPaths.LocateFile),
+                                Theme.isDark(Kirigami.Theme.backgroundColor))
+                            : resultDelegate.model.decoration || ""
+                        fallback: resultDelegate.matchedApp || Tools.isFolderEntry(parent.iconEntry)
+                                || Tools.desktopApplicationId(parent.iconEntry) || String(parent.iconEntry.url).startsWith("file:")
+                            ? Tools.entryFallbackIcon(parent.iconEntry) : "application-x-executable"
+                        animated: false
+                    }
                 }
 
                 PlasmaComponents3.Label {

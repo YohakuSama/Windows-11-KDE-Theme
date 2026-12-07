@@ -152,7 +152,7 @@ Popup {
 
         AccessibilityToggleRow {
             id: oskRow
-            glyphRole: "input-keyboard-symbolic"
+            glyphRole: "input-keyboard-virtual-symbolic"
             text: flyout.l10n("On-screen keyboard")
             enabled: flyout.oskAvailable
             checkedState: flyout.oskAvailable && flyout.oskActive
@@ -165,7 +165,7 @@ Popup {
 
         AccessibilityToggleRow {
             id: contrastRow
-            glyphRole: "preferences-desktop-theme-symbolic"
+            glyphRole: "wm-contrast-symbolic"
             text: flyout.l10n("Contrast themes")
             checkedState: flyout.highContrast
             onClicked: flyout.toggleHighContrastRequested()

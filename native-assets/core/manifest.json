@@ -491,11 +491,171 @@
       "source": "i:21",
       "sha256": "8cf4e1baa846dabd0c1e14a261dee026308e5125dc2fd7e865f77b676186f8aa"
     },
+    "icons/mimetypes/image-png.svg": {
+      "source": "i:21",
+      "sha256": "8cf4e1baa846dabd0c1e14a261dee026308e5125dc2fd7e865f77b676186f8aa"
+    },
+    "icons/mimetypes/image-jpeg.svg": {
+      "source": "i:21",
+      "sha256": "8cf4e1baa846dabd0c1e14a261dee026308e5125dc2fd7e865f77b676186f8aa"
+    },
+    "icons/mimetypes/image-jpg.svg": {
+      "source": "i:21",
+      "sha256": "8cf4e1baa846dabd0c1e14a261dee026308e5125dc2fd7e865f77b676186f8aa"
+    },
+    "icons/mimetypes/image-gif.svg": {
+      "source": "i:21",
+      "sha256": "8cf4e1baa846dabd0c1e14a261dee026308e5125dc2fd7e865f77b676186f8aa"
+    },
+    "icons/mimetypes/image-bmp.svg": {
+      "source": "i:21",
+      "sha256": "8cf4e1baa846dabd0c1e14a261dee026308e5125dc2fd7e865f77b676186f8aa"
+    },
+    "icons/mimetypes/image-webp.svg": {
+      "source": "i:21",
+      "sha256": "8cf4e1baa846dabd0c1e14a261dee026308e5125dc2fd7e865f77b676186f8aa"
+    },
+    "icons/mimetypes/image-tiff.svg": {
+      "source": "i:21",
+      "sha256": "8cf4e1baa846dabd0c1e14a261dee026308e5125dc2fd7e865f77b676186f8aa"
+    },
+    "icons/mimetypes/image-ico.svg": {
+      "source": "i:21",
+      "sha256": "8cf4e1baa846dabd0c1e14a261dee026308e5125dc2fd7e865f77b676186f8aa"
+    },
+    "icons/mimetypes/image-vnd.microsoft.icon.svg": {
+      "source": "i:21",
+      "sha256": "8cf4e1baa846dabd0c1e14a261dee026308e5125dc2fd7e865f77b676186f8aa"
+    },
+    "icons/mimetypes/image-x-ico.svg": {
+      "source": "i:21",
+      "sha256": "8cf4e1baa846dabd0c1e14a261dee026308e5125dc2fd7e865f77b676186f8aa"
+    },
+    "icons/mimetypes/image-x-icon.svg": {
+      "source": "i:21",
+      "sha256": "8cf4e1baa846dabd0c1e14a261dee026308e5125dc2fd7e865f77b676186f8aa"
+    },
+    "icons/mimetypes/image-avif.svg": {
+      "source": "i:21",
+      "sha256": "8cf4e1baa846dabd0c1e14a261dee026308e5125dc2fd7e865f77b676186f8aa"
+    },
+    "icons/mimetypes/image-heif.svg": {
+      "source": "i:21",
+      "sha256": "8cf4e1baa846dabd0c1e14a261dee026308e5125dc2fd7e865f77b676186f8aa"
+    },
+    "icons/mimetypes/image-jxl.svg": {
+      "source": "i:21",
+      "sha256": "8cf4e1baa846dabd0c1e14a261dee026308e5125dc2fd7e865f77b676186f8aa"
+    },
     "icons/mimetypes/audio-x-generic.svg": {
       "source": "i:22",
       "sha256": "ce5d930c38db34ee1da580bd4119b5e241fa4012c9821a02b98bcffa991340af"
     },
+    "icons/mimetypes/audio-mpeg.svg": {
+      "source": "i:22",
+      "sha256": "ce5d930c38db34ee1da580bd4119b5e241fa4012c9821a02b98bcffa991340af"
+    },
+    "icons/mimetypes/audio-mp3.svg": {
+      "source": "i:22",
+      "sha256": "ce5d930c38db34ee1da580bd4119b5e241fa4012c9821a02b98bcffa991340af"
+    },
+    "icons/mimetypes/audio-mp4.svg": {
+      "source": "i:22",
+      "sha256": "ce5d930c38db34ee1da580bd4119b5e241fa4012c9821a02b98bcffa991340af"
+    },
+    "icons/mimetypes/audio-flac.svg": {
+      "source": "i:22",
+      "sha256": "ce5d930c38db34ee1da580bd4119b5e241fa4012c9821a02b98bcffa991340af"
+    },
+    "icons/mimetypes/audio-ogg.svg": {
+      "source": "i:22",
+      "sha256": "ce5d930c38db34ee1da580bd4119b5e241fa4012c9821a02b98bcffa991340af"
+    },
+    "icons/mimetypes/audio-x-wav.svg": {
+      "source": "i:22",
+      "sha256": "ce5d930c38db34ee1da580bd4119b5e241fa4012c9821a02b98bcffa991340af"
+    },
+    "icons/mimetypes/audio-vnd.wave.svg": {
+      "source": "i:22",
+      "sha256": "ce5d930c38db34ee1da580bd4119b5e241fa4012c9821a02b98bcffa991340af"
+    },
+    "icons/mimetypes/audio-aac.svg": {
+      "source": "i:22",
+      "sha256": "ce5d930c38db34ee1da580bd4119b5e241fa4012c9821a02b98bcffa991340af"
+    },
+    "icons/mimetypes/audio-opus.svg": {
+      "source": "i:22",
+      "sha256": "ce5d930c38db34ee1da580bd4119b5e241fa4012c9821a02b98bcffa991340af"
+    },
+    "icons/mimetypes/audio-webm.svg": {
+      "source": "i:22",
+      "sha256": "ce5d930c38db34ee1da580bd4119b5e241fa4012c9821a02b98bcffa991340af"
+    },
+    "icons/mimetypes/audio-x-flac.svg": {
+      "source": "i:22",
+      "sha256": "ce5d930c38db34ee1da580bd4119b5e241fa4012c9821a02b98bcffa991340af"
+    },
+    "icons/mimetypes/audio-x-vorbis+ogg.svg": {
+      "source": "i:22",
+      "sha256": "ce5d930c38db34ee1da580bd4119b5e241fa4012c9821a02b98bcffa991340af"
+    },
+    "icons/mimetypes/audio-x-opus+ogg.svg": {
+      "source": "i:22",
+      "sha256": "ce5d930c38db34ee1da580bd4119b5e241fa4012c9821a02b98bcffa991340af"
+    },
+    "icons/mimetypes/audio-x-mpegurl.svg": {
+      "source": "i:22",
+      "sha256": "ce5d930c38db34ee1da580bd4119b5e241fa4012c9821a02b98bcffa991340af"
+    },
+    "icons/mimetypes/audio-midi.svg": {
+      "source": "i:22",
+      "sha256": "ce5d930c38db34ee1da580bd4119b5e241fa4012c9821a02b98bcffa991340af"
+    },
     "icons/mimetypes/video-x-generic.svg": {
+      "source": "i:23",
+      "sha256": "68729fa62787d4cd68ca9f3e5a3290382ca8b7a226c2915c3123a0df5379357f"
+    },
+    "icons/mimetypes/video-mp4.svg": {
+      "source": "i:23",
+      "sha256": "68729fa62787d4cd68ca9f3e5a3290382ca8b7a226c2915c3123a0df5379357f"
+    },
+    "icons/mimetypes/video-webm.svg": {
+      "source": "i:23",
+      "sha256": "68729fa62787d4cd68ca9f3e5a3290382ca8b7a226c2915c3123a0df5379357f"
+    },
+    "icons/mimetypes/video-x-matroska.svg": {
+      "source": "i:23",
+      "sha256": "68729fa62787d4cd68ca9f3e5a3290382ca8b7a226c2915c3123a0df5379357f"
+    },
+    "icons/mimetypes/video-quicktime.svg": {
+      "source": "i:23",
+      "sha256": "68729fa62787d4cd68ca9f3e5a3290382ca8b7a226c2915c3123a0df5379357f"
+    },
+    "icons/mimetypes/video-x-msvideo.svg": {
+      "source": "i:23",
+      "sha256": "68729fa62787d4cd68ca9f3e5a3290382ca8b7a226c2915c3123a0df5379357f"
+    },
+    "icons/mimetypes/video-x-ms-wmv.svg": {
+      "source": "i:23",
+      "sha256": "68729fa62787d4cd68ca9f3e5a3290382ca8b7a226c2915c3123a0df5379357f"
+    },
+    "icons/mimetypes/video-x-flv.svg": {
+      "source": "i:23",
+      "sha256": "68729fa62787d4cd68ca9f3e5a3290382ca8b7a226c2915c3123a0df5379357f"
+    },
+    "icons/mimetypes/video-mp2t.svg": {
+      "source": "i:23",
+      "sha256": "68729fa62787d4cd68ca9f3e5a3290382ca8b7a226c2915c3123a0df5379357f"
+    },
+    "icons/mimetypes/video-ogg.svg": {
+      "source": "i:23",
+      "sha256": "68729fa62787d4cd68ca9f3e5a3290382ca8b7a226c2915c3123a0df5379357f"
+    },
+    "icons/mimetypes/video-3gpp.svg": {
+      "source": "i:23",
+      "sha256": "68729fa62787d4cd68ca9f3e5a3290382ca8b7a226c2915c3123a0df5379357f"
+    },
+    "icons/mimetypes/video-mpeg.svg": {
       "source": "i:23",
       "sha256": "68729fa62787d4cd68ca9f3e5a3290382ca8b7a226c2915c3123a0df5379357f"
     },
@@ -1227,14 +1387,6 @@
       "source": "e721",
       "sha256": "35e7e91cb4be24c561e76ae8ee988dff2c920c4d2021b4092c1c08110e88fe76"
     },
-    "icons/actions/edit-find-replace.svg": {
-      "source": "e721",
-      "sha256": "35e7e91cb4be24c561e76ae8ee988dff2c920c4d2021b4092c1c08110e88fe76"
-    },
-    "icons/actions/edit-find-replace-symbolic.svg": {
-      "source": "e721",
-      "sha256": "35e7e91cb4be24c561e76ae8ee988dff2c920c4d2021b4092c1c08110e88fe76"
-    },
     "icons/actions/folder-saved-search.svg": {
       "source": "e721",
       "sha256": "35e7e91cb4be24c561e76ae8ee988dff2c920c4d2021b4092c1c08110e88fe76"
@@ -1255,11 +1407,43 @@
       "source": "e72a",
       "sha256": "c887a022e0946bcccdcd0082695930f8b069f65fa6d45768d6a0bf07ca91b6cb"
     },
+    "icons/actions/go-next-view.svg": {
+      "source": "e72a",
+      "sha256": "c887a022e0946bcccdcd0082695930f8b069f65fa6d45768d6a0bf07ca91b6cb"
+    },
+    "icons/actions/go-next-view-symbolic.svg": {
+      "source": "e72a",
+      "sha256": "c887a022e0946bcccdcd0082695930f8b069f65fa6d45768d6a0bf07ca91b6cb"
+    },
+    "icons/actions/go-next-view-page.svg": {
+      "source": "e72a",
+      "sha256": "c887a022e0946bcccdcd0082695930f8b069f65fa6d45768d6a0bf07ca91b6cb"
+    },
+    "icons/actions/go-next-view-page-symbolic.svg": {
+      "source": "e72a",
+      "sha256": "c887a022e0946bcccdcd0082695930f8b069f65fa6d45768d6a0bf07ca91b6cb"
+    },
     "icons/actions/go-back.svg": {
       "source": "e72b",
       "sha256": "84aaf4ba271202f75c9ce00df16d85a7a3de27d5c6697554507ada526f69ca40"
     },
     "icons/actions/go-back-symbolic.svg": {
+      "source": "e72b",
+      "sha256": "84aaf4ba271202f75c9ce00df16d85a7a3de27d5c6697554507ada526f69ca40"
+    },
+    "icons/actions/go-previous-view.svg": {
+      "source": "e72b",
+      "sha256": "84aaf4ba271202f75c9ce00df16d85a7a3de27d5c6697554507ada526f69ca40"
+    },
+    "icons/actions/go-previous-view-symbolic.svg": {
+      "source": "e72b",
+      "sha256": "84aaf4ba271202f75c9ce00df16d85a7a3de27d5c6697554507ada526f69ca40"
+    },
+    "icons/actions/go-previous-view-page.svg": {
+      "source": "e72b",
+      "sha256": "84aaf4ba271202f75c9ce00df16d85a7a3de27d5c6697554507ada526f69ca40"
+    },
+    "icons/actions/go-previous-view-page-symbolic.svg": {
       "source": "e72b",
       "sha256": "84aaf4ba271202f75c9ce00df16d85a7a3de27d5c6697554507ada526f69ca40"
     },
@@ -1456,30 +1640,6 @@
       "sha256": "7089d2156ae1e38a4c641b71cbf5a104c5f1de13878af1f5380ed09a54fffeb1"
     },
     "icons/actions/edit-copy-symbolic.svg": {
-      "source": "e8c8",
-      "sha256": "7089d2156ae1e38a4c641b71cbf5a104c5f1de13878af1f5380ed09a54fffeb1"
-    },
-    "icons/actions/tab-duplicate.svg": {
-      "source": "e8c8",
-      "sha256": "7089d2156ae1e38a4c641b71cbf5a104c5f1de13878af1f5380ed09a54fffeb1"
-    },
-    "icons/actions/tab-duplicate-symbolic.svg": {
-      "source": "e8c8",
-      "sha256": "7089d2156ae1e38a4c641b71cbf5a104c5f1de13878af1f5380ed09a54fffeb1"
-    },
-    "icons/actions/edit-copy-path.svg": {
-      "source": "e8c8",
-      "sha256": "7089d2156ae1e38a4c641b71cbf5a104c5f1de13878af1f5380ed09a54fffeb1"
-    },
-    "icons/actions/edit-copy-path-symbolic.svg": {
-      "source": "e8c8",
-      "sha256": "7089d2156ae1e38a4c641b71cbf5a104c5f1de13878af1f5380ed09a54fffeb1"
-    },
-    "icons/actions/edit-duplicate.svg": {
-      "source": "e8c8",
-      "sha256": "7089d2156ae1e38a4c641b71cbf5a104c5f1de13878af1f5380ed09a54fffeb1"
-    },
-    "icons/actions/edit-duplicate-symbolic.svg": {
       "source": "e8c8",
       "sha256": "7089d2156ae1e38a4c641b71cbf5a104c5f1de13878af1f5380ed09a54fffeb1"
     },
@@ -2047,22 +2207,6 @@
       "source": "e8b3",
       "sha256": "5848accb122dd85259954c194fb8ed3dcf127823c7e05556ab417855ca849fe7"
     },
-    "icons/actions/edit-select-invert.svg": {
-      "source": "e8b3",
-      "sha256": "5848accb122dd85259954c194fb8ed3dcf127823c7e05556ab417855ca849fe7"
-    },
-    "icons/actions/edit-select-invert-symbolic.svg": {
-      "source": "e8b3",
-      "sha256": "5848accb122dd85259954c194fb8ed3dcf127823c7e05556ab417855ca849fe7"
-    },
-    "icons/actions/edit-select-none.svg": {
-      "source": "e8b3",
-      "sha256": "5848accb122dd85259954c194fb8ed3dcf127823c7e05556ab417855ca849fe7"
-    },
-    "icons/actions/edit-select-none-symbolic.svg": {
-      "source": "e8b3",
-      "sha256": "5848accb122dd85259954c194fb8ed3dcf127823c7e05556ab417855ca849fe7"
-    },
     "icons/actions/insert-image.svg": {
       "source": "e8b9",
       "sha256": "ab5dd5a41504c19cdf9c7c00d3c51c967e31f2b291077abe5c97830589a51724"
@@ -2164,6 +2308,22 @@
       "sha256": "54c498e727b118d3b8c452f8072ac1567f01d1215a79bc9de8569b58061d7083"
     },
     "icons/status/error-symbolic.svg": {
+      "source": "e783",
+      "sha256": "54c498e727b118d3b8c452f8072ac1567f01d1215a79bc9de8569b58061d7083"
+    },
+    "icons/status/data-error.svg": {
+      "source": "e783",
+      "sha256": "54c498e727b118d3b8c452f8072ac1567f01d1215a79bc9de8569b58061d7083"
+    },
+    "icons/status/data-error-symbolic.svg": {
+      "source": "e783",
+      "sha256": "54c498e727b118d3b8c452f8072ac1567f01d1215a79bc9de8569b58061d7083"
+    },
+    "icons/actions/data-error.svg": {
+      "source": "e783",
+      "sha256": "54c498e727b118d3b8c452f8072ac1567f01d1215a79bc9de8569b58061d7083"
+    },
+    "icons/actions/data-error-symbolic.svg": {
       "source": "e783",
       "sha256": "54c498e727b118d3b8c452f8072ac1567f01d1215a79bc9de8569b58061d7083"
     },
@@ -3043,14 +3203,6 @@
       "source": "e74d",
       "sha256": "f3bdf2db8e948f913b9a8c53c8fdae3059bf0f1c89a5118ca22805a68f621b3d"
     },
-    "icons/actions/edit-clear-history.svg": {
-      "source": "e74d",
-      "sha256": "f3bdf2db8e948f913b9a8c53c8fdae3059bf0f1c89a5118ca22805a68f621b3d"
-    },
-    "icons/actions/edit-clear-history-symbolic.svg": {
-      "source": "e74d",
-      "sha256": "f3bdf2db8e948f913b9a8c53c8fdae3059bf0f1c89a5118ca22805a68f621b3d"
-    },
     "icons/actions/delete.svg": {
       "source": "e74d",
       "sha256": "f3bdf2db8e948f913b9a8c53c8fdae3059bf0f1c89a5118ca22805a68f621b3d"
@@ -3064,14 +3216,6 @@
       "sha256": "f3bdf2db8e948f913b9a8c53c8fdae3059bf0f1c89a5118ca22805a68f621b3d"
     },
     "icons/actions/remove-symbolic.svg": {
-      "source": "e74d",
-      "sha256": "f3bdf2db8e948f913b9a8c53c8fdae3059bf0f1c89a5118ca22805a68f621b3d"
-    },
-    "icons/actions/edit-clear-all.svg": {
-      "source": "e74d",
-      "sha256": "f3bdf2db8e948f913b9a8c53c8fdae3059bf0f1c89a5118ca22805a68f621b3d"
-    },
-    "icons/actions/edit-clear-all-symbolic.svg": {
       "source": "e74d",
       "sha256": "f3bdf2db8e948f913b9a8c53c8fdae3059bf0f1c89a5118ca22805a68f621b3d"
     },
@@ -3119,11 +3263,11 @@
       "source": "e74e",
       "sha256": "4cd355ba9df829519f5e22eac401a147aa9265c59ba87d48176b51e87a0a1811"
     },
-    "icons/actions/document-save-all.svg": {
+    "icons/actions/system-save-session.svg": {
       "source": "e74e",
       "sha256": "4cd355ba9df829519f5e22eac401a147aa9265c59ba87d48176b51e87a0a1811"
     },
-    "icons/actions/document-save-all-symbolic.svg": {
+    "icons/actions/system-save-session-symbolic.svg": {
       "source": "e74e",
       "sha256": "4cd355ba9df829519f5e22eac401a147aa9265c59ba87d48176b51e87a0a1811"
     },
@@ -3279,14 +3423,6 @@
       "source": "e740",
       "sha256": "11b598b8586b91f3fa0cce237d48630066a3f8d0058faa59affce8da08282150"
     },
-    "icons/actions/view-list-icons.svg": {
-      "source": "e71d",
-      "sha256": "e6c389956f6df4606558c67c9f8996a9b909a3b2ffe2cd68a01bd39917e33eff"
-    },
-    "icons/actions/view-list-icons-symbolic.svg": {
-      "source": "e71d",
-      "sha256": "e6c389956f6df4606558c67c9f8996a9b909a3b2ffe2cd68a01bd39917e33eff"
-    },
     "icons/categories/applications-all-symbolic.svg": {
       "source": "e71d",
       "sha256": "e6c389956f6df4606558c67c9f8996a9b909a3b2ffe2cd68a01bd39917e33eff"
@@ -3363,35 +3499,7 @@
       "source": "e765",
       "sha256": "9ef1d8a37b06f57da1a2e8f725c9a22371a4a6d6a3c34dc791d259406139bca8"
     },
-    "icons/devices/input-keyboard-virtual-symbolic.svg": {
-      "source": "e92e",
-      "sha256": "9ef1d8a37b06f57da1a2e8f725c9a22371a4a6d6a3c34dc791d259406139bca8"
-    },
-    "icons/status/input-keyboard-virtual-on.svg": {
-      "source": "e92e",
-      "sha256": "9ef1d8a37b06f57da1a2e8f725c9a22371a4a6d6a3c34dc791d259406139bca8"
-    },
-    "icons/status/input-keyboard-virtual-on-symbolic.svg": {
-      "source": "e92e",
-      "sha256": "9ef1d8a37b06f57da1a2e8f725c9a22371a4a6d6a3c34dc791d259406139bca8"
-    },
-    "icons/apps/input-keyboard-virtual-symbolic.svg": {
-      "source": "e92e",
-      "sha256": "9ef1d8a37b06f57da1a2e8f725c9a22371a4a6d6a3c34dc791d259406139bca8"
-    },
-    "icons/status/input-keyboard-virtual-show-symbolic.svg": {
-      "source": "e92e",
-      "sha256": "9ef1d8a37b06f57da1a2e8f725c9a22371a4a6d6a3c34dc791d259406139bca8"
-    },
-    "icons/actions/input-keyboard-virtual-show-symbolic.svg": {
-      "source": "e92e",
-      "sha256": "9ef1d8a37b06f57da1a2e8f725c9a22371a4a6d6a3c34dc791d259406139bca8"
-    },
     "icons/actions/utilities-terminal-symbolic.svg": {
-      "source": "e756",
-      "sha256": "72f930d967daaa66bae370da643d3ab37d5f267fc509eedea57339334a64117e"
-    },
-    "icons/actions/wm-run-symbolic.svg": {
       "source": "e756",
       "sha256": "72f930d967daaa66bae370da643d3ab37d5f267fc509eedea57339334a64117e"
     },
@@ -3400,6 +3508,10 @@
       "sha256": "72f930d967daaa66bae370da643d3ab37d5f267fc509eedea57339334a64117e"
     },
     "icons/apps/utilities-terminal-symbolic.svg": {
+      "source": "e756",
+      "sha256": "72f930d967daaa66bae370da643d3ab37d5f267fc509eedea57339334a64117e"
+    },
+    "icons/actions/wm-run-symbolic.svg": {
       "source": "e756",
       "sha256": "72f930d967daaa66bae370da643d3ab37d5f267fc509eedea57339334a64117e"
     },
@@ -4603,6 +4715,10 @@
       "source": "e962",
       "sha256": "340740a332fb45f8def5de0caf0338ad72da16bf0e1ef23130b44a1f5b3b50f2"
     },
+    "icons/devices/input-mouse.svg": {
+      "source": "e962",
+      "sha256": "340740a332fb45f8def5de0caf0338ad72da16bf0e1ef23130b44a1f5b3b50f2"
+    },
     "icons/actions/view-visible.svg": {
       "source": "e890",
       "sha256": "076b54d6a766661af8fd4d5a823023c7172b38c87aedab67eb264582689d2658"
@@ -4651,6 +4767,14 @@
       "source": "e892",
       "sha256": "39966930727366015b2235479b3fdba0016e5e39dbb8f88e932886980c60e0d4"
     },
+    "icons/actions/go-first-view-page.svg": {
+      "source": "e892",
+      "sha256": "39966930727366015b2235479b3fdba0016e5e39dbb8f88e932886980c60e0d4"
+    },
+    "icons/actions/go-first-view-page-symbolic.svg": {
+      "source": "e892",
+      "sha256": "39966930727366015b2235479b3fdba0016e5e39dbb8f88e932886980c60e0d4"
+    },
     "icons/actions/media-skip-forward.svg": {
       "source": "e893",
       "sha256": "e41a69ad9948f28a599e6c535ca067bf63ca7b041a3ec85af58b7710f378f018"
@@ -4664,6 +4788,14 @@
       "sha256": "e41a69ad9948f28a599e6c535ca067bf63ca7b041a3ec85af58b7710f378f018"
     },
     "icons/actions/go-last-symbolic.svg": {
+      "source": "e893",
+      "sha256": "e41a69ad9948f28a599e6c535ca067bf63ca7b041a3ec85af58b7710f378f018"
+    },
+    "icons/actions/go-last-view-page.svg": {
+      "source": "e893",
+      "sha256": "e41a69ad9948f28a599e6c535ca067bf63ca7b041a3ec85af58b7710f378f018"
+    },
+    "icons/actions/go-last-view-page-symbolic.svg": {
       "source": "e893",
       "sha256": "e41a69ad9948f28a599e6c535ca067bf63ca7b041a3ec85af58b7710f378f018"
     },
@@ -4743,14 +4875,6 @@
       "source": "e8a3",
       "sha256": "160957618d0838e9787a935ff1de3943a746cfd2a3616a87b7dfc1f933f47eb9"
     },
-    "icons/actions/zoom-original.svg": {
-      "source": "e8a3",
-      "sha256": "160957618d0838e9787a935ff1de3943a746cfd2a3616a87b7dfc1f933f47eb9"
-    },
-    "icons/actions/zoom-original-symbolic.svg": {
-      "source": "e8a3",
-      "sha256": "160957618d0838e9787a935ff1de3943a746cfd2a3616a87b7dfc1f933f47eb9"
-    },
     "icons/actions/zoom-out.svg": {
       "source": "e71f",
       "sha256": "aca0af56a0dea65e22ab3132b4855402599e9daa30667d7bc48227987d394931"
@@ -4807,43 +4931,11 @@
       "source": "e896",
       "sha256": "27bec001dc617b840be320971cb5feae8ed0a51dfe13316e63d0bc9b10a987ce"
     },
-    "icons/actions/document-import.svg": {
-      "source": "e896",
-      "sha256": "27bec001dc617b840be320971cb5feae8ed0a51dfe13316e63d0bc9b10a987ce"
-    },
-    "icons/actions/document-import-symbolic.svg": {
-      "source": "e896",
-      "sha256": "27bec001dc617b840be320971cb5feae8ed0a51dfe13316e63d0bc9b10a987ce"
-    },
-    "icons/actions/go-bottom.svg": {
-      "source": "e896",
-      "sha256": "27bec001dc617b840be320971cb5feae8ed0a51dfe13316e63d0bc9b10a987ce"
-    },
-    "icons/actions/go-bottom-symbolic.svg": {
-      "source": "e896",
-      "sha256": "27bec001dc617b840be320971cb5feae8ed0a51dfe13316e63d0bc9b10a987ce"
-    },
     "icons/actions/document-upload.svg": {
       "source": "e898",
       "sha256": "34cd64f984ea09a16b7bf4c2fb2a2f4b905121821c7ea06119c70f5059bd6dc7"
     },
     "icons/actions/document-upload-symbolic.svg": {
-      "source": "e898",
-      "sha256": "34cd64f984ea09a16b7bf4c2fb2a2f4b905121821c7ea06119c70f5059bd6dc7"
-    },
-    "icons/actions/document-export.svg": {
-      "source": "e898",
-      "sha256": "34cd64f984ea09a16b7bf4c2fb2a2f4b905121821c7ea06119c70f5059bd6dc7"
-    },
-    "icons/actions/document-export-symbolic.svg": {
-      "source": "e898",
-      "sha256": "34cd64f984ea09a16b7bf4c2fb2a2f4b905121821c7ea06119c70f5059bd6dc7"
-    },
-    "icons/actions/go-top.svg": {
-      "source": "e898",
-      "sha256": "34cd64f984ea09a16b7bf4c2fb2a2f4b905121821c7ea06119c70f5059bd6dc7"
-    },
-    "icons/actions/go-top-symbolic.svg": {
       "source": "e898",
       "sha256": "34cd64f984ea09a16b7bf4c2fb2a2f4b905121821c7ea06119c70f5059bd6dc7"
     },
@@ -4931,35 +5023,11 @@
       "source": "e8fd",
       "sha256": "1e4d3362a08541510633a75c5535b3b1e56a692fa5261d2107fea4116b1a8f36"
     },
-    "icons/actions/view-list-details.svg": {
-      "source": "e8fd",
-      "sha256": "1e4d3362a08541510633a75c5535b3b1e56a692fa5261d2107fea4116b1a8f36"
-    },
-    "icons/actions/view-list-details-symbolic.svg": {
-      "source": "e8fd",
-      "sha256": "1e4d3362a08541510633a75c5535b3b1e56a692fa5261d2107fea4116b1a8f36"
-    },
     "icons/actions/view-list-text.svg": {
       "source": "e8fd",
       "sha256": "1e4d3362a08541510633a75c5535b3b1e56a692fa5261d2107fea4116b1a8f36"
     },
     "icons/actions/view-list-text-symbolic.svg": {
-      "source": "e8fd",
-      "sha256": "1e4d3362a08541510633a75c5535b3b1e56a692fa5261d2107fea4116b1a8f36"
-    },
-    "icons/actions/view-list-tree.svg": {
-      "source": "e8fd",
-      "sha256": "1e4d3362a08541510633a75c5535b3b1e56a692fa5261d2107fea4116b1a8f36"
-    },
-    "icons/actions/view-list-tree-symbolic.svg": {
-      "source": "e8fd",
-      "sha256": "1e4d3362a08541510633a75c5535b3b1e56a692fa5261d2107fea4116b1a8f36"
-    },
-    "icons/actions/view-choose.svg": {
-      "source": "e8fd",
-      "sha256": "1e4d3362a08541510633a75c5535b3b1e56a692fa5261d2107fea4116b1a8f36"
-    },
-    "icons/actions/view-choose-symbolic.svg": {
       "source": "e8fd",
       "sha256": "1e4d3362a08541510633a75c5535b3b1e56a692fa5261d2107fea4116b1a8f36"
     },
@@ -5187,14 +5255,6 @@
       "source": "e7f4",
       "sha256": "7bc1277e36bf07cdc03beb259254b6cf0356fbdf8ca0efcbe9d23c0d44f28fe1"
     },
-    "icons/apps/preferences-system-splash-symbolic.svg": {
-      "source": "e7f4",
-      "sha256": "7bc1277e36bf07cdc03beb259254b6cf0356fbdf8ca0efcbe9d23c0d44f28fe1"
-    },
-    "icons/categories/preferences-system-splash-symbolic.svg": {
-      "source": "e7f4",
-      "sha256": "7bc1277e36bf07cdc03beb259254b6cf0356fbdf8ca0efcbe9d23c0d44f28fe1"
-    },
     "icons/places/user-desktop-symbolic.svg": {
       "source": "e7f4",
       "sha256": "7bc1277e36bf07cdc03beb259254b6cf0356fbdf8ca0efcbe9d23c0d44f28fe1"
@@ -5279,18 +5339,6 @@
       "source": "e774",
       "sha256": "e713b694febebdefbac5cfa461765992b19613525e06dd5f81bf9d8b020f5476"
     },
-    "icons/apps/preferences-desktop-locale-symbolic.svg": {
-      "source": "e774",
-      "sha256": "e713b694febebdefbac5cfa461765992b19613525e06dd5f81bf9d8b020f5476"
-    },
-    "icons/categories/preferences-desktop-locale-symbolic.svg": {
-      "source": "e774",
-      "sha256": "e713b694febebdefbac5cfa461765992b19613525e06dd5f81bf9d8b020f5476"
-    },
-    "icons/actions/preferences-desktop-locale-symbolic.svg": {
-      "source": "e774",
-      "sha256": "e713b694febebdefbac5cfa461765992b19613525e06dd5f81bf9d8b020f5476"
-    },
     "icons/apps/preferences-system-network-proxy-symbolic.svg": {
       "source": "e774",
       "sha256": "e713b694febebdefbac5cfa461765992b19613525e06dd5f81bf9d8b020f5476"
@@ -5367,14 +5415,6 @@
       "source": "e8d2",
       "sha256": "8245f8014792847c42f8ca0607144636c2ffb9266aeb9f1da16b0e87f532ad58"
     },
-    "icons/apps/preferences-desktop-font-installer-symbolic.svg": {
-      "source": "e8d2",
-      "sha256": "8245f8014792847c42f8ca0607144636c2ffb9266aeb9f1da16b0e87f532ad58"
-    },
-    "icons/categories/preferences-desktop-font-installer-symbolic.svg": {
-      "source": "e8d2",
-      "sha256": "8245f8014792847c42f8ca0607144636c2ffb9266aeb9f1da16b0e87f532ad58"
-    },
     "icons/apps/kfontview.svg": {
       "source": "e8d2",
       "sha256": "8245f8014792847c42f8ca0607144636c2ffb9266aeb9f1da16b0e87f532ad58"
@@ -5432,14 +5472,6 @@
       "sha256": "0213352eff796775fd6f0606b8957b6495e465d8bf197d5de74307d23ca2817e"
     },
     "icons/categories/preferences-desktop-activities-symbolic.svg": {
-      "source": "e8f9",
-      "sha256": "0213352eff796775fd6f0606b8957b6495e465d8bf197d5de74307d23ca2817e"
-    },
-    "icons/apps/preferences-system-tabbox-symbolic.svg": {
-      "source": "e8f9",
-      "sha256": "0213352eff796775fd6f0606b8957b6495e465d8bf197d5de74307d23ca2817e"
-    },
-    "icons/categories/preferences-system-tabbox-symbolic.svg": {
       "source": "e8f9",
       "sha256": "0213352eff796775fd6f0606b8957b6495e465d8bf197d5de74307d23ca2817e"
     },
@@ -5524,6 +5556,22 @@
       "sha256": "785ef0697fe6dfdaf0e051d4c9c7e59930ed1a5f538a4d5b7e79e83231792d03"
     },
     "icons/status/system-suspend-hibernate-symbolic.svg": {
+      "source": "e823",
+      "sha256": "785ef0697fe6dfdaf0e051d4c9c7e59930ed1a5f538a4d5b7e79e83231792d03"
+    },
+    "icons/actions/system-suspend-hybrid.svg": {
+      "source": "e823",
+      "sha256": "785ef0697fe6dfdaf0e051d4c9c7e59930ed1a5f538a4d5b7e79e83231792d03"
+    },
+    "icons/actions/system-suspend-hybrid-symbolic.svg": {
+      "source": "e823",
+      "sha256": "785ef0697fe6dfdaf0e051d4c9c7e59930ed1a5f538a4d5b7e79e83231792d03"
+    },
+    "icons/status/system-suspend-hybrid.svg": {
+      "source": "e823",
+      "sha256": "785ef0697fe6dfdaf0e051d4c9c7e59930ed1a5f538a4d5b7e79e83231792d03"
+    },
+    "icons/status/system-suspend-hybrid-symbolic.svg": {
       "source": "e823",
       "sha256": "785ef0697fe6dfdaf0e051d4c9c7e59930ed1a5f538a4d5b7e79e83231792d03"
     },
@@ -5711,6 +5759,22 @@
       "source": "e946",
       "sha256": "78b71670d0296a2c99456dbb8a5dd9317e8dcd9a2dd9de20629f99d98e0c95b7"
     },
+    "icons/status/data-information.svg": {
+      "source": "e946",
+      "sha256": "78b71670d0296a2c99456dbb8a5dd9317e8dcd9a2dd9de20629f99d98e0c95b7"
+    },
+    "icons/status/data-information-symbolic.svg": {
+      "source": "e946",
+      "sha256": "78b71670d0296a2c99456dbb8a5dd9317e8dcd9a2dd9de20629f99d98e0c95b7"
+    },
+    "icons/actions/data-information.svg": {
+      "source": "e946",
+      "sha256": "78b71670d0296a2c99456dbb8a5dd9317e8dcd9a2dd9de20629f99d98e0c95b7"
+    },
+    "icons/actions/data-information-symbolic.svg": {
+      "source": "e946",
+      "sha256": "78b71670d0296a2c99456dbb8a5dd9317e8dcd9a2dd9de20629f99d98e0c95b7"
+    },
     "icons/actions/view-group.svg": {
       "source": "eca5",
       "sha256": "a4ea3ed41f43847f751b03040df935b38df07277f254164a728f239c3113aea4"
@@ -5748,6 +5812,14 @@
       "sha256": "49782b5fb2860a0e42de27c366cd9710eafa9f5dae715588ae9b4575847105e6"
     },
     "icons/actions/document-swap-symbolic.svg": {
+      "source": "e8ab",
+      "sha256": "49782b5fb2860a0e42de27c366cd9710eafa9f5dae715588ae9b4575847105e6"
+    },
+    "icons/actions/object-flip-horizontal.svg": {
+      "source": "e8ab",
+      "sha256": "49782b5fb2860a0e42de27c366cd9710eafa9f5dae715588ae9b4575847105e6"
+    },
+    "icons/actions/object-flip-horizontal-symbolic.svg": {
       "source": "e8ab",
       "sha256": "49782b5fb2860a0e42de27c366cd9710eafa9f5dae715588ae9b4575847105e6"
     },
@@ -6047,6 +6119,38 @@
       "source": "f0c5",
       "sha256": "64fa929caca4f790aa3b4bfcf86c96d318c11b05d5bb74443634616cf9f55aaa"
     },
+    "icons/status/update-low.svg": {
+      "source": "f0c5",
+      "sha256": "64fa929caca4f790aa3b4bfcf86c96d318c11b05d5bb74443634616cf9f55aaa"
+    },
+    "icons/status/update-low-symbolic.svg": {
+      "source": "f0c5",
+      "sha256": "64fa929caca4f790aa3b4bfcf86c96d318c11b05d5bb74443634616cf9f55aaa"
+    },
+    "icons/status/update-medium.svg": {
+      "source": "f0c5",
+      "sha256": "64fa929caca4f790aa3b4bfcf86c96d318c11b05d5bb74443634616cf9f55aaa"
+    },
+    "icons/status/update-medium-symbolic.svg": {
+      "source": "f0c5",
+      "sha256": "64fa929caca4f790aa3b4bfcf86c96d318c11b05d5bb74443634616cf9f55aaa"
+    },
+    "icons/status/update-high.svg": {
+      "source": "f0c5",
+      "sha256": "64fa929caca4f790aa3b4bfcf86c96d318c11b05d5bb74443634616cf9f55aaa"
+    },
+    "icons/status/update-high-symbolic.svg": {
+      "source": "f0c5",
+      "sha256": "64fa929caca4f790aa3b4bfcf86c96d318c11b05d5bb74443634616cf9f55aaa"
+    },
+    "icons/status/update-none.svg": {
+      "source": "f0c5",
+      "sha256": "64fa929caca4f790aa3b4bfcf86c96d318c11b05d5bb74443634616cf9f55aaa"
+    },
+    "icons/status/update-none-symbolic.svg": {
+      "source": "f0c5",
+      "sha256": "64fa929caca4f790aa3b4bfcf86c96d318c11b05d5bb74443634616cf9f55aaa"
+    },
     "icons/actions/tools-check-spelling-symbolic.svg": {
       "source": "f87b",
       "sha256": "7be83d6a706d1d087dfb72403b4da53d94dfac34beecd397fd45cda219bde529"
@@ -6116,6 +6220,14 @@
       "sha256": "39f4eac5a5984bdb4ab141d716d4099bfa18024fb93a7d7c9498f1da91ec34a2"
     },
     "icons/actions/office-chart-line-symbolic.svg": {
+      "source": "e9d9",
+      "sha256": "39f4eac5a5984bdb4ab141d716d4099bfa18024fb93a7d7c9498f1da91ec34a2"
+    },
+    "icons/apps/preferences-smart-status-symbolic.svg": {
+      "source": "e9d9",
+      "sha256": "39f4eac5a5984bdb4ab141d716d4099bfa18024fb93a7d7c9498f1da91ec34a2"
+    },
+    "icons/categories/preferences-smart-status-symbolic.svg": {
       "source": "e9d9",
       "sha256": "39f4eac5a5984bdb4ab141d716d4099bfa18024fb93a7d7c9498f1da91ec34a2"
     },
@@ -6523,6 +6635,50 @@
       "source": "png:SystemApps/MicrosoftWindows.Client.Core_cw5n1h2txyewy/StartMenu/Assets/FileIcons/32/code.scale-400.png",
       "sha256": "99d5215ac3f34594f740b3898c1ba56abd5b5162e37c9e4393519887b8659d35"
     },
+    "icons/mimetypes/text-javascript.svg": {
+      "source": "png:SystemApps/MicrosoftWindows.Client.Core_cw5n1h2txyewy/StartMenu/Assets/FileIcons/32/code.scale-400.png",
+      "sha256": "99d5215ac3f34594f740b3898c1ba56abd5b5162e37c9e4393519887b8659d35"
+    },
+    "icons/mimetypes/text-rust.svg": {
+      "source": "png:SystemApps/MicrosoftWindows.Client.Core_cw5n1h2txyewy/StartMenu/Assets/FileIcons/32/code.scale-400.png",
+      "sha256": "99d5215ac3f34594f740b3898c1ba56abd5b5162e37c9e4393519887b8659d35"
+    },
+    "icons/mimetypes/text-x-c++hdr.svg": {
+      "source": "png:SystemApps/MicrosoftWindows.Client.Core_cw5n1h2txyewy/StartMenu/Assets/FileIcons/32/code.scale-400.png",
+      "sha256": "99d5215ac3f34594f740b3898c1ba56abd5b5162e37c9e4393519887b8659d35"
+    },
+    "icons/mimetypes/text-x-go.svg": {
+      "source": "png:SystemApps/MicrosoftWindows.Client.Core_cw5n1h2txyewy/StartMenu/Assets/FileIcons/32/code.scale-400.png",
+      "sha256": "99d5215ac3f34594f740b3898c1ba56abd5b5162e37c9e4393519887b8659d35"
+    },
+    "icons/mimetypes/text-x-java.svg": {
+      "source": "png:SystemApps/MicrosoftWindows.Client.Core_cw5n1h2txyewy/StartMenu/Assets/FileIcons/32/code.scale-400.png",
+      "sha256": "99d5215ac3f34594f740b3898c1ba56abd5b5162e37c9e4393519887b8659d35"
+    },
+    "icons/mimetypes/text-x-csharp.svg": {
+      "source": "png:SystemApps/MicrosoftWindows.Client.Core_cw5n1h2txyewy/StartMenu/Assets/FileIcons/32/code.scale-400.png",
+      "sha256": "99d5215ac3f34594f740b3898c1ba56abd5b5162e37c9e4393519887b8659d35"
+    },
+    "icons/mimetypes/text-x-typescript.svg": {
+      "source": "png:SystemApps/MicrosoftWindows.Client.Core_cw5n1h2txyewy/StartMenu/Assets/FileIcons/32/code.scale-400.png",
+      "sha256": "99d5215ac3f34594f740b3898c1ba56abd5b5162e37c9e4393519887b8659d35"
+    },
+    "icons/mimetypes/application-toml.svg": {
+      "source": "png:SystemApps/MicrosoftWindows.Client.Core_cw5n1h2txyewy/StartMenu/Assets/FileIcons/32/code.scale-400.png",
+      "sha256": "99d5215ac3f34594f740b3898c1ba56abd5b5162e37c9e4393519887b8659d35"
+    },
+    "icons/mimetypes/application-x-yaml.svg": {
+      "source": "png:SystemApps/MicrosoftWindows.Client.Core_cw5n1h2txyewy/StartMenu/Assets/FileIcons/32/code.scale-400.png",
+      "sha256": "99d5215ac3f34594f740b3898c1ba56abd5b5162e37c9e4393519887b8659d35"
+    },
+    "icons/mimetypes/text-yaml.svg": {
+      "source": "png:SystemApps/MicrosoftWindows.Client.Core_cw5n1h2txyewy/StartMenu/Assets/FileIcons/32/code.scale-400.png",
+      "sha256": "99d5215ac3f34594f740b3898c1ba56abd5b5162e37c9e4393519887b8659d35"
+    },
+    "icons/mimetypes/application-sql.svg": {
+      "source": "png:SystemApps/MicrosoftWindows.Client.Core_cw5n1h2txyewy/StartMenu/Assets/FileIcons/32/code.scale-400.png",
+      "sha256": "99d5215ac3f34594f740b3898c1ba56abd5b5162e37c9e4393519887b8659d35"
+    },
     "icons/mimetypes/application-xml.svg": {
       "source": "png:SystemApps/MicrosoftWindows.Client.Core_cw5n1h2txyewy/StartMenu/Assets/FileIcons/32/xml.scale-400.png",
       "sha256": "134a304bd01c45f43a13bdada6393a495ee566ddc63e5c57a4db832ee328197b"
@@ -6556,6 +6712,10 @@
       "sha256": "eec089943b2328845cac3e844ce76aeaff19c40a744df2e9ca678c44dcca7861"
     },
     "icons/mimetypes/application-rtf.svg": {
+      "source": "png:SystemApps/MicrosoftWindows.Client.Core_cw5n1h2txyewy/StartMenu/Assets/FileIcons/32/docx.scale-400.png",
+      "sha256": "eec089943b2328845cac3e844ce76aeaff19c40a744df2e9ca678c44dcca7861"
+    },
+    "icons/mimetypes/text-rtf.svg": {
       "source": "png:SystemApps/MicrosoftWindows.Client.Core_cw5n1h2txyewy/StartMenu/Assets/FileIcons/32/docx.scale-400.png",
       "sha256": "eec089943b2328845cac3e844ce76aeaff19c40a744df2e9ca678c44dcca7861"
     },
@@ -6607,6 +6767,26 @@
       "source": "png:SystemApps/MicrosoftWindows.Client.Core_cw5n1h2txyewy/StartMenu/Assets/FileIcons/32/font.scale-400.png",
       "sha256": "f81210bd2c687c4c5ff7d73aa0c1a94fd935ab4ab3a2c0babee469a1e78058d5"
     },
+    "icons/mimetypes/font-ttf.svg": {
+      "source": "png:SystemApps/MicrosoftWindows.Client.Core_cw5n1h2txyewy/StartMenu/Assets/FileIcons/32/font.scale-400.png",
+      "sha256": "f81210bd2c687c4c5ff7d73aa0c1a94fd935ab4ab3a2c0babee469a1e78058d5"
+    },
+    "icons/mimetypes/font-otf.svg": {
+      "source": "png:SystemApps/MicrosoftWindows.Client.Core_cw5n1h2txyewy/StartMenu/Assets/FileIcons/32/font.scale-400.png",
+      "sha256": "f81210bd2c687c4c5ff7d73aa0c1a94fd935ab4ab3a2c0babee469a1e78058d5"
+    },
+    "icons/mimetypes/font-woff.svg": {
+      "source": "png:SystemApps/MicrosoftWindows.Client.Core_cw5n1h2txyewy/StartMenu/Assets/FileIcons/32/font.scale-400.png",
+      "sha256": "f81210bd2c687c4c5ff7d73aa0c1a94fd935ab4ab3a2c0babee469a1e78058d5"
+    },
+    "icons/mimetypes/font-woff2.svg": {
+      "source": "png:SystemApps/MicrosoftWindows.Client.Core_cw5n1h2txyewy/StartMenu/Assets/FileIcons/32/font.scale-400.png",
+      "sha256": "f81210bd2c687c4c5ff7d73aa0c1a94fd935ab4ab3a2c0babee469a1e78058d5"
+    },
+    "icons/mimetypes/font-collection.svg": {
+      "source": "png:SystemApps/MicrosoftWindows.Client.Core_cw5n1h2txyewy/StartMenu/Assets/FileIcons/32/font.scale-400.png",
+      "sha256": "f81210bd2c687c4c5ff7d73aa0c1a94fd935ab4ab3a2c0babee469a1e78058d5"
+    },
     "icons/mimetypes/x-office-calendar.svg": {
       "source": "png:SystemApps/MicrosoftWindows.Client.Core_cw5n1h2txyewy/StartMenu/Assets/FileIcons/32/calendar.scale-400.png",
       "sha256": "18db6672f29c9eeac42db77ea6561b9d67ffaafe1c270e57fb28839014c68a30"
@@ -6640,6 +6820,10 @@
       "sha256": "f1bb9b817e72e945745b97a49c6dafdecb41a39e54c3ab4083d7cfcfc9a8d282"
     },
     "icons/apps/x-office-address-book.svg": {
+      "source": "png:SystemApps/MicrosoftWindows.Client.Core_cw5n1h2txyewy/StartMenu/Assets/FileIcons/32/contact.scale-400.png",
+      "sha256": "f1bb9b817e72e945745b97a49c6dafdecb41a39e54c3ab4083d7cfcfc9a8d282"
+    },
+    "icons/mimetypes/x-office-contact.svg": {
       "source": "png:SystemApps/MicrosoftWindows.Client.Core_cw5n1h2txyewy/StartMenu/Assets/FileIcons/32/contact.scale-400.png",
       "sha256": "f1bb9b817e72e945745b97a49c6dafdecb41a39e54c3ab4083d7cfcfc9a8d282"
     },
@@ -6819,6 +7003,14 @@
       "source": "i:68",
       "sha256": "6c34eab3a1b620f38e625fb55e6c1cc796b9e69506b6e5a932918a722772218b"
     },
+    "icons/mimetypes/text-x-shellscript.svg": {
+      "source": "i:68",
+      "sha256": "6c34eab3a1b620f38e625fb55e6c1cc796b9e69506b6e5a932918a722772218b"
+    },
+    "icons/mimetypes/application-x-executable-script.svg": {
+      "source": "i:68",
+      "sha256": "6c34eab3a1b620f38e625fb55e6c1cc796b9e69506b6e5a932918a722772218b"
+    },
     "icons/devices/scanner.svg": {
       "source": "i:95",
       "sha256": "4e7a95dac18620564cd77e7220dd32cb7d817c0e3c96d8a4706f1a956b1dc47d"
@@ -6895,6 +7087,14 @@
       "source": "e8a9",
       "sha256": "c299251f772bd0e8a21694f68d6f6993d9f71a36060d498f9c5f8763c18bcda1"
     },
+    "icons/actions/view-list-icons.svg": {
+      "source": "e8a9",
+      "sha256": "c299251f772bd0e8a21694f68d6f6993d9f71a36060d498f9c5f8763c18bcda1"
+    },
+    "icons/actions/view-list-icons-symbolic.svg": {
+      "source": "e8a9",
+      "sha256": "c299251f772bd0e8a21694f68d6f6993d9f71a36060d498f9c5f8763c18bcda1"
+    },
     "icons/apps/preferences-system-session-services-symbolic.svg": {
       "source": "e912",
       "sha256": "5715479ce0f6095f7e17888ef0b1b5c30baa984616ea7e3924affaa629e34b1f"
@@ -6928,6 +7128,14 @@
       "sha256": "fda4bd0ac93cb0ac304cfe4381a5cc9dea840531a54b01fea87fab7920247bc7"
     },
     "icons/apps/map-globe-symbolic.svg": {
+      "source": "e909",
+      "sha256": "5c6d7078c1b7c187471892b243c30fd220289e5ccc48cfcb7f6c082e0e95588d"
+    },
+    "icons/apps/preferences-online-accounts-symbolic.svg": {
+      "source": "e909",
+      "sha256": "5c6d7078c1b7c187471892b243c30fd220289e5ccc48cfcb7f6c082e0e95588d"
+    },
+    "icons/categories/preferences-online-accounts-symbolic.svg": {
       "source": "e909",
       "sha256": "5c6d7078c1b7c187471892b243c30fd220289e5ccc48cfcb7f6c082e0e95588d"
     },
@@ -7059,14 +7267,6 @@
       "source": "f012",
       "sha256": "d804a52fafb45acf6732cd2b2e2f5513e47c2a1ec418e1c8340cc45673ed9bf1"
     },
-    "icons/actions/archive-extract.svg": {
-      "source": "f012",
-      "sha256": "d804a52fafb45acf6732cd2b2e2f5513e47c2a1ec418e1c8340cc45673ed9bf1"
-    },
-    "icons/actions/archive-extract-symbolic.svg": {
-      "source": "f012",
-      "sha256": "d804a52fafb45acf6732cd2b2e2f5513e47c2a1ec418e1c8340cc45673ed9bf1"
-    },
     "icons/actions/media-seek-backward.svg": {
       "source": "eb9e",
       "sha256": "1ef625d007a22728ed919cbc06e091bb1f559ace93f9833b6fc083c6b34c6a21"
@@ -7091,35 +7291,11 @@
       "source": "e7c8",
       "sha256": "745c004a634e4c86fe3c5772e7056708de4653c299b4505e4635dab029db53c3"
     },
-    "icons/actions/object-rotate-left.svg": {
-      "source": "e7ad",
-      "sha256": "3c7a800d5b766d79b55166ba5d9f83a51f807cffe3a40a08890fbb58751e4f0d"
-    },
-    "icons/actions/object-rotate-left-symbolic.svg": {
-      "source": "e7ad",
-      "sha256": "3c7a800d5b766d79b55166ba5d9f83a51f807cffe3a40a08890fbb58751e4f0d"
-    },
     "icons/actions/object-rotate-right.svg": {
       "source": "e7ad",
       "sha256": "3c7a800d5b766d79b55166ba5d9f83a51f807cffe3a40a08890fbb58751e4f0d"
     },
     "icons/actions/object-rotate-right-symbolic.svg": {
-      "source": "e7ad",
-      "sha256": "3c7a800d5b766d79b55166ba5d9f83a51f807cffe3a40a08890fbb58751e4f0d"
-    },
-    "icons/actions/object-flip-horizontal.svg": {
-      "source": "e7ad",
-      "sha256": "3c7a800d5b766d79b55166ba5d9f83a51f807cffe3a40a08890fbb58751e4f0d"
-    },
-    "icons/actions/object-flip-horizontal-symbolic.svg": {
-      "source": "e7ad",
-      "sha256": "3c7a800d5b766d79b55166ba5d9f83a51f807cffe3a40a08890fbb58751e4f0d"
-    },
-    "icons/actions/object-flip-vertical.svg": {
-      "source": "e7ad",
-      "sha256": "3c7a800d5b766d79b55166ba5d9f83a51f807cffe3a40a08890fbb58751e4f0d"
-    },
-    "icons/actions/object-flip-vertical-symbolic.svg": {
       "source": "e7ad",
       "sha256": "3c7a800d5b766d79b55166ba5d9f83a51f807cffe3a40a08890fbb58751e4f0d"
     },
@@ -7339,6 +7515,14 @@
       "source": "e777",
       "sha256": "29e0f6e00cf35e7c5139af7a8c18fccd0b38f60960b19a6dc83ff382923ec82e"
     },
+    "icons/actions/object-rotate-left.svg": {
+      "source": "e777",
+      "sha256": "29e0f6e00cf35e7c5139af7a8c18fccd0b38f60960b19a6dc83ff382923ec82e"
+    },
+    "icons/actions/object-rotate-left-symbolic.svg": {
+      "source": "e777",
+      "sha256": "29e0f6e00cf35e7c5139af7a8c18fccd0b38f60960b19a6dc83ff382923ec82e"
+    },
     "icons/actions/folder-stash.svg": {
       "source": "e7b8",
       "sha256": "3c795edf84c80d3a227968c7ee6ff3c4068f81c95892630988323ee62a459643"
@@ -7360,22 +7544,6 @@
       "sha256": "e3685e16272cfb87c18b646e051f48e3b79054399f9ebbcd46280da9a4e50fd8"
     },
     "icons/actions/zoom-fit-page-symbolic.svg": {
-      "source": "e9a6",
-      "sha256": "e3685e16272cfb87c18b646e051f48e3b79054399f9ebbcd46280da9a4e50fd8"
-    },
-    "icons/actions/zoom-fit-width.svg": {
-      "source": "e9a6",
-      "sha256": "e3685e16272cfb87c18b646e051f48e3b79054399f9ebbcd46280da9a4e50fd8"
-    },
-    "icons/actions/zoom-fit-width-symbolic.svg": {
-      "source": "e9a6",
-      "sha256": "e3685e16272cfb87c18b646e051f48e3b79054399f9ebbcd46280da9a4e50fd8"
-    },
-    "icons/actions/zoom-fit-height.svg": {
-      "source": "e9a6",
-      "sha256": "e3685e16272cfb87c18b646e051f48e3b79054399f9ebbcd46280da9a4e50fd8"
-    },
-    "icons/actions/zoom-fit-height-symbolic.svg": {
       "source": "e9a6",
       "sha256": "e3685e16272cfb87c18b646e051f48e3b79054399f9ebbcd46280da9a4e50fd8"
     },
@@ -7416,6 +7584,22 @@
       "sha256": "717345547c20c41658078e50b49244b4b363185a2c8118708cd6070c4b0d2c1f"
     },
     "icons/actions/document-multiple-symbolic.svg": {
+      "source": "f571",
+      "sha256": "717345547c20c41658078e50b49244b4b363185a2c8118708cd6070c4b0d2c1f"
+    },
+    "icons/actions/tab-duplicate.svg": {
+      "source": "f571",
+      "sha256": "717345547c20c41658078e50b49244b4b363185a2c8118708cd6070c4b0d2c1f"
+    },
+    "icons/actions/tab-duplicate-symbolic.svg": {
+      "source": "f571",
+      "sha256": "717345547c20c41658078e50b49244b4b363185a2c8118708cd6070c4b0d2c1f"
+    },
+    "icons/actions/edit-duplicate.svg": {
+      "source": "f571",
+      "sha256": "717345547c20c41658078e50b49244b4b363185a2c8118708cd6070c4b0d2c1f"
+    },
+    "icons/actions/edit-duplicate-symbolic.svg": {
       "source": "f571",
       "sha256": "717345547c20c41658078e50b49244b4b363185a2c8118708cd6070c4b0d2c1f"
     },
@@ -7475,6 +7659,14 @@
       "source": "e945",
       "sha256": "ea5e261696a352e4bf64e6381cc0fb47b08af480e244df383623fede33d895c2"
     },
+    "icons/apps/preferences-desktop-thunderbolt-symbolic.svg": {
+      "source": "e945",
+      "sha256": "ea5e261696a352e4bf64e6381cc0fb47b08af480e244df383623fede33d895c2"
+    },
+    "icons/categories/preferences-desktop-thunderbolt-symbolic.svg": {
+      "source": "e945",
+      "sha256": "ea5e261696a352e4bf64e6381cc0fb47b08af480e244df383623fede33d895c2"
+    },
     "icons/actions/transform-crop.svg": {
       "source": "e7a8",
       "sha256": "798b7ae86d8db730ed30623632a880d3e7c4153c056a9afad06a678aac7d6cdd"
@@ -7506,6 +7698,278 @@
     "icons/devices/drive-removable-media-usb-pendrive.svg": {
       "source": "ddo:2526",
       "sha256": "be0b949e42748cc14479315a997efd0f482d6a3e2253ebf26631d53d488ac8d9"
+    },
+    "icons/devices/input-keyboard-virtual-symbolic.svg": {
+      "source": "e961",
+      "sha256": "0d889c5c8ae96c7eb2ce6b104df726499510f50ac424d1b8ac80f3f9e4687667"
+    },
+    "icons/status/input-keyboard-virtual-on.svg": {
+      "source": "e961",
+      "sha256": "0d889c5c8ae96c7eb2ce6b104df726499510f50ac424d1b8ac80f3f9e4687667"
+    },
+    "icons/status/input-keyboard-virtual-on-symbolic.svg": {
+      "source": "e961",
+      "sha256": "0d889c5c8ae96c7eb2ce6b104df726499510f50ac424d1b8ac80f3f9e4687667"
+    },
+    "icons/apps/input-keyboard-virtual-symbolic.svg": {
+      "source": "e961",
+      "sha256": "0d889c5c8ae96c7eb2ce6b104df726499510f50ac424d1b8ac80f3f9e4687667"
+    },
+    "icons/status/input-keyboard-virtual-show-symbolic.svg": {
+      "source": "e961",
+      "sha256": "0d889c5c8ae96c7eb2ce6b104df726499510f50ac424d1b8ac80f3f9e4687667"
+    },
+    "icons/actions/input-keyboard-virtual-show-symbolic.svg": {
+      "source": "e961",
+      "sha256": "0d889c5c8ae96c7eb2ce6b104df726499510f50ac424d1b8ac80f3f9e4687667"
+    },
+    "icons/actions/edit-clear-history.svg": {
+      "source": "ea99",
+      "sha256": "faf6687e6209e3b2d366a5a48cfd4517c79a2bd2f3a36bfec6b1e6d6f9bd6b11"
+    },
+    "icons/actions/edit-clear-history-symbolic.svg": {
+      "source": "ea99",
+      "sha256": "faf6687e6209e3b2d366a5a48cfd4517c79a2bd2f3a36bfec6b1e6d6f9bd6b11"
+    },
+    "icons/actions/edit-clear-all.svg": {
+      "source": "ea99",
+      "sha256": "faf6687e6209e3b2d366a5a48cfd4517c79a2bd2f3a36bfec6b1e6d6f9bd6b11"
+    },
+    "icons/actions/edit-clear-all-symbolic.svg": {
+      "source": "ea99",
+      "sha256": "faf6687e6209e3b2d366a5a48cfd4517c79a2bd2f3a36bfec6b1e6d6f9bd6b11"
+    },
+    "icons/actions/wm-clear-recent-symbolic.svg": {
+      "source": "f618",
+      "sha256": "8f1d6ecfc61a32b32b96212161b5b8ae5a6b00955f8a420ca08c59e59edd4d3e"
+    },
+    "icons/actions/wm-forget-item-symbolic.svg": {
+      "source": "ecc9",
+      "sha256": "289f1d9aea87379c4f503de19d737f63b145b00266190453ff0f4ddaea2658ad"
+    },
+    "icons/actions/wm-add-desktop-symbolic.svg": {
+      "source": "e70c",
+      "sha256": "5856959fa10e9943e8787330eb5b7d80e6408f5169a718c5bfcb2e9c7b502730"
+    },
+    "icons/apps/preferences-system-splash-symbolic.svg": {
+      "source": "e70c",
+      "sha256": "5856959fa10e9943e8787330eb5b7d80e6408f5169a718c5bfcb2e9c7b502730"
+    },
+    "icons/categories/preferences-system-splash-symbolic.svg": {
+      "source": "e70c",
+      "sha256": "5856959fa10e9943e8787330eb5b7d80e6408f5169a718c5bfcb2e9c7b502730"
+    },
+    "icons/apps/preferences-desktop-locale-symbolic.svg": {
+      "source": "f2b7",
+      "sha256": "b83035e58449d971b55568f188e31557bd5540d8e428731feed8c2ff6cf29a09"
+    },
+    "icons/categories/preferences-desktop-locale-symbolic.svg": {
+      "source": "f2b7",
+      "sha256": "b83035e58449d971b55568f188e31557bd5540d8e428731feed8c2ff6cf29a09"
+    },
+    "icons/actions/preferences-desktop-locale-symbolic.svg": {
+      "source": "f2b7",
+      "sha256": "b83035e58449d971b55568f188e31557bd5540d8e428731feed8c2ff6cf29a09"
+    },
+    "icons/actions/view-list-details.svg": {
+      "source": "e8a4",
+      "sha256": "9300bfbb66f822cc7d6985b903d6eb3f9c1855abef6f23b445a25aac774c6a3b"
+    },
+    "icons/actions/view-list-details-symbolic.svg": {
+      "source": "e8a4",
+      "sha256": "9300bfbb66f822cc7d6985b903d6eb3f9c1855abef6f23b445a25aac774c6a3b"
+    },
+    "icons/actions/view-list-tree.svg": {
+      "source": "f168",
+      "sha256": "c6df29bde23061711436b5f5d125ca62704b687c901da9d83f304a3cc6a04706"
+    },
+    "icons/actions/view-list-tree-symbolic.svg": {
+      "source": "f168",
+      "sha256": "c6df29bde23061711436b5f5d125ca62704b687c901da9d83f304a3cc6a04706"
+    },
+    "icons/actions/view-choose.svg": {
+      "source": "e9e9",
+      "sha256": "a6c6faf347bc935e6dee7ad5d4cfdd0f93a265a7fa26c6860b023cce43631703"
+    },
+    "icons/actions/view-choose-symbolic.svg": {
+      "source": "e9e9",
+      "sha256": "a6c6faf347bc935e6dee7ad5d4cfdd0f93a265a7fa26c6860b023cce43631703"
+    },
+    "icons/actions/edit-select-invert.svg": {
+      "source": "ea48",
+      "sha256": "db179998be20bc82d0f17bb637491a6e35aa071d834a5462a40cdd1e88432151"
+    },
+    "icons/actions/edit-select-invert-symbolic.svg": {
+      "source": "ea48",
+      "sha256": "db179998be20bc82d0f17bb637491a6e35aa071d834a5462a40cdd1e88432151"
+    },
+    "icons/actions/edit-select-none.svg": {
+      "source": "e8e6",
+      "sha256": "2cc2a05d27b29a0c9db2697ccfb8d747676d51b9c16d4930f969805c55e8ab3d"
+    },
+    "icons/actions/edit-select-none-symbolic.svg": {
+      "source": "e8e6",
+      "sha256": "2cc2a05d27b29a0c9db2697ccfb8d747676d51b9c16d4930f969805c55e8ab3d"
+    },
+    "icons/actions/document-save-all.svg": {
+      "source": "ea35",
+      "sha256": "5a72c14673759f348ebb354e64e7d0aacaa026a7403fd98a2d68dd66329c68c7"
+    },
+    "icons/actions/document-save-all-symbolic.svg": {
+      "source": "ea35",
+      "sha256": "5a72c14673759f348ebb354e64e7d0aacaa026a7403fd98a2d68dd66329c68c7"
+    },
+    "icons/actions/edit-copy-path.svg": {
+      "source": "e62f",
+      "sha256": "addaa955d25702db9af17f893b8ad4fb4f4f6f385425e2b292aeef56d4b245bd"
+    },
+    "icons/actions/edit-copy-path-symbolic.svg": {
+      "source": "e62f",
+      "sha256": "addaa955d25702db9af17f893b8ad4fb4f4f6f385425e2b292aeef56d4b245bd"
+    },
+    "icons/actions/edit-find-replace.svg": {
+      "source": "e62a",
+      "sha256": "40dea9506848624cd17ee98d7ca7aa84ed62501abacb8f03d687575cf90a4ad3"
+    },
+    "icons/actions/edit-find-replace-symbolic.svg": {
+      "source": "e62a",
+      "sha256": "40dea9506848624cd17ee98d7ca7aa84ed62501abacb8f03d687575cf90a4ad3"
+    },
+    "icons/actions/archive-extract.svg": {
+      "source": "e8de",
+      "sha256": "7ff823e4083ecc174d750eb7e078a7a014dca7acee34cb63aff795616abcb9aa"
+    },
+    "icons/actions/archive-extract-symbolic.svg": {
+      "source": "e8de",
+      "sha256": "7ff823e4083ecc174d750eb7e078a7a014dca7acee34cb63aff795616abcb9aa"
+    },
+    "icons/actions/zoom-original.svg": {
+      "source": "e71e",
+      "sha256": "35e7e91cb4be24c561e76ae8ee988dff2c920c4d2021b4092c1c08110e88fe76"
+    },
+    "icons/actions/zoom-original-symbolic.svg": {
+      "source": "e71e",
+      "sha256": "35e7e91cb4be24c561e76ae8ee988dff2c920c4d2021b4092c1c08110e88fe76"
+    },
+    "icons/actions/zoom-fit-width.svg": {
+      "source": "e799",
+      "sha256": "8ec5e3654d69dc31a382158022d87b09df20dd35466e93c2d8861c610b42f1e6"
+    },
+    "icons/actions/zoom-fit-width-symbolic.svg": {
+      "source": "e799",
+      "sha256": "8ec5e3654d69dc31a382158022d87b09df20dd35466e93c2d8861c610b42f1e6"
+    },
+    "icons/actions/zoom-fit-height.svg": {
+      "source": "e9e3",
+      "sha256": "ce432c847c6b57867fad4faa9d2bcae52b8d9850fc10bf2e151032bd8d32656a"
+    },
+    "icons/actions/zoom-fit-height-symbolic.svg": {
+      "source": "e9e3",
+      "sha256": "ce432c847c6b57867fad4faa9d2bcae52b8d9850fc10bf2e151032bd8d32656a"
+    },
+    "icons/actions/object-flip-vertical.svg": {
+      "source": "e174",
+      "sha256": "c24dbd7072e2edca196b20237c64f9e1f72a0fa3b4edd1e62c118b730984c8a3"
+    },
+    "icons/actions/object-flip-vertical-symbolic.svg": {
+      "source": "e174",
+      "sha256": "c24dbd7072e2edca196b20237c64f9e1f72a0fa3b4edd1e62c118b730984c8a3"
+    },
+    "icons/actions/document-import.svg": {
+      "source": "ea52",
+      "sha256": "dfeb43db7679c9d3b265bc097c3651d19df3bd9d94a4fb633d38cbff54a50a62"
+    },
+    "icons/actions/document-import-symbolic.svg": {
+      "source": "ea52",
+      "sha256": "dfeb43db7679c9d3b265bc097c3651d19df3bd9d94a4fb633d38cbff54a50a62"
+    },
+    "icons/actions/document-export.svg": {
+      "source": "ede1",
+      "sha256": "c100d64e08d2ad99990f31e8898860a105568d81c634e2c1722be7e8a7f2fbe4"
+    },
+    "icons/actions/document-export-symbolic.svg": {
+      "source": "ede1",
+      "sha256": "c100d64e08d2ad99990f31e8898860a105568d81c634e2c1722be7e8a7f2fbe4"
+    },
+    "icons/actions/go-top.svg": {
+      "source": "e11c",
+      "sha256": "34cd64f984ea09a16b7bf4c2fb2a2f4b905121821c7ea06119c70f5059bd6dc7"
+    },
+    "icons/actions/go-top-symbolic.svg": {
+      "source": "e11c",
+      "sha256": "34cd64f984ea09a16b7bf4c2fb2a2f4b905121821c7ea06119c70f5059bd6dc7"
+    },
+    "icons/actions/go-bottom.svg": {
+      "source": "e1fd",
+      "sha256": "fbb0408df0847b582f89bd0660a16846155a03c0c2ea35eb4fdab6c46c82755e"
+    },
+    "icons/actions/go-bottom-symbolic.svg": {
+      "source": "e1fd",
+      "sha256": "fbb0408df0847b582f89bd0660a16846155a03c0c2ea35eb4fdab6c46c82755e"
+    },
+    "icons/apps/preferences-system-tabbox-symbolic.svg": {
+      "source": "ee50",
+      "sha256": "709e186d67696c51cc13695d3baa5d18b62f5d288a4798fda46fa5a6a6bd34fc"
+    },
+    "icons/categories/preferences-system-tabbox-symbolic.svg": {
+      "source": "ee50",
+      "sha256": "709e186d67696c51cc13695d3baa5d18b62f5d288a4798fda46fa5a6a6bd34fc"
+    },
+    "icons/apps/preferences-desktop-font-installer-symbolic.svg": {
+      "source": "e8e9",
+      "sha256": "bca35ac3eab4231fb32736d03ac0de56f4cb8382b00e9f2b6e49f72fe938739b"
+    },
+    "icons/categories/preferences-desktop-font-installer-symbolic.svg": {
+      "source": "e8e9",
+      "sha256": "bca35ac3eab4231fb32736d03ac0de56f4cb8382b00e9f2b6e49f72fe938739b"
+    },
+    "icons/devices/media-optical-audio-symbolic.svg": {
+      "source": "e958",
+      "sha256": "b210a92436e1bf1acd8bc639d48c22f0edbc416e257b458202df9499d060632d"
+    },
+    "icons/apps/media-optical-audio-symbolic.svg": {
+      "source": "e958",
+      "sha256": "b210a92436e1bf1acd8bc639d48c22f0edbc416e257b458202df9499d060632d"
+    },
+    "icons/actions/wm-contrast-symbolic.svg": {
+      "source": "e7a1",
+      "sha256": "2094d2233bd2a6ae4c4321000581d488145700c7fca8151bbf661d28d7bb500c"
+    },
+    "icons/actions/wm-inprivate-symbolic.svg": {
+      "source": "f552",
+      "sha256": "1111fc448c95962876ad1b3e00bd650c9a285a53798b425c51a3cbeb50a1832a"
+    },
+    "icons/actions/document-scan.svg": {
+      "source": "e2f6",
+      "sha256": "274a2fde8a36692a1aad10001ea0a6ce1391182b2f152f1e8384c122ea4aca67"
+    },
+    "icons/actions/document-scan-symbolic.svg": {
+      "source": "e2f6",
+      "sha256": "274a2fde8a36692a1aad10001ea0a6ce1391182b2f152f1e8384c122ea4aca67"
+    },
+    "icons/actions/edit-image.svg": {
+      "source": "e158",
+      "sha256": "ab5dd5a41504c19cdf9c7c00d3c51c967e31f2b291077abe5c97830589a51724"
+    },
+    "icons/actions/edit-image-symbolic.svg": {
+      "source": "e158",
+      "sha256": "ab5dd5a41504c19cdf9c7c00d3c51c967e31f2b291077abe5c97830589a51724"
+    },
+    "icons/status/security-low.svg": {
+      "source": "e730",
+      "sha256": "27223146441ed60bbc4157f08bd2a87cfb3162765531f178765e722191536252"
+    },
+    "icons/status/security-low-symbolic.svg": {
+      "source": "e730",
+      "sha256": "27223146441ed60bbc4157f08bd2a87cfb3162765531f178765e722191536252"
+    },
+    "icons/actions/security-low.svg": {
+      "source": "e730",
+      "sha256": "27223146441ed60bbc4157f08bd2a87cfb3162765531f178765e722191536252"
+    },
+    "icons/actions/security-low-symbolic.svg": {
+      "source": "e730",
+      "sha256": "27223146441ed60bbc4157f08bd2a87cfb3162765531f178765e722191536252"
     },
     "icons-light/apps/plasmadiscover.svg": {
       "source": "png:@root/Program Files/WindowsApps/Microsoft.WindowsStore_22604.1400.0.0_x64__8wekyb3d8bbwe/Assets/AppTiles/StoreAppList.targetsize-256_altform-lightunplated.png",
@@ -8392,7 +8856,7 @@
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     }
   },
-  "icon_names": 1762,
+  "icon_names": 1878,
   "icon_light_names": 17,
   "font_files": 21,
   "wallpaper_images": 22,
@@ -11398,6 +11862,6 @@
       ]
     }
   },
-  "mapping_sha256": "de867965bfb2da26d447ad5e32e0363882afc21e4378e7de1f9d06270c342dfa",
+  "mapping_sha256": "b6a36c0569eacc588e713a22c65bde42ffb99c9f36aa3b8f34b74dd10e69844a",
   "importer_sha256": "c9dbaef3f58c302857e7a51d6d5dd3f7d3a81db734b4c54945fdc737d3852e86"
 }

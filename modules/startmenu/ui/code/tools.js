@@ -400,25 +400,251 @@ function createFavoriteActions(i18n, favoriteModel, favoriteId) {
     }];
 }
 
+const kcmPluginRoles = Object.freeze({
+    "kcm_about-distro": "dialog-information-symbolic",
+    "kcm_access": "preferences-desktop-accessibility-symbolic",
+    "kcm_activities": "preferences-desktop-activities-symbolic",
+    "kcm_animations": "preferences-desktop-animations-symbolic",
+    "kcm_app-permissions": "preferences-security-symbolic",
+    "kcm_audiocd": "media-optical-audio-symbolic",
+    "kcm_autostart": "system-run-symbolic",
+    "kcm_baloofile": "preferences-desktop-baloo-symbolic",
+    "kcm_bluetooth": "preferences-system-bluetooth-symbolic",
+    "kcm_bolt": "preferences-desktop-thunderbolt-symbolic",
+    "kcm_breezedecoration": "preferences-system-windows-symbolic",
+    "kcm_cddb": "media-optical-audio-symbolic",
+    "kcm_cellular_network": "smartphone-symbolic",
+    "kcm_clock": "preferences-system-time-symbolic",
+    "kcm_colord": "preferences-desktop-color-symbolic",
+    "kcm_colors": "preferences-desktop-color-symbolic",
+    "kcm_componentchooser": "preferences-desktop-default-applications-symbolic",
+    "kcm_cursortheme": "preferences-desktop-cursors-symbolic",
+    "kcm_desktoppaths": "system-file-manager-symbolic",
+    "kcm_desktoptheme": "plasma-symbolic",
+    "kcm_disks": "preferences-smart-status-symbolic",
+    "kcm_energyinfo": "preferences-system-power-management-symbolic",
+    "kcm_feedback": "preferences-desktop-feedback-symbolic",
+    "kcm_filetypes": "preferences-desktop-filetype-association-symbolic",
+    "kcm_fontinst": "preferences-desktop-font-installer-symbolic",
+    "kcm_fonts": "preferences-desktop-font-symbolic",
+    "kcm_gamecontroller": "preferences-desktop-gaming-symbolic",
+    "kcm_icons": "preferences-desktop-icons-symbolic",
+    "kcm_kaccounts": "preferences-online-accounts-symbolic",
+    "kcm_kamera": "camera-photo-symbolic",
+    "kcm_kded": "preferences-system-session-services-symbolic",
+    "kcm_keyboard": "preferences-desktop-keyboard-symbolic",
+    "kcm_keys": "preferences-desktop-keyboard-shortcut-symbolic",
+    "kcm_krdpserver": "preferences-system-network-remote-symbolic",
+    "kcm_krunnersettings": "plasma-search-symbolic",
+    "kcm_kscreen": "preferences-desktop-display-randr-symbolic",
+    "kcm_kwin_effects": "preferences-desktop-effects-symbolic",
+    "kcm_kwin_scripts": "preferences-system-windows-actions-symbolic",
+    "kcm_kwin_virtualdesktops": "preferences-desktop-virtual-symbolic",
+    "kcm_kwindecoration": "window-symbolic",
+    "kcm_kwinoptions": "preferences-system-windows-actions-symbolic",
+    "kcm_kwinrules": "preferences-system-windows-actions-symbolic",
+    "kcm_kwintabbox": "preferences-system-tabbox-symbolic",
+    "kcm_kwinxwayland": "window-symbolic",
+    "kcm_landingpage": "preferences-desktop-symbolic",
+    "kcm_lookandfeel": "preferences-desktop-theme-global-symbolic",
+    "kcm_memory": "memory-symbolic",
+    "kcm_mobile_hotspot": "network-wireless-hotspot-symbolic",
+    "kcm_mobile_power": "preferences-system-power-management-symbolic",
+    "kcm_mobile_wifi": "network-wireless-symbolic",
+    "kcm_mobile_wired": "network-wired-symbolic",
+    "kcm_mouse": "preferences-desktop-mouse-symbolic",
+    "kcm_netpref": "preferences-system-network-connection-symbolic",
+    "kcm_networkmanagement": "preferences-system-network-symbolic",
+    "kcm_nightlight": "wm-night-light-symbolic",
+    "kcm_nighttime": "lighttable-symbolic",
+    "kcm_notifications": "preferences-desktop-notification-bell-symbolic",
+    "kcm_pci": "hwinfo-symbolic",
+    "kcm_plasmakeyboard": "input-keyboard-virtual-symbolic",
+    "kcm_plasmalogin": "preferences-system-login-symbolic",
+    "kcm_plasmasearch": "plasma-search-symbolic",
+    "kcm_powerdevilprofilesconfig": "preferences-system-power-management-symbolic",
+    "kcm_printer_manager": "preferences-devices-printer-symbolic",
+    "kcm_proxy": "preferences-system-network-proxy-symbolic",
+    "kcm_pulseaudio": "preferences-desktop-sound-symbolic",
+    "kcm_push_notifications": "network-connect-symbolic",
+    "kcm_qtquicksettings": "preferences-desktop-effects-symbolic",
+    "kcm_recentfiles": "document-open-recent-symbolic",
+    "kcm_regionandlang": "preferences-desktop-locale-symbolic",
+    "kcm_samba": "preferences-system-network-sharing-symbolic",
+    "kcm_screenlocker": "preferences-desktop-user-password-symbolic",
+    "kcm_sddm": "preferences-system-login-symbolic",
+    "kcm_smserver": "system-log-out-symbolic",
+    "kcm_solid_actions": "drive-removable-media-symbolic",
+    "kcm_soundtheme": "wm-start-music-symbolic",
+    "kcm_spellchecking": "tools-check-spelling-symbolic",
+    "kcm_splashscreen": "preferences-system-splash-symbolic",
+    "kcm_style": "preferences-desktop-default-applications-symbolic",
+    "kcm_tablet": "preferences-desktop-tablet-symbolic",
+    "kcm_touchpad": "preferences-desktop-touchpad-symbolic",
+    "kcm_touchscreen": "preferences-desktop-touchscreen-symbolic",
+    "kcm_trash": "user-trash-symbolic",
+    "kcm_updates": "system-software-update-symbolic",
+    "kcm_usb": "drive-removable-media-usb-pendrive-symbolic",
+    "kcm_users": "preferences-system-users-symbolic",
+    "kcm_vaapi": "video-display-symbolic",
+    "kcm_virtualkeyboard": "input-keyboard-virtual-symbolic",
+    "kcm_vulkan": "video-display-symbolic",
+    "kcm_wallpaper": "preferences-desktop-wallpaper-symbolic",
+    "kcm_wayland": "window-symbolic",
+    "kcm_webshortcuts": "preferences-web-browser-shortcuts-symbolic",
+    "kcm_workspace": "preferences-desktop-symbolic"
+});
+
+function kcmPluginIdFromUrl(value) {
+    const raw = String(value || "").trim().replace(/[?#].*$/, "");
+    if (!raw)
+        return "";
+    if (/^systemsettings:\/*/i.test(raw)) {
+        const seg = raw.replace(/^systemsettings:\/*/i, "").split("/").filter(Boolean).pop() || "";
+        return seg.replace(/\.desktop$/i, "").toLowerCase();
+    }
+    const id = desktopIdFromApplicationUrl(raw);
+    return /^kcm_[a-z0-9_.-]+$/i.test(id) ? id.toLowerCase() : "";
+}
+
+function kcmPluginIconRole(pluginId) {
+    const key = String(pluginId || "").trim().replace(/\.desktop$/i, "").toLowerCase();
+    if (!key)
+        return "";
+    if (Object.prototype.hasOwnProperty.call(kcmPluginRoles, key))
+        return kcmPluginRoles[key];
+    return /^kcm_/.test(key) ? "preferences-system-symbolic" : "";
+}
+
+function searchResultGlyphRole(entry) {
+    if (!entry)
+        return "";
+    const kcmId = kcmPluginIdFromUrl(entry.url) || kcmPluginIdFromUrl(entry.favoriteId);
+    if (kcmId)
+        return kcmPluginIconRole(kcmId);
+    return "";
+}
+
 // Map Kicker/Start context-menu action identities and known KCM jump-list
 // icon names to imported Windows 11 Segoe Fluent native glyph roles.
-function jumpListFallbackIconRole(text) {
+function jumpListFallbackIconRole(text, actionKey) {
     const label = String(text || "").replace(/&/g, "").trim().toLowerCase();
-    if (!label)
+    const key = String(actionKey || "").trim().toLowerCase();
+    const combined = key ? (key + " " + label) : label;
+    if (!combined)
         return "window-new-symbolic";
-    if (/(profile|account|配置文件|配置方案|个人资料|账户|账号|プロファイル|프로필)/.test(label))
+    if (/(private|incognito|inprivate|隐私|隐身|无痕|プライベート|시크릿|priv[éea]|приват)/.test(combined))
+        return "wm-inprivate-symbolic";
+    if (/(\bcommunity\b|社区|社群|论坛)/.test(combined))
+        return "preferences-desktop-feedback-symbolic";
+    if (/(\bfriends?\b|好友|朋友)/.test(combined))
+        return "preferences-system-users-symbolic";
+    if (/(profile|account|配置文件|配置方案|个人资料|账户|账号|プロファイル|프로필)/.test(combined))
         return "user-identity-symbolic";
-    if (/(private|incognito|inprivate|隐私|无痕|プライベート|시크릿|priv[éea]|приват)/.test(label))
-        return "security-medium-symbolic";
-    if (/(\btab\b|new\s*tab|标签页|分页|タブ|탭)/.test(label))
+    if (/(record|screencast|录制|录像)/.test(combined)) {
+        if (/(rectangular|region|矩形|区域)/.test(combined))
+            return "media-record-symbolic";
+        if (/(window|窗口)/.test(combined))
+            return "preferences-desktop-animations-symbolic";
+        return "camera-video-symbolic";
+    }
+    if (/(rectangular|region|crop|矩形|区域)/.test(combined))
+        return "transform-crop-symbolic";
+    if (/(cursor|pointer|光标|指针)/.test(combined))
+        return "preferences-desktop-cursors-symbolic";
+    if (/(active\s*window|windowshot|活动窗口|当前窗口)/.test(combined))
+        return "window-symbolic";
+    if (/(entire\s*desktop|whole\s*desktop|fullscreenscreenshot|整个桌面|全桌面)/.test(combined))
+        return "view-fullscreen-symbolic";
+    if (/(fullscreen|full\s*screen|current\s*monitor|big\s*picture|当前显示器|大屏幕|全屏)/.test(combined))
+        return "video-display-symbolic";
+    if (/(screenshot|capture|截图|捕获|拍照)/.test(combined))
+        return "camera-photo-symbolic";
+    if (/(\bstore\b|\bshop\b|商店|商城)/.test(combined))
+        return "applications-all-symbolic";
+    if (/(\blibrary\b|游戏库|^库$|\s库$)/.test(combined))
+        return "preferences-desktop-gaming-symbolic";
+    if (/(\bservers?\b|服务器)/.test(combined))
+        return "network-wired-symbolic";
+    if (/(\bnews\b|新闻|资讯)/.test(combined))
+        return "view-list-details-symbolic";
+    if (/(\btab\b|new\s*tab|标签页|分页|タブ|탭)/.test(combined))
         return "tab-new-symbolic";
-    if (/(setting|preferenc|configure|设置|首选项)/.test(label))
+    if (/(setting|preferenc|configure|设置|首选项)/.test(combined))
         return "configure-symbolic";
+    if (/(update|更新)/.test(combined))
+        return "update-low-symbolic";
     return "window-new-symbolic";
 }
 
+function normalizeShellMenuIconRole(clean, actionText, storageId) {
+    if (storageId) {
+        const byKcm = kcmPluginIconRole(storageId);
+        if (byKcm)
+            return byKcm;
+    }
+    const label = String(actionText || "").replace(/&/g, "").trim().toLowerCase();
+    if (clean === "input-keyboard"
+            && /(屏幕键盘|虚拟键盘|触控键盘|on-screen\s*keyboard|virtual\s*keyboard|touch\s*keyboard|화면\s*키보드|スクリーン\s*キーボード|bildschirmtastatur|clavier\s*visuel|teclado\s*en\s*pantalla)/.test(label))
+        return "input-keyboard-virtual-symbolic";
+    if (clean === "preferences-system-time"
+            && /(最近文件|近期文件|recent\s*files)/.test(label))
+        return "document-open-recent-symbolic";
+    if (clean === "preferences-desktop-locale"
+            && /(renderer|qtquick|渲染)/.test(label))
+        return "preferences-desktop-effects-symbolic";
+    if (clean === "system-run"
+            && /(device\s*actions|设备操作)/.test(label))
+        return "drive-removable-media-symbolic";
+    if (clean === "krunner" || clean === "org.kde.krunner" || clean === "plasma-search" || clean === "baloo")
+        return "plasma-search-symbolic";
+    if (clean === "dolphin" || clean === "org.kde.dolphin" || clean === "system-file-manager")
+        return "system-file-manager-symbolic";
+    if (clean === "konsole" || clean === "org.kde.konsole" || clean === "yakuake" || clean === "org.kde.yakuake" || clean === "terminal" || clean === "utilities-terminal")
+        return "utilities-terminal-symbolic";
+    if (clean === "systemsettings" || clean === "org.kde.systemsettings" || clean === "preferences-system")
+        return "preferences-system-symbolic";
+    if (clean === "discover" || clean === "org.kde.discover" || clean === "plasmadiscover" || clean === "software-store" || clean === "system-software-install")
+        return "applications-all-symbolic";
+    if (clean === "plasma-systemmonitor" || clean === "org.kde.plasma-systemmonitor" || clean === "ksysguard" || clean === "utilities-system-monitor")
+        return "speedometer-symbolic";
+    if (clean === "gwenview" || clean === "org.kde.gwenview" || clean === "multimedia-photo-viewer" || clean === "accessories-image-viewer")
+        return "insert-image-symbolic";
+    if (clean === "preferences-desktop-theme-global")
+        return "preferences-desktop-theme-global-symbolic";
+    if (clean === "preferences-desktop-theme")
+        return "preferences-desktop-theme-symbolic";
+    if (clean === "preferences-desktop-plasma-theme")
+        return "plasma-symbolic";
+    if (clean === "preferences-desktop-theme-applications")
+        return "preferences-desktop-default-applications-symbolic";
+    if (clean === "preferences-desktop-theme-windowdecorations" || clean === "xorg" || clean === "wayland")
+        return "window-symbolic";
+    if (clean === "view-private" || clean === "view-private-symbolic")
+        return "wm-inprivate-symbolic";
+    if (clean === "preferences-system-power-management")
+        return "preferences-system-power-management-symbolic";
+    if (clean === "ktip" || clean === "dialog-information")
+        return "dialog-information-symbolic";
+    if (clean === "redshift-status-on")
+        return "wm-night-light-symbolic";
+    if (clean === "lighttable")
+        return "lighttable-symbolic";
+    if (clean === "emblem-music-symbolic" || clean === "emblem-music")
+        return "wm-start-music-symbolic";
+    if (clean === "update-low" || clean === "update-medium" || clean === "update-high" || clean === "update-none")
+        return "update-low-symbolic";
+    if (clean === "fcitx" || clean === "org.fcitx.fcitx5")
+        return "input-keyboard-symbolic";
+    if (clean === "bookmark-remove")
+        return "window-unpin-symbolic";
+    if (clean === "bookmark-new" || clean === "favorite")
+        return "window-pin-symbolic";
+    return clean;
+}
+
 function actionIconRole(action) {
-    if (!action || action.type === "separator")
+    if (!action || action.type === "separator" || action.type === "title")
         return "";
     if (action.checkable)
         return action.checked ? "emblem-ok-symbolic" : "";
@@ -431,14 +657,17 @@ function actionIconRole(action) {
     case "addToTaskManager":
         return "window-pin-symbolic";
     case "addToDesktop":
+        return "wm-add-desktop-symbolic";
     case "addToPanel":
-        return "list-add-symbolic";
+        return "window-symbolic";
     case "editApplication":
         return "document-edit-symbolic";
     case "manageApplication":
         return "edit-delete-symbolic";
     case "_kicker_forgetRecentDocuments":
+        return "wm-clear-recent-symbolic";
     case "forget":
+        return "wm-forget-item-symbolic";
     case "forgetAll":
         return "edit-clear-history-symbolic";
     case "_kicker_fileItem_openWith":
@@ -451,7 +680,7 @@ function actionIconRole(action) {
     case "new-tab":
         return "tab-new-symbolic";
     case "_kicker_fileItem_properties":
-        return "help-about-symbolic";
+        return "document-properties-symbolic";
     case "hideApplication":
         return "view-hidden-symbolic";
     case "unhideSiblingApplications":
@@ -468,40 +697,12 @@ function actionIconRole(action) {
             ? action.icon
             : (typeof action.iconName === "string" ? action.iconName : ""));
     if (!rawIcon) {
-        if (actionId === "_kicker_jumpListAction")
-            return jumpListFallbackIconRole(action.text);
+        if (actionId || (Array.isArray(action.subActions) && action.subActions.length > 0))
+            return jumpListFallbackIconRole(action.text, actionId);
         return "";
     }
     const clean = rawIcon.trim().replace(/\.svg$/i, "").replace(/^.*\//, "");
-    if (clean === "krunner" || clean === "org.kde.krunner" || clean === "plasma-search" || clean === "baloo")
-        return "plasma-search-symbolic";
-    if (clean === "dolphin" || clean === "org.kde.dolphin" || clean === "system-file-manager")
-        return "system-file-manager-symbolic";
-    if (clean === "konsole" || clean === "org.kde.konsole" || clean === "yakuake" || clean === "org.kde.yakuake" || clean === "terminal" || clean === "utilities-terminal")
-        return "utilities-terminal-symbolic";
-    if (clean === "systemsettings" || clean === "org.kde.systemsettings" || clean === "preferences-system")
-        return "preferences-system-symbolic";
-    if (clean === "discover" || clean === "org.kde.discover" || clean === "plasmadiscover" || clean === "software-store" || clean === "system-software-install")
-        return "applications-all-symbolic";
-    if (clean === "plasma-systemmonitor" || clean === "org.kde.plasma-systemmonitor" || clean === "ksysguard" || clean === "utilities-system-monitor")
-        return "speedometer-symbolic";
-    if (clean === "gwenview" || clean === "org.kde.gwenview" || clean === "multimedia-photo-viewer" || clean === "accessories-image-viewer")
-        return "insert-image-symbolic";
-    if (clean === "preferences-desktop-theme-global")
-        return "preferences-desktop-theme-symbolic";
-    if (clean === "preferences-system-power-management")
-        return "battery-symbolic";
-    if (clean === "ktip" || clean === "dialog-information")
-        return "help-about-symbolic";
-    if (clean === "redshift-status-on" || clean === "lighttable")
-        return "wm-night-light-symbolic";
-    if (clean === "fcitx")
-        return "input-keyboard-symbolic";
-    if (clean === "bookmark-remove")
-        return "window-unpin-symbolic";
-    if (clean === "bookmark-new" || clean === "favorite")
-        return "window-pin-symbolic";
-    return clean;
+    return normalizeShellMenuIconRole(clean, action.text, "");
 }
 
 function triggerAction(model, index, actionId, actionArgument) {
