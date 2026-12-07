@@ -273,7 +273,8 @@ void main(void)
     // Direct2D AcrylicBrush effect graph (21h1_themeresources.xbf / TaskbarResources.xbf):
     // 1. D2D1_BLEND_MODE_LUMINOSITY in perceptual sRGB;
     // 2. D2D1_COMPOSITE_MODE_SOURCE_OVER TintColor blend in perceptual sRGB;
-    // 3. Additive NoiseAsset_256X256_PNG monochrome grain (Opacity = 0.02).
+    // 3. SourceOver of NoiseAsset_256X256_PNG with opacity 0.02.
+    // Use procedural monochrome samples as the existing texture approximation.
     vec3 tintSrgb = clamp(u_acrylicTint.rgb, 0.0, 1.0);
     float bLum = d2dLuminance(backdropSrgb);
     float tLum = d2dLuminance(tintSrgb);
@@ -281,7 +282,8 @@ void main(void)
     vec3 lumSrgb = clipColor(backdropSrgb + (targetLum - bLum));
 
     vec3 compSrgb = mix(lumSrgb, tintSrgb, clamp(u_acrylicTint.a, 0.0, 1.0));
-    vec3 outSrgb = clamp(compSrgb + acrylicGrain(gl_FragCoord.xy) * (2.0 * u_acrylicParams.y), 0.0, 1.0);
+    float grain = acrylicGrain(gl_FragCoord.xy) + 0.5;
+    vec3 outSrgb = mix(compSrgb, vec3(grain), clamp(u_acrylicParams.y, 0.0, 1.0));
     vec3 targetLin = srgbToLinear(outSrgb);
 
     // When compositing beneath a surface that carries a non-zero base SVG fill (such as Dock

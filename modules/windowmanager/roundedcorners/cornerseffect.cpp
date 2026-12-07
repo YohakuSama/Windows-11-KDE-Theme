@@ -67,8 +67,10 @@ constexpr float kPlasmaTooltipRadiusDip = 4.0f;
 constexpr float kBorderThicknessDip = 1.0f;
 constexpr float kShadowSpreadDip = 12.0f;
 constexpr float kFramelessShadowOffsetYDip = 2.0f;
-constexpr float kActiveShadowPeakAlpha = 0.28f;
-constexpr float kInactiveShadowPeakAlpha = 0.16f;
+// Keep the compositor corner/frameless shadow aligned with the Aurorae generator.
+// These peaks are visual calibration values, not extracted DWM constants.
+constexpr float kActiveShadowPeakAlpha = 0.22f;
+constexpr float kInactiveShadowPeakAlpha = 0.12f;
 // Wider elevation shadow for menus; keep the normal-window and tooltip metrics.
 constexpr float kMenuShadowSpreadDip = 16.0f;
 constexpr float kMenuShadowOffsetYDip = 3.0f;
@@ -549,10 +551,12 @@ QImage computeTaskbarOverviewPreVeil(const QImage &blurredRgba,
             const float cR = lR + (tR - lR) * tintOpacity;
             const float cG = lG + (tG - lG) * tintOpacity;
             const float cB = lB + (tB - lB) * tintOpacity;
-            const float grain = acrylicGrainCpu(x, y) * (2.0f * noiseStrength);
-            const float oR = std::clamp(cR + grain, 0.0f, 1.0f);
-            const float oG = std::clamp(cG + grain, 0.0f, 1.0f);
-            const float oB = std::clamp(cB + grain, 0.0f, 1.0f);
+            // Match the WinUI AcrylicBrush noise OpacityEffect + SourceOver
+            // graph, not an additive, doubled-amplitude grain.
+            const float grain = acrylicGrainCpu(x, y) + 0.5f;
+            const float oR = std::clamp(cR + (grain - cR) * noiseStrength, 0.0f, 1.0f);
+            const float oG = std::clamp(cG + (grain - cG) * noiseStrength, 0.0f, 1.0f);
+            const float oB = std::clamp(cB + (grain - cB) * noiseStrength, 0.0f, 1.0f);
 
             const float preR = std::clamp((oR - veilAlpha * vR) * invOneMinusVeil, 0.0f, 1.0f);
             const float preG = std::clamp((oG - veilAlpha * vG) * invOneMinusVeil, 0.0f, 1.0f);
@@ -2988,17 +2992,18 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
             au.baseVeilColor = m_darkMode ? QColor(0x14, 0x14, 0x14) : QColor(0xF3, 0xF3, 0xF3);
             au.baseVeilOpacity = m_darkMode ? 0.55f : 0.50f;
         }
-        // Windows 11 26H2 transient Desktop Acrylic for top-level menus/tooltips (#2C2C2C / #FCFCFC
-        // elevated above #202020 / #F3F3F3 flyouts without saturated wallpaper bleed):
+        // Default menu brush: 26H2 CommonStyles resource evidence and WinUI's
+        // AcrylicBackgroundFillColorDefaultBrush / AcrylicInAppFillColorDefaultBrush.
+        // The shell base brush remains separate for Start, tray, notifications and Dock.
         if (m_darkMode) {
             au.tintColor = isMenuOrTip ? QColor(0x2C, 0x2C, 0x2C) : QColor(0x20, 0x20, 0x20);
-            au.tintOpacity = isMenuOrTip ? 0.65f : 0.50f;
+            au.tintOpacity = isMenuOrTip ? 0.15f : 0.50f;
             au.luminosityOpacity = 0.96f;
             au.noiseStrength = 0.020f;
         } else {
             au.tintColor = isMenuOrTip ? QColor(0xFC, 0xFC, 0xFC) : QColor(0xF3, 0xF3, 0xF3);
-            au.tintOpacity = isMenuOrTip ? 0.45f : 0.00f;
-            au.luminosityOpacity = 0.90f;
+            au.tintOpacity = 0.00f;
+            au.luminosityOpacity = isMenuOrTip ? 0.85f : 0.90f;
             au.noiseStrength = 0.020f;
         }
     }

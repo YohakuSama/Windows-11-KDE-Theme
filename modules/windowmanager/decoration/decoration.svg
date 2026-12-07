@@ -3,22 +3,22 @@
   <style id="current-color-scheme">.ColorScheme-Background { color: #202020; }</style>
   <defs>
     <linearGradient id="active-edge" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="12">
-      <stop offset="0" stop-color="#000000" stop-opacity="0"/><stop offset="0.55" stop-color="#000000" stop-opacity="0.084"/><stop offset="1" stop-color="#000000" stop-opacity="0.280"/>
+      <stop offset="0" stop-color="#000000" stop-opacity="0"/><stop offset="0.55" stop-color="#000000" stop-opacity="0.066"/><stop offset="1" stop-color="#000000" stop-opacity="0.220"/>
     </linearGradient>
     <radialGradient id="active-round" gradientUnits="userSpaceOnUse" cx="20" cy="20" r="20">
-      <stop offset="0.4" stop-color="#000000" stop-opacity="0.280"/><stop offset="0.67" stop-color="#000000" stop-opacity="0.084"/><stop offset="1" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="0.4" stop-color="#000000" stop-opacity="0.220"/><stop offset="0.67" stop-color="#000000" stop-opacity="0.066"/><stop offset="1" stop-color="#000000" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="active-square" gradientUnits="userSpaceOnUse" cx="12" cy="12" r="12">
-      <stop offset="0" stop-color="#000000" stop-opacity="0.280"/><stop offset="0.45" stop-color="#000000" stop-opacity="0.084"/><stop offset="1" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="0" stop-color="#000000" stop-opacity="0.220"/><stop offset="0.45" stop-color="#000000" stop-opacity="0.066"/><stop offset="1" stop-color="#000000" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="inactive-edge" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="12">
-      <stop offset="0" stop-color="#000000" stop-opacity="0"/><stop offset="0.55" stop-color="#000000" stop-opacity="0.048"/><stop offset="1" stop-color="#000000" stop-opacity="0.160"/>
+      <stop offset="0" stop-color="#000000" stop-opacity="0"/><stop offset="0.55" stop-color="#000000" stop-opacity="0.036"/><stop offset="1" stop-color="#000000" stop-opacity="0.120"/>
     </linearGradient>
     <radialGradient id="inactive-round" gradientUnits="userSpaceOnUse" cx="20" cy="20" r="20">
-      <stop offset="0.4" stop-color="#000000" stop-opacity="0.160"/><stop offset="0.67" stop-color="#000000" stop-opacity="0.048"/><stop offset="1" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="0.4" stop-color="#000000" stop-opacity="0.120"/><stop offset="0.67" stop-color="#000000" stop-opacity="0.036"/><stop offset="1" stop-color="#000000" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="inactive-square" gradientUnits="userSpaceOnUse" cx="12" cy="12" r="12">
-      <stop offset="0" stop-color="#000000" stop-opacity="0.160"/><stop offset="0.45" stop-color="#000000" stop-opacity="0.048"/><stop offset="1" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="0" stop-color="#000000" stop-opacity="0.120"/><stop offset="0.45" stop-color="#000000" stop-opacity="0.036"/><stop offset="1" stop-color="#000000" stop-opacity="0"/>
     </radialGradient>
   </defs>
   <g id="decoration-top" transform="translate(24 4)"><rect width="32" height="12" fill="url(#active-edge)"/><rect y="12" width="32" height="8" class="ColorScheme-Background" fill="currentColor"/><rect y="12" width="32" height="1" fill="#3F3F3F"/></g>

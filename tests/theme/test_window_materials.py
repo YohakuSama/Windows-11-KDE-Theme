@@ -1832,10 +1832,12 @@ class WindowMaterialTests(unittest.TestCase):
             self.assertEqual(analyze([red, cyan])["colorization_argb"], "0xAFD44343")
 
     def test_bounded_tint(self):
-        self.assertEqual(frames.tint_color('dark', (0, 0, 0)), '#1A1A1A')
-        self.assertEqual(frames.tint_color('dark', (255, 255, 255)), '#484848')
-        self.assertEqual(frames.tint_color('light', (0, 0, 0)), '#DEDEDE')
-        self.assertEqual(frames.tint_color('light', (255, 255, 255)), '#FAFAFA')
+        self.assertEqual(frames.tint_color('dark', (0, 0, 0)), '#202020')
+        self.assertEqual(frames.tint_color('dark', (255, 255, 255)), '#202020')
+        self.assertEqual(frames.tint_color('light', (0, 0, 0)), '#F3F3F3')
+        self.assertEqual(frames.tint_color('light', (255, 255, 255)), '#F3F3F3')
+        self.assertEqual(frames.tint_color('dark', (255, 0, 0)), '#2F1A1A')
+        self.assertEqual(frames.tint_color('light', (255, 0, 0)), '#F9F0F0')
 
     def test_active_and_inactive_aurorae(self):
         for mode in ('light', 'dark'):
@@ -2158,6 +2160,20 @@ class WindowMaterialTests(unittest.TestCase):
                 self.assertEqual(deco.read_text(), frames.render(mode))
                 svg = kvantum / ('Windows-modernDark.svg' if mode == 'dark' else 'Windows-modern.svg')
                 self.assertEqual(elements(svg.read_text())['window-normal'].get('fill'), base)
+
+    def test_local_material_migrates_previous_shadow_frame(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for mode, previous in (("dark", "#345678"), ("light", None)):
+                path = root / f"windows-modern-{mode}-aurorae" / "decoration.svg"
+                path.parent.mkdir()
+                path.write_text(frames.render(mode, previous, legacy_shadow=True))
+            colors = dict.fromkeys(frames.BASE_COLORS, "#345678")
+            changes = frames.plan_local(root, None, colors)
+            self.assertEqual(len(changes), 2)
+            for mode in frames.BASE_COLORS:
+                path = root / f"windows-modern-{mode}-aurorae" / "decoration.svg"
+                self.assertEqual(changes[path][1], frames.render(mode, "#345678").encode("utf-8"))
 
     def test_local_material_rejects_modified_frame_before_writing(self):
         with tempfile.TemporaryDirectory() as tmp:
