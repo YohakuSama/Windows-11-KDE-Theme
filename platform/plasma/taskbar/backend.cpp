@@ -154,7 +154,13 @@ QVariant Backend::normalizedPanelIcon(const QVariant &decoration,
     if (!launcherUrl.isEmpty()) {
         const QUrl desktopUrl = tryDecodeApplicationsUrl(launcherUrl);
         if (desktopUrl.isLocalFile() && KDesktopFile::isDesktopFile(desktopUrl.toLocalFile())) {
-            const QString desktopIcon = KDesktopFile(desktopUrl.toLocalFile()).readIcon().trimmed();
+            const QString desktopId = QFileInfo(desktopUrl.toLocalFile()).completeBaseName();
+            QString desktopIcon = KDesktopFile(desktopUrl.toLocalFile()).readIcon().trimmed();
+            if (desktopId == QLatin1String("systemsettings")
+                || desktopId == QLatin1String("org.kde.systemsettings")
+                || desktopId == QLatin1String("kdesystemsettings")) {
+                desktopIcon = QStringLiteral("org.kde.systemsettings");
+            }
             if (hasWindowsModernAppIcon(desktopIcon)) {
                 original = QIcon::fromTheme(desktopIcon);
                 cacheIdentity = QStringLiteral("desktop:") + desktopIcon;

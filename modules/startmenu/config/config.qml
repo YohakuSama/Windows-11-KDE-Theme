@@ -10,7 +10,7 @@ import org.kde.plasma.configuration
 ConfigModel {
     ConfigCategory {
         name: i18n("General")
-        icon: "start-here"
+        icon: "start-here-kde-plasma"
         source: "ConfigGeneral.qml"
     }
 }

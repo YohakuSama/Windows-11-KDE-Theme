@@ -312,10 +312,13 @@ class SystemIconRolesTests(unittest.TestCase):
         for reverted_kcm in (
                 "apps/preferences-desktop-color", "categories/preferences-desktop-color",
                 "apps/preferences-desktop-theme-global", "categories/preferences-desktop-theme-global",
-                "categories/preferences-system", "categories/applications-all",
+                "apps/preferences-system", "categories/preferences-system", "categories/applications-all",
                 "apps/fcitx", "apps/org.fcitx.fcitx5", "apps/kwalletmanager",
                 "apps/hwinfo", "apps/kinfocenter", "apps/ktip", "apps/krunner",
-                "apps/plasma-search", "apps/lighttable", "actions/lighttable",
+                "apps/plasma", "categories/plasma", "apps/plasma-search",
+                "apps/start-here", "categories/start-here", "places/start-here",
+                "actions/tools", "actions/window",
+                "apps/lighttable", "actions/lighttable",
                 "apps/redshift-status-on", "status/redshift-status-on",
                 "apps/system-file-manager", "apps/system-software-update",
                 "actions/network-connect", "status/network-connect",
@@ -323,8 +326,9 @@ class SystemIconRolesTests(unittest.TestCase):
                 "devices/input-keyboard", "devices/smartphone", "status/battery"):
             with self.subTest(reverted_kcm=reverted_kcm):
                 self.assertNotIn(reverted_kcm, names)
-        self.assertIn("apps/preferences-system",
-                      MAPPING["icons"]["png:ImmersiveControlPanel/images/logo.targetsize-256_altform-unplated.png"].split())
+        for settings_app in ("apps/systemsettings", "apps/org.kde.systemsettings"):
+            self.assertIn(settings_app,
+                          MAPPING["icons"]["png:ImmersiveControlPanel/images/logo.targetsize-256_altform-unplated.png"].split())
         self.assertIn("Inherits=breeze,hicolor",
                       (ROOT / "icons/windows-modern/index.theme").read_text())
 

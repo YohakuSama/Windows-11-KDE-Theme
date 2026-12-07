@@ -50,6 +50,51 @@ AbstractItem {
     }
     readonly property int languageBoxExtent: TrayMetrics.panelImeGlyphExtent(
         taskIcon.iconContainer.height, Math.min(taskIcon.width, taskIcon.height))
+    readonly property string nativeSniGlyphRole: {
+        if (languageLabel.length > 0 || iconItem.textPixmap
+                || taskIcon.model?.status === PlasmaCore.Types.NeedsAttentionStatus) {
+            return "";
+        }
+        const rawName = String(taskIcon.model?.IconName || "").split("/").pop().toLowerCase()
+            .replace(/\.(svgz?|png|xpm)$/, "").replace(/_+/g, "-");
+        if (/^input-keyboard(?:-symbolic)?$/.test(rawName)
+                || (/^fcitx5?$/i.test(taskIcon.itemId)
+                    && ((!rawName && !taskIcon.model?.Icon)
+                        || /^(?:org\.fcitx\.fcitx5|fcitx5?(?:-(?:kbd|noinputmethod|rime-disable(?:d)?))?)(?:-symbolic)?$/.test(rawName)))) {
+            return "input-keyboard-symbolic";
+        }
+        if (/^system-software-update(?:-symbolic)?$/.test(rawName)) {
+            return "system-software-update-symbolic";
+        }
+        return "";
+    }
+    readonly property string nativeSniGlyphSource: {
+        if (!nativeSniGlyphRole.length) return "";
+        for (const prefix of ["windows-modern/native-assets/icons/", "icons/windows-modern/"]) {
+            for (const context of ["status", "actions", "devices", "apps"]) {
+                const found = String(StandardPaths.locate(StandardPaths.GenericDataLocation,
+                    prefix + context + "/" + nativeSniGlyphRole + ".svg", StandardPaths.LocateFile));
+                if (found.length) return found;
+            }
+        }
+        return "";
+    }
+
+    Kirigami.Icon {
+        parent: taskIcon.iconContainer
+        anchors.centerIn: parent
+        readonly property int glyphExtent: TrayMetrics.panelStatusGlyphExtent(
+            taskIcon.iconContainer.height, Math.min(taskIcon.width, taskIcon.height))
+        width: glyphExtent
+        height: glyphExtent
+        visible: taskIcon.languageLabel.length === 0 && taskIcon.nativeSniGlyphSource.length > 0
+        source: taskIcon.nativeSniGlyphSource
+        fallback: ""
+        isMask: true
+        color: Kirigami.Theme.textColor
+        roundToIconSize: false
+        active: false
+    }
 
     Kirigami.Icon {
         parent: taskIcon.iconContainer
@@ -102,7 +147,7 @@ AbstractItem {
         width: placement.width
         height: placement.height
         roundToIconSize: false
-        visible: taskIcon.languageLabel.length === 0
+        visible: taskIcon.languageLabel.length === 0 && taskIcon.nativeSniGlyphSource.length === 0
 
         source: {
             if (taskIcon.model?.status === PlasmaCore.Types.NeedsAttentionStatus) {

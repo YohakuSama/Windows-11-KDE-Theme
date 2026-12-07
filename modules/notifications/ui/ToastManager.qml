@@ -711,7 +711,7 @@ Item {
                                 id: sysAppIcon
                                 width: 16
                                 height: 16
-                                source: "preferences-system"
+                                source: "org.kde.systemsettings"
                                 fallback: ""
                             }
                             Kirigami.Icon {
@@ -1062,7 +1062,7 @@ Item {
                                             && sysAppIcon.paintedHeight > 0
                                         readonly property string fallbackSvg: toastHost.resolveNativeIcon("settings-symbolic")
                                             || toastHost.resolveNativeIcon("notifications-symbolic")
-                                        source: useReq ? reqAppIcon.source : (useSys ? "preferences-system" : fallbackSvg)
+                                        source: useReq ? reqAppIcon.source : (useSys ? "org.kde.systemsettings" : fallbackSvg)
                                         fallback: ""
                                         visible: String(source).length > 0 && valid
                                         roundToIconSize: false

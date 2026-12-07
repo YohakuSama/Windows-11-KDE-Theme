@@ -264,6 +264,8 @@ AbstractItem {
             || plasmoidContainer.itemId === "org.kde.plasma.printmanager"
             || plasmoidContainer.itemId === "org.kde.kscreen"
             || plasmoidContainer.itemId === "org.kde.plasma.keyboardindicator"
+            || (plasmoidContainer.itemId === "org.kde.plasma.keyboardlayout"
+                && !plasmoidContainer.inVisibleLayout)
             || plasmoidContainer.itemId === "org.kde.plasma.manage-inputmethod"
             || plasmoidContainer.itemId === "org.kde.plasma.mediacontroller"
             || plasmoidContainer.itemId === "org.kde.plasma.dwellclicker"
@@ -289,6 +291,7 @@ AbstractItem {
             case "org.kde.plasma.printmanager": return printerGlyph;
             case "org.kde.kscreen": return displayGlyph;
             case "org.kde.plasma.keyboardindicator": return keyboardGlyph;
+            case "org.kde.plasma.keyboardlayout": return keyboardGlyph;
             case "org.kde.plasma.manage-inputmethod": return inputMethodGlyph;
             case "org.kde.plasma.mediacontroller": return mediaControllerGlyph;
             case "org.kde.plasma.dwellclicker": return dwellClickerGlyph;

@@ -754,7 +754,7 @@ ColumnLayout {
                     id: systemFallbackAppIcon
                     width: ClockMetrics.appLogoIconSize
                     height: ClockMetrics.appLogoIconSize
-                    source: !card.inGroup ? "preferences-system" : ""
+                    source: !card.inGroup ? "org.kde.systemsettings" : ""
                     fallback: ""
                 }
                 Kirigami.Icon {
@@ -934,7 +934,7 @@ ColumnLayout {
                             readonly property string nativeFallbackSource: dndToggle.resolveNativeIcon("settings-symbolic")
                                 || dndToggle.resolveNativeIcon("notifications-symbolic")
                             source: useRequested ? requestedAppIcon.source
-                                : (useSystemThemeIcon ? "preferences-system" : nativeFallbackSource)
+                                : (useSystemThemeIcon ? "org.kde.systemsettings" : nativeFallbackSource)
                             fallback: ""
                             visible: !card.inGroup && String(source).length > 0 && valid
                             roundToIconSize: false
