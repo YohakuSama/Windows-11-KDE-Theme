@@ -66,7 +66,7 @@ FocusScope {
         void force;
         if (clockApplet && clockApplet.flyoutOpen && splitBlurProvider) {
             applySplitBlur();
-        } else if (!allowSplitAcrylic || !(clockApplet && clockApplet.flyoutOpen)) {
+        } else if (!allowSplitAcrylic) {
             splitAcrylic = false;
             if (splitBlurProvider) {
                 splitBlurProvider.setSplitPopupBlur(

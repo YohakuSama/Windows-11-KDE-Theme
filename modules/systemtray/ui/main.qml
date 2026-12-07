@@ -536,6 +536,14 @@ ContainmentItem {
             // Opening/switching waits for the current state transaction to
             // finish; closing is synchronous, before the outgoing page resets.
             function onPopupClosing() { root.syncTrayPopups(); }
+            function onMainPopupClosing() {
+                if (dialog.visible)
+                    dialog.visible = false;
+            }
+            function onOverflowPopupClosing() {
+                if (overflowDialog.visible)
+                    overflowDialog.visible = false;
+            }
             function onExpandedChanged() {
                 if (systemTrayState.expanded) Qt.callLater(root.syncTrayPopups);
             }
@@ -666,6 +674,8 @@ ContainmentItem {
             function closeCoordinatedPopup() {
                 if (systemTrayState.overflowOpen)
                     systemTrayState.expanded = false;
+                else if (overflowDialog.visible)
+                    overflowDialog.visible = false;
             }
             function applyPanelSlide() {
                 if (typeof Plasmoid.setPanelPopupSlide !== "function")
@@ -841,6 +851,8 @@ ContainmentItem {
             function closeCoordinatedPopup() {
                 if (!systemTrayState.overflowOpen)
                     systemTrayState.expanded = false;
+                else if (dialog.visible)
+                    dialog.visible = false;
             }
 
             // Dialog owns screen placement and frame margins. Explicit

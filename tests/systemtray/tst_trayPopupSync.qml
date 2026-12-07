@@ -15,6 +15,8 @@ Item {
     property int mainRefreshCalls: 0
     property int overflowOpenCalls: 0
     property bool closeSawOutgoingPage: false
+    property bool switchHidMainBeforeReset: false
+    property bool switchHidOverflowBeforeApplet: false
 
     function syncTrayPopups() {
         const wantOverflow = trayState.overflowOpen;
@@ -52,6 +54,8 @@ Item {
             readonly property bool quickSettingsOpen: expanded && !overflowMode && !activeApplet
             readonly property bool quickSettingsSessionOpen: quickSettingsOpen || (expanded && quickSettingsRoute)
             signal popupClosing()
+            signal mainPopupClosing()
+            signal overflowPopupClosing()
             signal routeActivated()
             onExpandedChanged: {
                 if (!expanded) {
@@ -63,6 +67,8 @@ Item {
             }
 
             function openNativeHiddenApplet(applet) {
+                if (applet && overflowOpen)
+                    overflowPopupClosing();
                 overflowMode = overflowOpen;
                 quickSettingsRoute = false;
                 activeApplet = applet;
@@ -73,6 +79,8 @@ Item {
             function backFromApplet() {
                 if (!expanded || !activeApplet) return;
                 if (overflowMode || quickSettingsRoute) {
+                    if (overflowMode)
+                        mainPopupClosing();
                     activeApplet = null;
                     routeActivated();
                 } else {
@@ -87,6 +95,10 @@ Item {
                     expanded = false;
                     return;
                 }
+                if (overflow && expanded && !overflowOpen)
+                    mainPopupClosing();
+                else if (!overflow && overflowOpen)
+                    overflowPopupClosing();
                 overflowMode = overflow;
                 quickSettingsRoute = !overflow;
                 activeApplet = null;
@@ -100,6 +112,16 @@ Item {
             function onPopupClosing() {
                 root.closeSawOutgoingPage = trayState.activeApplet !== null;
                 root.syncTrayPopups();
+            }
+            function onMainPopupClosing() {
+                root.switchHidMainBeforeReset = root.mainDialogVisible && !trayState.overflowOpen;
+                if (root.mainDialogVisible)
+                    root.mainDialogVisible = false;
+            }
+            function onOverflowPopupClosing() {
+                root.switchHidOverflowBeforeApplet = root.overflowDialogVisible && trayState.overflowOpen;
+                if (root.overflowDialogVisible)
+                    root.overflowDialogVisible = false;
             }
             function onExpandedChanged() {
                 if (trayState.expanded) Qt.callLater(root.syncTrayPopups);
@@ -179,15 +201,21 @@ Item {
             tryCompare(root, "mainDialogVisible", true);
             compare(root.overflowDialogVisible, false);
 
-            // Switch directly to Show Hidden Icons ("^"): independent dialog opens, Quick Settings closes
+            // Switch directly to Show Hidden Icons ("^"): main dialog hides synchronously before route resets
+            root.switchHidMainBeforeReset = false;
             trayState.toggleHome(true);
+            verify(root.switchHidMainBeforeReset);
+            compare(root.mainDialogVisible, false);
             compare(trayState.quickSettingsOpen, false);
             compare(trayState.overflowOpen, true);
             tryCompare(root, "overflowDialogVisible", true);
             compare(root.mainDialogVisible, false);
 
-            // Selecting an applet inside overflow transitions cleanly to main dialog
-            trayState.activeApplet = fakeHiddenApplet;
+            // Selecting an applet inside overflow hides overflow synchronously before switching to main dialog
+            root.switchHidOverflowBeforeApplet = false;
+            trayState.openNativeHiddenApplet(fakeHiddenApplet);
+            verify(root.switchHidOverflowBeforeApplet);
+            compare(root.overflowDialogVisible, false);
             compare(trayState.overflowOpen, false);
             tryCompare(root, "mainDialogVisible", true);
             compare(root.overflowDialogVisible, false);

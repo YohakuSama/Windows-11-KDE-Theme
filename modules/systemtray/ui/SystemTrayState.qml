@@ -18,8 +18,11 @@ QtObject {
     property bool expanded: false
     property bool popupVisible: false
     signal hostExpansionRequested(bool value)
-    // Hide the native surface before changing its route/geometry on close.
+    // Hide the native surface before changing its route/geometry on close
+    // or when switching between the two independent native tray dialogs.
     signal popupClosing()
+    signal mainPopupClosing()
+    signal overflowPopupClosing()
     // Refresh anchor and reclaim focus when switching routes inside an already-open popup.
     signal routeActivated()
 
@@ -50,6 +53,8 @@ QtObject {
     function backFromApplet() {
         if (!expanded || !activeApplet) return;
         if (overflowMode || quickSettingsRoute) {
+            if (overflowMode)
+                mainPopupClosing();
             setActiveApplet(null);
             routeActivated();
         } else {
@@ -64,6 +69,10 @@ QtObject {
             closePopup();
             return;
         }
+        if (overflow && expanded && !overflowOpen)
+            mainPopupClosing();
+        else if (!overflow && overflowOpen)
+            overflowPopupClosing();
         overflowMode = overflow;
         quickSettingsRoute = !overflow;
         setActiveApplet(null);
@@ -100,6 +109,9 @@ QtObject {
             oldVisualIndex = (activeApplet && activeApplet.status === PlasmaCore.Types.PassiveStatus) ? 9999 : newVisualIndex
             newVisualIndex = visualIndex
         }
+
+        if (applet && overflowOpen)
+            overflowPopupClosing();
 
         changingApplet = true;
         if (origin !== undefined) {

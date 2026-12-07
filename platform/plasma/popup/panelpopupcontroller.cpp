@@ -83,7 +83,10 @@ void PanelPopupController::prepareShellPopup(const QString &role, QWindow *windo
 {
     if (!window || (role != u"start"_s && role != u"tray"_s && role != u"clock"_s))
         return;
+    auto *previous = m_shellPopups.value(role).data();
     m_shellPopups.insert(role, window);
+    if (previous && previous != window)
+        dismissShellPopup(previous);
     if (role == u"tray"_s)
         dismissShellPopup(m_shellPopups.value(u"clock"_s).data());
     else if (role == u"clock"_s)

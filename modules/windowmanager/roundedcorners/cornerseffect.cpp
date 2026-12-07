@@ -2051,10 +2051,14 @@ void WindowsModernCornersEffect::handleWindowClosed(KWin::EffectWindow *w)
             KWin::effects->addRepaint(curShadow);
             pit->lastShadowRepaintRect = curShadow;
         }
+    } else if ((m_slidePopups.contains(w) || m_popupCardsCache.contains(w))
+               && !w->data(KWin::WindowForceBlurRole).isNull()) {
+        // On Wayland, KF6WindowSystemKWaylandPlugin resets org_kde_kwin_blur on
+        // QWaylandWindow::surfaceDestroyed() right before windowClosed, causing KWin's
+        // BlurEffect to erase w from BlurEffect::m_windows. Clear WindowForceBlurRole and
+        // let renderAcrylicBackdrop's rounded-SDF pyramid blur render every slide-out frame.
+        w->setData(KWin::WindowForceBlurRole, QVariant());
     }
-    // Keep WindowForceBlurRole intact on sliding shell flyouts (AppletPopup / Notification /
-    // m_slidePopups): KWin's BlurEffect retains PopupEffects' non-empty rounded-card polygon in
-    // BlurEffect::m_windows until windowDeleted, so every slide-out frame stays deeply Kawase-blurred.
     refreshModalSmokeStates();
 }
 
@@ -2494,13 +2498,12 @@ std::vector<KWin::RectF> WindowsModernCornersEffect::extractAcrylicCardsLocal(
         return cards;
     }
 
-    // While live (!isDeleted), or while a sliding shell flyout (!m_popups) is retracting with
-    // WindowForceBlurRole intact, KWin's BlurEffect pre-blurs renderTarget across the rounded
-    // card region. Only closing frameless menus/tooltips (m_popups, where handleWindowClosed
-    // cleared WindowForceBlurRole) bypass live surf->blurRegion() onto the pyramid fallback FBO.
-    const bool closingManagedPopup = w->isDeleted()
-        && m_popups.contains(const_cast<KWin::EffectWindow *>(w));
-    if (!closingManagedPopup) {
+    // While live (!isDeleted) with a non-empty committed blurRegion, KWin's BlurEffect pre-blurs
+    // renderTarget across the rounded card region. Once a Wayland popup/flyout begins closing
+    // (w->isDeleted()), KF6WindowSystemKWaylandPlugin has already released org_kde_kwin_blur on
+    // surfaceDestroyed() and KWin's BlurEffect has erased w from BlurEffect::m_windows, so ALL
+    // closing popups and flyouts must fall back to m_popupCardsCache + the pyramid blur pass.
+    if (!w->isDeleted()) {
         if (const KWin::SurfaceInterface *surf = w->surface()) {
             const KWin::RegionF blurReg = surf->blurRegion();
             if (!blurReg.isEmpty()) {
@@ -2579,10 +2582,10 @@ std::vector<KWin::RectF> WindowsModernCornersEffect::extractAcrylicCardsLocal(
             }
             if (!cards.empty()) {
                 if (usedCachedCards) {
-                    // Sliding shell flyouts (!m_popups) keep WindowForceBlurRole active while closing
-                    // and KWin's BlurEffect retains their rounded polygon in BlurEffect::m_windows
-                    // until windowDeleted, so renderTarget is already Kawase-blurred at 1:1 scale.
-                    *usedCachedCards = closingManagedPopup || !w->isDeleted();
+                    // Both closing popups/flyouts (w->isDeleted(), already erased from
+                    // BlurEffect::m_windows on Wayland surfaceDestroyed) and live pre-commit /
+                    // mid-unmap surfaces with an empty blurRegion require the pyramid blur pass.
+                    *usedCachedCards = true;
                 }
                 return cards;
             }
@@ -2641,8 +2644,9 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
         unionGlobal = unionGlobal.isEmpty() ? cg : (unionGlobal | cg);
     }
 
-    const KWin::Rect blitLogical = unionGlobal.toAlignedRect().intersected(viewport.renderRect().toAlignedRect());
-    if (blitLogical.isEmpty()) {
+    const KWin::Rect viewportLogical = viewport.renderRect().toAlignedRect();
+    const KWin::Rect cardUnionLogical = unionGlobal.toAlignedRect().intersected(viewportLogical);
+    if (cardUnionLogical.isEmpty()) {
         return;
     }
 
@@ -2651,7 +2655,7 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
     // whole-screen damage region, which would overpaint unrepainted QMenu rows or protrude below sliding popups.
     const bool clip = (deviceRegion != KWin::Region::infinite());
     if (clip) {
-        const KWin::Region blitDevice = viewport.mapToDeviceCoordinatesAligned(blitLogical);
+        const KWin::Region blitDevice = viewport.mapToDeviceCoordinatesAligned(cardUnionLogical);
         if (!deviceRegion.intersects(blitDevice)) {
             return;
         }
@@ -2674,6 +2678,20 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
     const bool useTaskbarWallpaper = w->isDock()
         && m_taskbarWallpaperTex && !m_taskbarWallpaperTex->isNull()
         && screenTransformed;
+    const bool usePyramidBlur = !useTaskbarWallpaper
+        && (usedCachedCards || isFramelessMenuOrTipPopup(w) || isPlasmaOsd(w));
+    // Include a 48 DIP backdrop halo around pyramid-blurred popups/flyouts (clamped to the
+    // output viewport) so edge diffusion matches KWin BlurEffect (BlurStrength = 15) and
+    // Windows 11 26H2 DWM GaussianBlur(sigma = 30 DIP) with zero boundary step on slide-out.
+    static constexpr double kPyramidHaloDip = 48.0;
+    const KWin::Rect blitLogical = usePyramidBlur
+        ? unionGlobal.adjusted(-kPyramidHaloDip, -kPyramidHaloDip, kPyramidHaloDip, kPyramidHaloDip)
+              .toAlignedRect()
+              .intersected(viewportLogical)
+        : cardUnionLogical;
+    if (blitLogical.isEmpty()) {
+        return;
+    }
 
     KWin::GLTexture *sourceTex = nullptr;
     int dstW = 1;
@@ -2681,13 +2699,13 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
 
     if (useTaskbarWallpaper) {
         sourceTex = m_taskbarWallpaperTex.get();
-    } else if (usedCachedCards || isFramelessMenuOrTipPopup(w) || isPlasmaOsd(w)) {
-        // Diffuse frameless menus/tooltips (live and closing) and Frame-0 pre-commit popups
-        // through an alias-free 2x-step pyramid downsample + tent upsample pass
-        // (1 -> 1/2 -> 1/4 -> 1/8 -> 1/16 -> 1/8) ping-ponging between distinct FBOs
-        // (m_backdropFbo and m_blurFallbackFbo). On live menus this widens KWin BlurEffect's
-        // narrow Kawase kernel to Windows 11 26H2 DWM's GaussianBlur(sigma = 30 DIP) smoothness
-        // and eliminates any blur-radius step when the popup begins closing.
+    } else if (usePyramidBlur) {
+        // Diffuse closing flyouts/popups, frameless menus/tooltips, and Frame-0 pre-commit popups
+        // through an alias-free 2x-step pyramid downsample + dual low-frequency smoothing + progressive
+        // tent upsample pass (1 -> 1/2 -> 1/4 -> 1/8 -> 1/16 -> 1/32 -> 1/64 <-> 1/32 -> 1/16 -> 1/8)
+        // ping-ponging strictly between distinct FBOs (m_backdropFbo and m_blurFallbackFbo). This
+        // matches KWin BlurStrength=15 and Windows 11 26H2 DWM GaussianBlur(sigma = 30 DIP) so
+        // closing flyouts never turn sharp/transparent during SlidingPopupsEffect retraction.
         const int fullW = std::max(1, int(std::round(double(blitLogical.width()) * scale)));
         const int fullH = std::max(1, int(std::round(double(blitLogical.height()) * scale)));
         const int w2 = std::clamp((fullW + 1) / 2, 2, 2048);
@@ -2698,9 +2716,39 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
         const int h8 = std::clamp((h4 + 1) / 2, 2, 512);
         const int w16 = std::clamp((w8 + 1) / 2, 2, 256);
         const int h16 = std::clamp((h8 + 1) / 2, 2, 256);
+        const int w32 = std::clamp((w16 + 1) / 2, 2, 128);
+        const int h32 = std::clamp((h16 + 1) / 2, 2, 128);
+        const int w64 = std::clamp((w32 + 1) / 2, 2, 64);
+        const int h64 = std::clamp((h32 + 1) / 2, 2, 64);
         if (!ensureBackdropScratch(w2, h2) || !ensureBlurFallbackScratch(w4, h4)) {
             return;
         }
+        // Pad a 1-texel right/bottom/corner clamp border into dstFbo from the currently bound
+        // read FBO (distinct FBOs, GLES-safe) before any GL_LINEAR upsample from dstFbo so
+        // oversold scratch textures never bleed stale texels at (dstSubW, dstSubH).
+        const auto padClampBorder = [](KWin::GLFramebuffer *dstFbo,
+                                       int srcSubW, int srcSubH,
+                                       int dstSubW, int dstSubH) {
+            const QSize dstSize = dstFbo->size();
+            if (dstSubW < dstSize.width()) {
+                dstFbo->blitFromFramebuffer(
+                    KWin::Rect(srcSubW - 1, 0, 1, srcSubH),
+                    KWin::Rect(dstSubW, 0, 1, dstSubH),
+                    GL_LINEAR);
+            }
+            if (dstSubH < dstSize.height()) {
+                dstFbo->blitFromFramebuffer(
+                    KWin::Rect(0, srcSubH - 1, srcSubW, 1),
+                    KWin::Rect(0, dstSubH, dstSubW, 1),
+                    GL_LINEAR);
+            }
+            if (dstSubW < dstSize.width() && dstSubH < dstSize.height()) {
+                dstFbo->blitFromFramebuffer(
+                    KWin::Rect(srcSubW - 1, srcSubH - 1, 1, 1),
+                    KWin::Rect(dstSubW, dstSubH, 1, 1),
+                    GL_NEAREST);
+            }
+        };
         const GLboolean scissorBeforeBlit = glIsEnabled(GL_SCISSOR_TEST);
         if (scissorBeforeBlit) {
             glDisable(GL_SCISSOR_TEST);
@@ -2708,6 +2756,7 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
         const bool blitOk = m_backdropFbo->blitFromRenderTarget(
             renderTarget, viewport, blitLogical, KWin::Rect(0, 0, w2, h2));
         if (blitOk) {
+            // Downsample: 1/2 (A) -> 1/4 (B) -> 1/8 (A) -> 1/16 (B) -> 1/32 (A) -> 1/64 (B)
             KWin::GLFramebuffer::pushFramebuffer(m_backdropFbo.get());
             m_blurFallbackFbo->blitFromFramebuffer(
                 KWin::Rect(0, 0, w2, h2), KWin::Rect(0, 0, w4, h4), GL_LINEAR);
@@ -2721,21 +2770,43 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
             KWin::GLFramebuffer::pushFramebuffer(m_backdropFbo.get());
             m_blurFallbackFbo->blitFromFramebuffer(
                 KWin::Rect(0, 0, w8, h8), KWin::Rect(0, 0, w16, h16), GL_LINEAR);
-            // Pad 1-texel right/bottom clamp border into m_blurFallbackFbo (distinct FBOs, GLES-safe)
-            // so the GL_LINEAR tent upsample in Step 5 never blends stale w4/h4 texels at w16/h16.
-            const QSize fallbackSize = m_blurFallbackFbo->size();
-            if (w16 < fallbackSize.width()) {
-                m_blurFallbackFbo->blitFromFramebuffer(
-                    KWin::Rect(w8 - 1, 0, 1, h8), KWin::Rect(w16, 0, 1, h16), GL_LINEAR);
+            KWin::GLFramebuffer::popFramebuffer();
+
+            KWin::GLFramebuffer::pushFramebuffer(m_blurFallbackFbo.get());
+            m_backdropFbo->blitFromFramebuffer(
+                KWin::Rect(0, 0, w16, h16), KWin::Rect(0, 0, w32, h32), GL_LINEAR);
+            KWin::GLFramebuffer::popFramebuffer();
+
+            KWin::GLFramebuffer::pushFramebuffer(m_backdropFbo.get());
+            m_blurFallbackFbo->blitFromFramebuffer(
+                KWin::Rect(0, 0, w32, h32), KWin::Rect(0, 0, w64, h64), GL_LINEAR);
+            padClampBorder(m_blurFallbackFbo.get(), w32, h32, w64, h64);
+            KWin::GLFramebuffer::popFramebuffer();
+
+            // Two C^2 binomial smoothing cycles at 1/64 <-> 1/32 eliminate box-grid Mach bands.
+            for (int pass = 0; pass < 2; ++pass) {
+                KWin::GLFramebuffer::pushFramebuffer(m_blurFallbackFbo.get());
+                m_backdropFbo->blitFromFramebuffer(
+                    KWin::Rect(0, 0, w64, h64), KWin::Rect(0, 0, w32, h32), GL_LINEAR);
+                if (pass == 1) {
+                    padClampBorder(m_backdropFbo.get(), w64, h64, w32, h32);
+                }
+                KWin::GLFramebuffer::popFramebuffer();
+
+                if (pass == 0) {
+                    KWin::GLFramebuffer::pushFramebuffer(m_backdropFbo.get());
+                    m_blurFallbackFbo->blitFromFramebuffer(
+                        KWin::Rect(0, 0, w32, h32), KWin::Rect(0, 0, w64, h64), GL_LINEAR);
+                    padClampBorder(m_blurFallbackFbo.get(), w32, h32, w64, h64);
+                    KWin::GLFramebuffer::popFramebuffer();
+                }
             }
-            if (h16 < fallbackSize.height()) {
-                m_blurFallbackFbo->blitFromFramebuffer(
-                    KWin::Rect(0, h8 - 1, w8, 1), KWin::Rect(0, h16, w16, 1), GL_LINEAR);
-            }
-            if (w16 < fallbackSize.width() && h16 < fallbackSize.height()) {
-                m_blurFallbackFbo->blitFromFramebuffer(
-                    KWin::Rect(w8 - 1, h8 - 1, 1, 1), KWin::Rect(w16, h16, 1, 1), GL_NEAREST);
-            }
+
+            // Progressive tent upsample: 1/32 (A) -> 1/16 (B) -> 1/8 (A = m_backdropTex)
+            KWin::GLFramebuffer::pushFramebuffer(m_backdropFbo.get());
+            m_blurFallbackFbo->blitFromFramebuffer(
+                KWin::Rect(0, 0, w32, h32), KWin::Rect(0, 0, w16, h16), GL_LINEAR);
+            padClampBorder(m_blurFallbackFbo.get(), w32, h32, w16, h16);
             KWin::GLFramebuffer::popFramebuffer();
 
             KWin::GLFramebuffer::pushFramebuffer(m_blurFallbackFbo.get());

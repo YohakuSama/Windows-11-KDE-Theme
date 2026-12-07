@@ -325,10 +325,12 @@ Item {
 
     function applyToastEffects() {
         if (!toastHost.shouldShowDialog || !toastHost.splitBlurProvider) {
-            if (toastHost.splitBlurProvider && typeof toastHost.splitBlurProvider.setPopupCardsBlur === "function") {
-                toastHost.splitBlurProvider.setPopupCardsBlur(toastRoot, [], 8, false);
+            if (!toastHost.allowSplitAcrylic || !toastHost.splitBlurProvider) {
+                if (toastHost.splitBlurProvider && typeof toastHost.splitBlurProvider.setPopupCardsBlur === "function") {
+                    toastHost.splitBlurProvider.setPopupCardsBlur(toastRoot, [], 8, false);
+                }
+                toastHost.toastAcrylic = false;
             }
-            toastHost.toastAcrylic = false;
             return;
         }
         const surfaces = [];
