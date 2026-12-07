@@ -336,8 +336,11 @@ Lib.DetailPage {
                             }
 
                             PlasmaComponents3.Label {
+                                Layout.fillWidth: true
                                 visible: delegate.statusText().length > 0
                                 text: delegate.statusText()
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
                                 color: Kirigami.Theme.textColor
                                 opacity: 0.8
                                 font: Kirigami.Theme.smallFont

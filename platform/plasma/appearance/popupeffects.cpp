@@ -596,6 +596,9 @@ bool PopupEffects::setPopupCardsBlur(QQuickItem *content, const QVariantList &ra
     // Keep the first immediate reassert and final deferred/frame reassert,
     // but coalesce repeated same-turn calls from overlapping QML handlers.
     const bool applied = applyTrackedBlur(window, !entry.reassertQueued);
+    // Keep PopupEffects ahead of KWindowEffects' lazy Wayland WindowEffects filter
+    // even for dialogs (such as overflowDialog) that register blur without slide.
+    window->installEventFilter(this);
     scheduleReassert(window);
     return applied;
 }

@@ -67,16 +67,43 @@ def patch_defaults(source, destination):
     destination.write_text("".join(lines), encoding="utf-8")
 
 
+def restore_layout(layout, stock_defaults=None):
+    if not layout.is_file():
+        return
+    config = read_config(layout)
+    if not config.has_section(GROUP):
+        return
+    if config.get(GROUP, KEY, fallback="") != PLUGIN:
+        return
+    target = "org.kde.contextmenu"
+    if stock_defaults is not None:
+        try:
+            defaults = read_config(find_defaults(stock_defaults))
+            target = defaults.get("Desktop][ContainmentActions", KEY, fallback=target)
+        except RuntimeError:
+            pass
+    subprocess.run(["kwriteconfig6", "--file", str(layout), "--group",
+                    "ActionPlugins", "--group", "0", "--key", KEY, target], check=True)
+    print("Windows Modern: stock desktop context menu restored")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", nargs="?", choices=("apply", "restore"), default=None)
+    parser.add_argument("--restore", action="store_true")
     parser.add_argument("--layout", type=Path)
     parser.add_argument("--defaults", type=Path)
     parser.add_argument("--patch-defaults", nargs=2, type=Path, metavar=("SOURCE", "DESTINATION"))
     args = parser.parse_args()
     if args.patch_defaults:
-        if args.layout or args.defaults:
+        if args.layout or args.defaults or args.restore or args.action == "restore":
             parser.error("--patch-defaults cannot be combined with layout editing")
         patch_defaults(*args.patch_defaults)
+        return
+    if args.restore or args.action == "restore":
+        if args.layout is None:
+            parser.error("--layout is required with --restore")
+        restore_layout(args.layout, args.defaults)
         return
     if args.layout is None or args.defaults is None:
         parser.error("--layout and --defaults are required")

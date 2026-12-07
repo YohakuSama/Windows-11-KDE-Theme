@@ -82,7 +82,7 @@ bash install.sh uninstall
 ```bash
 # Build and install native package via standard makepkg workflow
 python3 scripts/build-source-tarball.py --sync-distro
-python3 scripts/build-source-tarball.py --output distro/arch/windows-11-kde-theme-1.2.5.tar
+python3 scripts/build-source-tarball.py --output distro/arch/windows-11-kde-theme-1.2.6.tar
 (cd distro/arch && makepkg -si)
 
 # Upgrade: rebuild new version with makepkg -si (or AUR helper), then refresh user overlays
@@ -97,10 +97,10 @@ sudo pacman -Rns windows-11-kde-theme
 
 ```bash
 # Install prebuilt release RPM (or build locally via rpmbuild)
-sudo dnf install ./windows-11-kde-theme-1.2.5-1.fc45.x86_64.rpm
+sudo dnf install ./windows-11-kde-theme-1.2.6-1.fc45.x86_64.rpm
 
 # Build locally from repository checkout
-python3 scripts/build-source-tarball.py --output ~/rpmbuild/SOURCES/windows-11-kde-theme-1.2.5.tar
+python3 scripts/build-source-tarball.py --output ~/rpmbuild/SOURCES/windows-11-kde-theme-1.2.6.tar
 rpmbuild -bb distro/rpm/windows-11-kde-theme.spec
 
 # Upgrade package
@@ -116,7 +116,7 @@ sudo dnf remove windows-11-kde-theme
 
 ```bash
 # Install release or locally built RPM
-sudo zypper install ./windows-11-kde-theme-1.2.5-1.suse.x86_64.rpm
+sudo zypper install ./windows-11-kde-theme-1.2.6-1.suse.x86_64.rpm
 
 # Upgrade package
 sudo zypper install ./windows-11-kde-theme-<version>-1.suse.x86_64.rpm
@@ -131,12 +131,12 @@ sudo zypper remove windows-11-kde-theme
 
 ```bash
 # Install release DEB matching your distribution (debian / ubuntu / neon)
-sudo apt install ./windows-11-kde-theme_1.2.5-1+neon_amd64.deb
+sudo apt install ./windows-11-kde-theme_1.2.6-1+neon_amd64.deb
 
 # Or build native DEB locally from repository checkout
 sudo apt build-dep .
 dpkg-buildpackage -us -uc -b
-sudo apt install ../windows-11-kde-theme_1.2.5-1_amd64.deb
+sudo apt install ../windows-11-kde-theme_1.2.6-1_amd64.deb
 
 # Upgrade package
 sudo apt install ./windows-11-kde-theme_<version>-1+<distro>_amd64.deb

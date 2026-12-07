@@ -17,7 +17,7 @@
         "Id": "org.kde.windowsmodern.taskview",
         "License": "GPL-3.0-or-later",
         "Name": "Task View Button (Windows 11)",
-        "Version": "1.2.5",
+        "Version": "1.2.6",
         "Website": "https://github.com/YohakuSama/Windows-11-KDE-Theme",
         "Name[zh_CN]": "任务视图（Windows 11）",
         "Description[zh_CN]": "打开 KWin 任务视图（Win+Tab）",

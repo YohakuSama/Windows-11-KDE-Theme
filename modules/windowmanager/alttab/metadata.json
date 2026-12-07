@@ -14,7 +14,7 @@
         "Name": "Windows 11",
         "Name[zh_CN]": "Windows 11",
         "Name[zh_TW]": "Windows 11",
-        "Version": "1.2.5",
+        "Version": "1.2.6",
         "Website": "https://github.com/YohakuSama/Windows-11-KDE-Theme"
     },
     "X-Plasma-API": "declarativeappletscript"

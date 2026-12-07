@@ -1,3 +1,13 @@
+windows-11-kde-theme (1.2.6-1) unstable; urgency=medium
+
+  * Fix notification loss, D-Bus action teardown, and low-priority history
+    retention across Desktop Toasts and Notification Center.
+  * Unify Windows 11 26H2 context menu icons, restore JumpList section headers,
+    align Plasma tooltip geometry, and harden Start/Snap Assist popups.
+  * Harden user-space upgrade, transparency, and desktop-contextmenu rollback.
+
+ -- Yohaku <yohaku@users.noreply.github.com>  Mon, 07 Dec 2026 10:00:00 +0800
+
 windows-11-kde-theme (1.2.5-1) unstable; urgency=medium
 
   * Unified multi-distro native DEB packaging for Debian, Ubuntu, and KDE neon.

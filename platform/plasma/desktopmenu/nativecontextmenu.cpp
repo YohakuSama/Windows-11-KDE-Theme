@@ -24,7 +24,10 @@
 #include <QPainterPath>
 #include <QPalette>
 #include <QPointer>
+#include <QQuickItem>
+#include <QQuickWindow>
 #include <QRegion>
+#include <QSet>
 #include <QStandardPaths>
 #include <QSurfaceFormat>
 #include <QTimer>
@@ -111,28 +114,42 @@ protected:
     {
         if (!menu)
             return false;
-        if (menu->property("wmDesktopMenuPanel").toBool())
-            return true;
-        for (const QWidget *w = menu->parentWidget(); w; w = w->parentWidget()) {
-            if (const auto *parentMenu = qobject_cast<const QMenu *>(w)) {
-                if (parentMenu->property("wmDesktopMenuPanel").toBool())
-                    return true;
-            } else {
-                break;
-            }
-        }
-        // Plasma attaches its native context QMenu to the PanelView (or to an
-        // applet popup such as the System Tray overflow flyout anchored to PanelView).
-        // Follow popup parents for native submenus, not settings dialogs.
-        const auto *window = menu->windowHandle();
-        for (auto *parent = window ? window->transientParent() : nullptr;
-             parent; parent = parent->transientParent()) {
-            if (parent->inherits("PanelView"))
+        QList<const QMenu *> pending{menu};
+        QSet<const QMenu *> visited;
+        while (!pending.isEmpty()) {
+            const QMenu *current = pending.takeLast();
+            if (!current || visited.contains(current))
+                continue;
+            visited.insert(current);
+            if (current->property("wmDesktopMenuPanel").toBool())
                 return true;
-            if (parent->type() != Qt::Popup
-                && !parent->inherits("PlasmaQuick::PopupPlasmaWindow")
-                && !parent->inherits("PlasmaQuick::Dialog"))
-                break;
+            if (const auto *parentMenu = qobject_cast<const QMenu *>(current->parentWidget()))
+                pending.append(parentMenu);
+            if (const QAction *ma = current->menuAction()) {
+                for (QObject *owner : ma->associatedObjects()) {
+                    if (const auto *ownerMenu = qobject_cast<const QMenu *>(owner))
+                        pending.append(ownerMenu);
+                }
+            }
+            for (const QObject *obj = current->parent(); obj; obj = obj->parent()) {
+                if (const auto *item = qobject_cast<const QQuickItem *>(obj)) {
+                    if (const auto *win = item->window(); win && win->inherits("PanelView"))
+                        return true;
+                }
+            }
+            // Plasma attaches its native context QMenu to the PanelView (or to an
+            // applet popup such as the System Tray overflow flyout anchored to PanelView).
+            // Follow popup parents for native submenus, not settings dialogs.
+            const auto *window = current->windowHandle();
+            for (auto *parent = window ? window->transientParent() : nullptr;
+                 parent; parent = parent->transientParent()) {
+                if (parent->inherits("PanelView"))
+                    return true;
+                if (parent->type() != Qt::Popup
+                    && !parent->inherits("PlasmaQuick::PopupPlasmaWindow")
+                    && !parent->inherits("PlasmaQuick::Dialog"))
+                    break;
+            }
         }
         return false;
     }
@@ -190,12 +207,17 @@ protected:
         if (menu && qApp) {
             const bool panelMenu = isPanelMenu(menu);
             if ((event->type() == QEvent::Polish || event->type() == QEvent::PolishRequest
-                 || event->type() == QEvent::WinIdChange || event->type() == QEvent::PlatformSurface)
+                 || event->type() == QEvent::WinIdChange || event->type() == QEvent::PlatformSurface
+                 || event->type() == QEvent::ShowToParent)
                 && (m_layout.ownsMenu(menu) || panelMenu)) {
-                // Install DesktopMenuStyle before Qt invokes QStyle::polish(menu)
-                // so Kvantum never attaches its inset BlurHelper filter or margins,
-                // and pre-commit rounded blur before the first Wayland frame is shown.
+                // Install DesktopMenuStyle before Qt invokes QStyle::polish(menu) or
+                // show_sys() maps the Wayland xdg_popup so Kvantum never attaches its
+                // inset BlurHelper filter or stale margins.
+                const bool wasStyled = menu->property("wmDesktopMenuStyled").toBool();
                 syncMenuAppearance(menu, panelMenu);
+                if (panelMenu && !wasStyled && event->type() == QEvent::ShowToParent) {
+                    menu->adjustSize();
+                }
                 if (QWindow *win = menu->windowHandle()) {
                     ensureAlphaFormatBeforeCreate(win);
                     updateMenuBlur(menu, false);
@@ -205,8 +227,13 @@ protected:
             } else if ((event->type() == QEvent::Show || event->type() == QEvent::Resize
                         || event->type() == QEvent::Expose)
                        && (m_layout.ownsMenu(menu) || panelMenu)) {
-                if (event->type() == QEvent::Show)
+                if (event->type() == QEvent::Show) {
+                    const bool wasStyled = menu->property("wmDesktopMenuStyled").toBool();
                     syncMenuAppearance(menu, panelMenu);
+                    if (panelMenu && !wasStyled) {
+                        menu->adjustSize();
+                    }
+                }
                 updateMenuBlur(menu, true);
                 QPointer<QMenu> guarded(menu);
                 for (const int delayMs : {0, 32}) {

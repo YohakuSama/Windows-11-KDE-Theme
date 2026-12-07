@@ -782,6 +782,7 @@ ColumnLayout {
             }
 
             function openContextMenu(anchorItem, lx, ly, onHeader) {
+                if (!card.model) return;
                 actionMenu.openFor(anchorItem, lx, ly, {
                     target: {
                         card: card,
@@ -811,6 +812,7 @@ ColumnLayout {
             }
 
             function submitReply() {
+                if (!card.model) return;
                 const text = replyInput.text;
                 if (isGroup || isJob || !text.trim() || model.expired || !model.hasReplyAction) return;
                 const idx = notificationModel.index(sourceRow, 0);

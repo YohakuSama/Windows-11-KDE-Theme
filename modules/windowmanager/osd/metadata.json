@@ -16,7 +16,7 @@
         "Name": "Windows 11: OSD above the taskbar",
         "Name[zh_CN]": "Windows 11：任务栏上方 OSD",
         "Name[zh_TW]": "Windows 11：工作列上方 OSD",
-        "Version": "1.2.5",
+        "Version": "1.2.6",
         "Website": "https://github.com/YohakuSama/Windows-11-KDE-Theme"
     },
     "X-Plasma-API": "javascript",

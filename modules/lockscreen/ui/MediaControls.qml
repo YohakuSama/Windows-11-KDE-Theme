@@ -82,7 +82,7 @@ Item {
             PlasmaComponents3.ToolButton {
                 Layout.preferredHeight: Kirigami.Units.gridUnit * 2
                 Layout.preferredWidth: Layout.preferredHeight
-                visible: model.canGoBack || model.canGoNext
+                visible: model.canGoPrevious || model.canGoNext
                 enabled: model.canGoPrevious
                 focusPolicy: Qt.TabFocus
                 icon.name: LayoutMirroring.enabled ? "media-skip-forward" : "media-skip-backward"
@@ -108,7 +108,7 @@ Item {
             PlasmaComponents3.ToolButton {
                 Layout.preferredHeight: Kirigami.Units.gridUnit * 2
                 Layout.preferredWidth: Layout.preferredHeight
-                visible: model.canGoBack || model.canGoNext
+                visible: model.canGoPrevious || model.canGoNext
                 enabled: model.canGoNext
                 focusPolicy: Qt.TabFocus
                 icon.name: LayoutMirroring.enabled ? "media-skip-backward" : "media-skip-forward"

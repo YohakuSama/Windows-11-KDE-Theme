@@ -6,7 +6,7 @@
         "Name[zh_CN]": "Windows 11 锁屏",
         "Name[zh_TW]": "Windows 11 鎖定畫面",
         "Description": "Windows 11 26H2 session lock screen for KDE Plasma 6 (Meta+L).",
-        "Version": "1.2.5",
+        "Version": "1.2.6",
         "License": "GPL-3.0-only",
         "Website": "https://github.com/YohakuSama/Windows-11-KDE-Theme",
         "Authors": [

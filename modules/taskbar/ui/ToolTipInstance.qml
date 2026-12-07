@@ -231,7 +231,7 @@ Item {
                         wrapMode: root.thumbnailMode ? Text.NoWrap : Text.Wrap
                         elide: Text.ElideRight
                         verticalAlignment: Text.AlignVCenter
-                        horizontalAlignment: Text.AlignLeft
+                        horizontalAlignment: LayoutMirroring.enabled ? Text.AlignRight : Text.AlignLeft
                         font.pointSize: Kirigami.Theme.defaultFont.pointSize
                         property bool somethingVisible: (thumbnailSourceItem.visible ||
                             appNameHeading.visible || subtext.visible)

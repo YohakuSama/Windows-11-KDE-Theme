@@ -394,6 +394,9 @@ void SystemTray::showPlasmoidMenu(QQuickItem *appletInterface, int x, int y)
     }
 
     auto *applet = appletInterface->property("_plasma_applet").value<Plasma::Applet *>();
+    if (!applet) {
+        return;
+    }
 
     QPointF pos = appletInterface->mapToScene(QPointF(x, y));
 
@@ -404,6 +407,7 @@ void SystemTray::showPlasmoidMenu(QQuickItem *appletInterface, int x, int y)
     }
 
     auto *desktopMenu = new QMenu;
+    desktopMenu->setProperty("wmDesktopMenuPanel", true);
     desktopMenu->setAttribute(Qt::WA_TranslucentBackground);
     connect(this, &QObject::destroyed, desktopMenu, &QMenu::close);
     desktopMenu->setAttribute(Qt::WA_DeleteOnClose);
@@ -618,9 +622,11 @@ void SystemTray::activate(const QString &service, QPoint pos, QQuickItem *status
     }
 
     // activate() is a D-Bus round trip; the tray delegate can be destroyed
-    // (layout change, item hidden) before the reply arrives. Guard it.
+    // (layout change, item hidden) before the reply arrives. Guard it and
+    // replace any prior in-flight connection so rapid clicks never stack.
+    disconnect(m_pendingActivateConnection);
     QPointer<QQuickItem> iconGuard(statusNotifierIcon);
-    connect(
+    m_pendingActivateConnection = connect(
         source,
         &StatusNotifierItemSource::activateResult,
         this,
@@ -655,8 +661,9 @@ void SystemTray::openContextMenu(const QString &service, QPoint pos, QQuickItem 
         return;
     }
 
+    disconnect(m_pendingContextMenuConnection);
     QPointer<QQuickItem> iconGuard(statusNotifierIcon);
-    connect(
+    m_pendingContextMenuConnection = connect(
         source,
         &StatusNotifierItemSource::contextMenuReady,
         this,

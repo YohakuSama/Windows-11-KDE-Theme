@@ -16,7 +16,7 @@ PlasmaComponents3.ToolButton {
             width: Math.min(LockMetrics.statusGlyphExtent, parent.width, parent.height)
             height: width
             roleName: button.icon.name
-            foreground: button.highContrast && (button.popupOpen || button.hovered) ? "#000000" : "#FFFFFF"
+            foreground: button.highContrast && (button.popupOpen || button.hovered || button.down) ? "#000000" : "#FFFFFF"
         }
     }
     implicitWidth: LockMetrics.statusButtonExtent

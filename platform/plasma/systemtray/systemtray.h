@@ -119,4 +119,6 @@ private:
 
     QHash<QString /*plugin id*/, int /*config group*/> m_configGroupIds;
     QHash<QString, QRectF> m_panelGlyphBounds;
+    QMetaObject::Connection m_pendingActivateConnection;
+    QMetaObject::Connection m_pendingContextMenuConnection;
 };

@@ -633,7 +633,7 @@ Item {
                 root.clearPendingSnap();
         }
         function onWindowActivated(win) {
-            if (assistPicker.visible && win && root.assistWindows().indexOf(win) < 0)
+            if (assistPicker.visible && win && win.normalWindow && root.assistWindows().indexOf(win) < 0)
                 root.hideSnapAssist();
             if (root.movingWindow && root.movingWindow !== win)
                 root.cancelDrag();

@@ -7,7 +7,6 @@
       .ColorScheme-Highlight { color:#4CC2FF; }
       .ColorScheme-ButtonBackground { color:#2C2C2C; }
       .ColorScheme-ButtonText { color:#ffffff; }
-      .ColorScheme-Frame { color:#ffffff; }
     </style>
   </defs>
   <!-- 26300.9974 WinUI slider: 18 logical-pixel thumb, 12px normal inner thumb. -->

@@ -475,6 +475,7 @@ migrate_panel_applet_ids() {
         sed -i \
             -e 's/^plugin=org\.kde\.plasma\.icontasks$/plugin=org.kde.windowsmodern.icontasks/' \
             -e 's/^plugin=org\.kde\.plasma\.systemtray$/plugin=org.kde.windowsmodern.systemtray/' \
+            -e 's/^plugin=org\.kde\.plasma\.digitalclock$/plugin=org.kde.windowsmodern.digitalclock/' \
             -e '/\[Containments\]\[.*\]\[Applets\]/,/\[/s/^plugin=metadata$/plugin=org.kde.windowsmodern.icontasks/' \
             "$appletsrc"
     elif [ "$direction" = "to-stock" ]; then
@@ -649,7 +650,10 @@ apply_transparency_offline() {
         kwriteconfig6 --file kwinrc --group Effect-blur --key NoiseStrength 0
         local kv
         for kv in "$CONFIG_HOME/Kvantum/Windows-modern/"*.kvconfig; do
-            [ -f "$kv" ] && sed -i -E 's/^(blurring|popup_blurring|blur_translucent)=.*/\1=true/' "$kv"
+            [ -f "$kv" ] && sed -i -E \
+                -e 's/^(blurring|popup_blurring|blur_translucent)=.*/\1=true/' \
+                -e 's/^(translucent_windows|transparent_dolphin_view|transparent_pcmanfm_sidepane|transparent_pcmanfm_view)=.*/\1=false/' \
+                "$kv"
         done
         local variant dt role sub src_svg dst_svg
         for variant in dark light; do
@@ -671,14 +675,23 @@ apply_transparency_offline() {
             done
         done
     else
-        local prev_blur
-        prev_blur="$(kreadconfig6 --file kwinrc --group Plugins --key blurEnabled --default true)"
-        printf 'blurEnabled=%s\n' "$prev_blur" > "$marker"
+        if [ ! -f "$marker" ]; then
+            local prev_blur
+            prev_blur="$(kreadconfig6 --file kwinrc --group Plugins --key blurEnabled --type bool --default true 2>/dev/null || echo true)"
+            case "$prev_blur" in
+                true|false) ;;
+                *) prev_blur="true" ;;
+            esac
+            printf 'blurEnabled=%s\n' "$prev_blur" > "$marker"
+        fi
         kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled --type bool false
         kwriteconfig6 --file kwinrc --group Plugins --key contrastEnabled --type bool false
         local kv
         for kv in "$CONFIG_HOME/Kvantum/Windows-modern/"*.kvconfig; do
-            [ -f "$kv" ] && sed -i -E 's/^(blurring|popup_blurring|blur_translucent)=.*/\1=false/' "$kv"
+            [ -f "$kv" ] && sed -i -E \
+                -e 's/^(blurring|popup_blurring|blur_translucent)=.*/\1=false/' \
+                -e 's/^(translucent_windows|transparent_dolphin_view|transparent_pcmanfm_sidepane|transparent_pcmanfm_view)=.*/\1=false/' \
+                "$kv"
         done
         local variant dt role sub
         for variant in dark light; do
@@ -752,6 +765,8 @@ apply_mode_settings() {
 
 apply_kde_core_config() {
     local mode="$1" reset_layout="$2" activate_sound="${3:-0}"
+    local is_upgrade=0
+    [ "$activate_sound" = "repair" ] && is_upgrade=1
 
     kwriteconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage "org.kde.windowsmodern.dark"
     kwriteconfig6 --file kdeglobals --group General --key font "Segoe UI,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular"
@@ -760,15 +775,34 @@ apply_kde_core_config() {
     kwriteconfig6 --file kdeglobals --group General --key smallestReadableFont "Segoe UI,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular"
     kwriteconfig6 --file kdeglobals --group General --key toolBarFont "Segoe UI,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular"
     kwriteconfig6 --file kdeglobals --group WM --key activeFont "Segoe UI,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular"
-    kwriteconfig6 --file kcminputrc --group Mouse --key cursorTheme "Windows-Modern-26H2"
-    kwriteconfig6 --file kcminputrc --group Mouse --key cursorSize 24
-    kwriteconfig6 --file plasmanotifyrc --group Notifications --key PopupPosition "BottomRight"
-    kwriteconfig6 --file plasmanotifyrc --group Notifications --key ShowPopupTimeout --type bool false
+    if [ -d "$SHARE_ROOT/icons/Windows-Modern-26H2" ] || [ -d "$DATA_HOME/icons/Windows-Modern-26H2" ]; then
+        kwriteconfig6 --file kcminputrc --group Mouse --key cursorTheme "Windows-Modern-26H2"
+        if [ "$is_upgrade" = 0 ] || [ -z "$(kreadconfig6 --file kcminputrc --group Mouse --key cursorSize 2>/dev/null || true)" ]; then
+            kwriteconfig6 --file kcminputrc --group Mouse --key cursorSize 24
+        fi
+    fi
+    local cur_popup_pos
+    cur_popup_pos="$(kreadconfig6 --file plasmanotifyrc --group Notifications --key PopupPosition 2>/dev/null || true)"
+    if [ -z "$cur_popup_pos" ] || [ "$cur_popup_pos" = "CloseToWidget" ]; then
+        kwriteconfig6 --file plasmanotifyrc --group Notifications --key PopupPosition "BottomRight"
+    fi
+    if [ -z "$(kreadconfig6 --file plasmanotifyrc --group Notifications --key ShowPopupTimeout 2>/dev/null || true)" ]; then
+        kwriteconfig6 --file plasmanotifyrc --group Notifications --key ShowPopupTimeout --type bool false
+    fi
+    if [ -z "$(kreadconfig6 --file plasmanotifyrc --group Notifications --key LowPriorityHistory 2>/dev/null || true)" ]; then
+        kwriteconfig6 --file plasmanotifyrc --group Notifications --key LowPriorityHistory --type bool true
+    fi
 
     kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key BorderSize "None"
     kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key BorderSizeAuto --type bool false
+    local corners_target="true"
+    if [ "$is_upgrade" = 1 ]; then
+        local prev_corners
+        prev_corners="$(kreadconfig6 --file kwinrc --group Plugins --key kwin_effect_windowsmodern_cornersEnabled 2>/dev/null || true)"
+        [ "$prev_corners" = "false" ] && corners_target="false"
+    fi
     strip_corners_plugin_keys
-    kwriteconfig6 --file kwinrc --group Plugins --key kwin_effect_windowsmodern_cornersEnabled --type bool true
+    kwriteconfig6 --file kwinrc --group Plugins --key kwin_effect_windowsmodern_cornersEnabled --type bool "$corners_target"
     local cso cid sys_qt=""
     if [ -n "$SCRIPTS_DIR" ] && [ -f "$SCRIPTS_DIR/distro-map.py" ]; then
         sys_qt="$(python3 -I "$SCRIPTS_DIR/distro-map.py" qt-plugin-dir --mode system 2>/dev/null || true)"
@@ -780,7 +814,7 @@ apply_kde_core_config() {
         ${sys_qt:+"$sys_qt/kwin/effects/plugins"/kwin_effect_windowsmodern_corners*.so}; do
         [ -f "$cso" ] || continue
         cid="$(basename "$cso" .so)"
-        kwriteconfig6 --file kwinrc --group Plugins --key "${cid}Enabled" --type bool true
+        kwriteconfig6 --file kwinrc --group Plugins --key "${cid}Enabled" --type bool "$corners_target"
     done
     kwriteconfig6 --file kwinrc --group Plugins --key minimizeallEnabled --type bool true
     local ks
@@ -790,13 +824,23 @@ apply_kde_core_config() {
     kwriteconfig6 --file kwinrc --group TabBox --key LayoutName "org.kde.windowsmodern.alttab"
     kwriteconfig6 --file kwinrc --group TabBox --key MultiScreenMode "1"
 
-    kwriteconfig6 --file plasma_workspace.notifyrc --group Event/startkde --key Action "Sound"
-    kwriteconfig6 --file plasma_workspace.notifyrc --group Event/notification --key Action "Popup|Sound"
-    kwriteconfig6 --file plasma_workspace.notifyrc --group Event/notification --key Sound "message-new-instant"
+    if [ "$is_upgrade" = 0 ] || [ -z "$(kreadconfig6 --file plasma_workspace.notifyrc --group Event/startkde --key Action 2>/dev/null || true)" ]; then
+        kwriteconfig6 --file plasma_workspace.notifyrc --group Event/startkde --key Action "Sound"
+    fi
+    if [ "$is_upgrade" = 0 ] || [ -z "$(kreadconfig6 --file plasma_workspace.notifyrc --group Event/notification --key Action 2>/dev/null || true)" ]; then
+        kwriteconfig6 --file plasma_workspace.notifyrc --group Event/notification --key Action "Popup|Sound"
+        kwriteconfig6 --file plasma_workspace.notifyrc --group Event/notification --key Sound "message-new-instant"
+    fi
 
-    kwriteconfig6 --file spectaclerc --group General --key useReleaseToCapture --type bool true
-    kwriteconfig6 --file spectaclerc --group General --key autoSaveImage --type bool true
-    kwriteconfig6 --file spectaclerc --group General --key clipboardGroup "PostScreenshotCopyImage"
+    if [ "$is_upgrade" = 0 ] || [ -z "$(kreadconfig6 --file spectaclerc --group General --key useReleaseToCapture 2>/dev/null || true)" ]; then
+        kwriteconfig6 --file spectaclerc --group General --key useReleaseToCapture --type bool true
+    fi
+    if [ "$is_upgrade" = 0 ] || [ -z "$(kreadconfig6 --file spectaclerc --group General --key autoSaveImage 2>/dev/null || true)" ]; then
+        kwriteconfig6 --file spectaclerc --group General --key autoSaveImage --type bool true
+    fi
+    if [ "$is_upgrade" = 0 ] || [ -z "$(kreadconfig6 --file spectaclerc --group General --key clipboardGroup 2>/dev/null || true)" ]; then
+        kwriteconfig6 --file spectaclerc --group General --key clipboardGroup "PostScreenshotCopyImage"
+    fi
 
     if [ "$INSTALL_SCOPE" = "user" ]; then
         mkdir -p "$CONFIG_HOME/environment.d"
@@ -927,9 +971,10 @@ remove_user_theme_overlays() {
         python3 -I "$SCRIPTS_DIR/windows-shortcuts.py" restore --group apps >/dev/null 2>&1 || true
         python3 -I "$SCRIPTS_DIR/windows-shortcuts.py" clipboard-release >/dev/null 2>&1 || true
         python3 -I "$SCRIPTS_DIR/windows-shortcuts.py" run-release >/dev/null 2>&1 || true
+        python3 -I "$SCRIPTS_DIR/windows-shortcuts.py" quicklinks-release >/dev/null 2>&1 || true
     fi
     if [ -n "$SCRIPTS_DIR" ] && [ -f "$SCRIPTS_DIR/desktop-contextmenu.py" ] && [ -f "$CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" ]; then
-        python3 -I "$SCRIPTS_DIR/desktop-contextmenu.py" restore \
+        python3 -I "$SCRIPTS_DIR/desktop-contextmenu.py" --restore \
             --layout "$CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" >/dev/null 2>&1 || true
     elif [ -f "$CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" ] && command -v kwriteconfig6 >/dev/null 2>&1; then
         if [ "$(kreadconfig6 --file "$CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" --group ActionPlugins --group 0 --key 'RightButton;NoModifier' 2>/dev/null || true)" = "org.kde.windowsmodern.contextmenu" ]; then
@@ -941,16 +986,21 @@ remove_user_theme_overlays() {
     fi
 
     rm -rf "$DATA_HOME/plasma/shells/org.kde.plasma.desktop" \
-           "$DATA_HOME/plasma/shells/org.kde.windowsmodern.lockscreen" \
-           "$CONFIG_HOME/Kvantum/Windows-modern" \
-           "$DATA_HOME/aurorae/themes/windows-modern-dark-aurorae" \
-           "$DATA_HOME/aurorae/themes/windows-modern-light-aurorae" \
-           "$DATA_HOME/plasma/desktoptheme/Windows-modern-dark" \
-           "$DATA_HOME/plasma/desktoptheme/Windows-modern-light" 2>/dev/null || true
-    rm -f "$DATA_HOME/color-schemes/WindowsModernDark.colors" \
-          "$DATA_HOME/color-schemes/WindowsModernLight.colors" \
-          "$DATA_HOME/applications/windowsmodern-screenshot.desktop" \
-          "$CONFIG_HOME/fontconfig/conf.d/25-windows-modern-typography.conf" \
+           "$CONFIG_HOME/Kvantum/Windows-modern" 2>/dev/null || true
+    if [ "$SHARE_ROOT" != "$DATA_HOME" ]; then
+        rm -rf "$DATA_HOME/plasma/shells/org.kde.windowsmodern.lockscreen" \
+               "$DATA_HOME/aurorae/themes/windows-modern-dark-aurorae" \
+               "$DATA_HOME/aurorae/themes/windows-modern-light-aurorae" \
+               "$DATA_HOME/plasma/desktoptheme/Windows-modern-dark" \
+               "$DATA_HOME/plasma/desktoptheme/Windows-modern-light" 2>/dev/null || true
+        rm -f "$DATA_HOME/color-schemes/WindowsModernDark.colors" \
+              "$DATA_HOME/color-schemes/WindowsModernLight.colors" \
+              "$DATA_HOME/applications/windowsmodern-screenshot.desktop" 2>/dev/null || true
+    else
+        rm -rf "$DATA_HOME/plasma/desktoptheme/Windows-modern-dark/.orig-translucent" \
+               "$DATA_HOME/plasma/desktoptheme/Windows-modern-light/.orig-translucent" 2>/dev/null || true
+    fi
+    rm -f "$CONFIG_HOME/fontconfig/conf.d/25-windows-modern-typography.conf" \
           "$CONFIG_HOME/environment.d/25-windows-modern-typography.conf" \
           "$CONFIG_HOME/environment.d/90-windows-modern-plugins.conf" \
           "$WM_USER_DIR/transparency-off" 2>/dev/null || true

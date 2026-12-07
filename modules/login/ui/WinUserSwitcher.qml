@@ -98,4 +98,10 @@ ListView {
             }
         }
     }
+
+    Component.onCompleted: {
+        if (root.currentIndex !== PlasmaLogin.GreeterState.userListIndex) {
+            root.currentIndex = PlasmaLogin.GreeterState.userListIndex;
+        }
+    }
 }

@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 the `Version` field shared by every component's metadata.
 
+## [1.2.6] - 2026-12-07
+
+### Fixed
+
+- **Notification Reliability & Action Preservation**:
+  - Preserved notification click-to-open, action buttons, and inline reply in Notification Center (`Win+N`) when desktop Toast banners expire or are dismissed (`ExpiredRole` instead of `NotificationManager::Notifications::expire` on non-transient interactive/resident items, preventing premature D-Bus `NotificationClosed` teardown).
+  - Enabled low-priority notification history (`LowPriorityHistory=true`) by default when unconfigured so muted chat and background notifications remain accessible in Notification Center after banner timeout.
+  - Absorbed active banners into Notification Center when opening `Win+N` or entering Do Not Disturb / Focus / fullscreen inhibition so already-seen or hours-old notifications never re-pop later, fixed deferred `popupModel.window` Wayland activation binding, eliminated delegate teardown `TypeError` warnings, and added `org.kde.plasma.digitalclock` migration on `--no-layout-reset` upgrades.
+- **Shell Menus, Popups, Materials & Tooltips**:
+  - Restored JumpList section headers (`Places`, `Recent Files`, `Actions`) in taskbar right-click menus, unified Windows 11 26H2 Fluent menu icon style/optical size/stroke weight and Light/Dark adaptation across desktop, panel, and native app context menus, and added missing `TRANSLATION_DOMAIN` to the desktop context menu plugin.
+  - Fixed Start button right-click (`Win+X` Quick Links) and context-menu dismissal on Qt 6.11 Wayland, bound Start auto-hide/tooltip status to actual popup visibility, and enabled `Escape`/outside-click dismissal on Snap Assist.
+  - Excluded Plasma SVG tooltips from Kvantum tooltip corner clipping so `4 DIP` `widgets/tooltip.svg` borders and Acrylic veils align cleanly, hid fallback app icons behind live `Alt+Tab` and Snap Assist window thumbnails, and fixed passwordless lock-screen `Kirigami` import and media transport bindings.
+- **Packaging & User Lifecycle Hardening**:
+  - Fixed `desktop-contextmenu.py --restore` invocation during `deactivate`/`restore`, normalized offline transparency state markers, preserved `--user` scope theme packages on `deactivate`, preserved user rounded-corner/sound preferences on `upgrade`, and fixed `nix/konsole-chrome.nix` source-tree resolution.
+
 ## [1.2.5] - 2026-12-02
 
 ### Added

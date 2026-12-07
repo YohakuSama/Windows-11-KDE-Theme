@@ -156,8 +156,17 @@ in
         done
         "$kwrite" --file kwinrc --group TabBox --key LayoutName "org.kde.windowsmodern.alttab"
         "$kwrite" --file kwinrc --group TabBox --key MultiScreenMode "1"
-        "$kwrite" --file plasmanotifyrc --group Notifications --key PopupPosition "BottomRight"
-        "$kwrite" --file plasmanotifyrc --group Notifications --key ShowPopupTimeout --type bool false
+        kread="${pkgs.kdePackages.kconfig}/bin/kreadconfig6"
+        wm_popup_pos="$("$kread" --file plasmanotifyrc --group Notifications --key PopupPosition)"
+        if [ -z "$wm_popup_pos" ] || [ "$wm_popup_pos" = "CloseToWidget" ]; then
+          "$kwrite" --file plasmanotifyrc --group Notifications --key PopupPosition "BottomRight"
+        fi
+        if [ -z "$("$kread" --file plasmanotifyrc --group Notifications --key ShowPopupTimeout)" ]; then
+          "$kwrite" --file plasmanotifyrc --group Notifications --key ShowPopupTimeout --type bool false
+        fi
+        if [ -z "$("$kread" --file plasmanotifyrc --group Notifications --key LowPriorityHistory)" ]; then
+          "$kwrite" --file plasmanotifyrc --group Notifications --key LowPriorityHistory --type bool true
+        fi
 
         ${lib.optionalString (cfg.privateAssets.enable && cfg.privateAssets.installSounds) ''
           "$kwrite" --file kdeglobals --group Sounds --key Theme "${soundThemeName}"

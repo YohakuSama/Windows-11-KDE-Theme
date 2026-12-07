@@ -49,7 +49,7 @@ PlasmaCore.PopupPlasmaWindow {
             return Qt.TopEdge
     }
 
-    readonly property rect panelScreen: Plasmoid.containment.screenGeometry
+    readonly property rect panelScreen: Plasmoid.containment ? Plasmoid.containment.screenGeometry : Plasmoid.screenGeometry
     readonly property var panelWindow: visualParent ? visualParent.Window.window : null
     readonly property bool verticalPanel: Plasmoid.formFactor === PlasmaCore.Types.Vertical
     readonly property real panelExtent: panelWindow ? (verticalPanel ? panelWindow.width : panelWindow.height) : 0

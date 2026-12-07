@@ -102,7 +102,7 @@ MouseArea {
         readonly property int trailingInset: Math.round((compact ? 22 : 16) * contentScale)
         readonly property int iconGap: compact ? Math.round(4 * contentScale)
             : Math.max(0, Math.round(37 * contentScale) - leadingInset - magnifier.width)
-        readonly property bool mirrored: box.LayoutMirroring.enabled
+        readonly property bool mirrored: box.LayoutMirroring.enabled || Qt.application.layoutDirection === Qt.RightToLeft
         readonly property real availableLabelWidth: Math.max(0,
             width - leadingInset - trailingInset - magnifier.width - iconGap)
         readonly property bool showPlaceholder: availableLabelWidth >= 12 && placeholderLabel.implicitHeight <= height

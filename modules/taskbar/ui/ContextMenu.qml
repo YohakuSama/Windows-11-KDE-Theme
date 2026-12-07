@@ -163,7 +163,7 @@ PlasmaExtras.Menu {
                 var item = newMenuItem(menu);
                 item.action = section["actions"][i];
 
-                textMetrics.text = item.action.text.replace("&", "&&");
+                textMetrics.text = item.action.text.replace(/&/g, "&&");
                 item.action.text = textMetrics.elidedText;
 
                 menu.addMenuItem(item, startNewInstanceItem);

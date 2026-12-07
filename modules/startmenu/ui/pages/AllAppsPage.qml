@@ -324,6 +324,7 @@ Item {
 
                     Grid {
                         anchors.centerIn: parent
+                        layoutDirection: Qt.application.layoutDirection
                         width: parent.width * 0.84
                         height: width
                         columns: 2
@@ -378,6 +379,7 @@ Item {
                                 Grid {
                                     visible: slot.cluster
                                     anchors.centerIn: parent
+                                    layoutDirection: Qt.application.layoutDirection
                                     columns: 2
                                     spacing: 2
                                     Repeater {

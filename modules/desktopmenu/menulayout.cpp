@@ -229,8 +229,10 @@ void setMenuActionIcon(QAction *action, bool dark, const QColor &accent, bool pa
     const QString fallbackRole = action->property("wmMenuFallbackRole").toString();
     const QString shellAsset = action->property("wmMenuShellAsset").toString();
     if (!explicitRole.isEmpty() || !fallbackRole.isEmpty() || !shellAsset.isEmpty()) {
-        action->setIcon(nativeMenuIcon(explicitRole, fallbackRole, shellAsset,
-                                       dark, accent, !panelMenu));
+        const QIcon applied = nativeMenuIcon(explicitRole, fallbackRole, shellAsset,
+                                             dark, accent, !panelMenu);
+        action->setIcon(applied);
+        action->setProperty("wmMenuAppliedIconCacheKey", applied.cacheKey());
         return;
     }
     const QIcon origIcon = action->property("wmMenuOriginalIcon").value<QIcon>();
@@ -242,11 +244,13 @@ void setMenuActionIcon(QAction *action, bool dark, const QColor &accent, bool pa
             if (const QIcon glyph = nativeMenuIcon(resolvedRole, {}, {}, dark, accent, !panelMenu);
                 !glyph.isNull()) {
                 action->setIcon(glyph);
+                action->setProperty("wmMenuAppliedIconCacheKey", glyph.cacheKey());
                 return;
             }
         }
     }
     action->setIcon(origIcon);
+    action->setProperty("wmMenuAppliedIconCacheKey", QVariant());
 }
 
 bool menuHasLeadingColumn(const QMenu *menu)
@@ -385,8 +389,17 @@ public:
         const auto *mi = qstyleoption_cast<const QStyleOptionMenuItem *>(option);
         if (!mi)
             return QProxyStyle::sizeFromContents(type, option, contentsSize, widget);
-        if (mi->menuItemType == QStyleOptionMenuItem::Separator)
-            return QSize(16, 9);
+        if (mi->menuItemType == QStyleOptionMenuItem::Separator) {
+            const QString sectionTitle = mi->text.trimmed();
+            if (sectionTitle.isEmpty())
+                return QSize(16, 9);
+            const auto *menu = qobject_cast<const QMenu *>(widget);
+            const int leadPad = menuHasLeadingColumn(menu) ? 36 : 12;
+            QFont secFont = mi->font;
+            secFont.setPixelSize(qMax(11, QFontMetrics(mi->font).height() - 4));
+            const int secWidth = QFontMetrics(secFont).horizontalAdvance(sectionTitle);
+            return QSize(qMax(202, leadPad + secWidth + 12), 30);
+        }
 
         const auto *menu = qobject_cast<const QMenu *>(widget);
         const bool hasLead = menuHasLeadingColumn(menu);
@@ -408,8 +421,7 @@ public:
         const QString shortcut = visibleShortcutText(menu, matched, tabShortcut);
 
         const QFontMetrics fm(mi->font);
-        const int labelWidth = fm.horizontalAdvance(QKeySequence::mnemonic(label).isEmpty()
-            ? label : QString(label).remove(QLatin1Char('&')));
+        const int labelWidth = fm.size(Qt::TextShowMnemonic, label).width();
         int shortcutBlock = 0;
         if (!shortcut.isEmpty()) {
             QFont scFont = mi->font;
@@ -476,9 +488,36 @@ public:
         painter->setRenderHint(QPainter::Antialiasing, true);
 
         if (mi->menuItemType == QStyleOptionMenuItem::Separator) {
-            const int y = mi->rect.center().y();
+            const QString sectionTitle = mi->text.trimmed();
             const QColor line = m_dark ? QColor(255, 255, 255, 22) : QColor(0, 0, 0, 18);
-            painter->fillRect(QRect(mi->rect.left() + 6, y, qMax(0, mi->rect.width() - 12), 1), line);
+            if (sectionTitle.isEmpty()) {
+                const int y = mi->rect.center().y();
+                painter->fillRect(QRect(mi->rect.left() + 6, y, qMax(0, mi->rect.width() - 12), 1), line);
+                painter->restore();
+                return;
+            }
+            if (mi->rect.top() > 8) {
+                painter->fillRect(QRect(mi->rect.left() + 6, mi->rect.top() + 2,
+                                        qMax(0, mi->rect.width() - 12), 1), line);
+            }
+            const auto *menu = qobject_cast<const QMenu *>(widget);
+            const bool rtl = mi->direction == Qt::RightToLeft;
+            const int leadPad = menuHasLeadingColumn(menu) ? 36 : 12;
+            QFont secFont = mi->font;
+            secFont.setPixelSize(qMax(11, QFontMetrics(mi->font).height() - 4));
+            const QColor secColor = m_dark ? QColor("#9D9D9D") : QColor("#616161");
+            const QRect titleRect = rtl
+                ? QRect(mi->rect.left() + 12, mi->rect.top() + (mi->rect.top() > 8 ? 4 : 0),
+                        qMax(0, mi->rect.width() - leadPad - 12),
+                        qMax(0, mi->rect.height() - (mi->rect.top() > 8 ? 4 : 0)))
+                : QRect(mi->rect.left() + leadPad, mi->rect.top() + (mi->rect.top() > 8 ? 4 : 0),
+                        qMax(0, mi->rect.width() - leadPad - 12),
+                        qMax(0, mi->rect.height() - (mi->rect.top() > 8 ? 4 : 0)));
+            painter->setFont(secFont);
+            painter->setPen(secColor);
+            painter->drawText(titleRect,
+                              Qt::AlignVCenter | (rtl ? Qt::AlignRight : Qt::AlignLeft) | Qt::TextSingleLine,
+                              QFontMetrics(secFont).elidedText(sectionTitle, Qt::ElideRight, titleRect.width()));
             painter->restore();
             return;
         }
@@ -882,9 +921,13 @@ void DesktopMenuLayout::restoreAppearance(QMenu *menu)
     for (auto *action : menu->actions()) {
         const auto icon = action->property("wmMenuOriginalIcon");
         if (!icon.isValid()) continue;
-        action->setIcon(icon.value<QIcon>());
+        const QVariant appliedKey = action->property("wmMenuAppliedIconCacheKey");
+        if (!appliedKey.isValid() || action->icon().cacheKey() == appliedKey.toLongLong()) {
+            action->setIcon(icon.value<QIcon>());
+        }
         action->setProperty("wmMenuOriginalIcon", QVariant());
         action->setProperty("wmMenuOriginalIconName", QVariant());
+        action->setProperty("wmMenuAppliedIconCacheKey", QVariant());
     }
     if (auto *customStyle = dynamic_cast<DesktopMenuStyle *>(menu->style())) {
         menu->setStyle(nullptr);

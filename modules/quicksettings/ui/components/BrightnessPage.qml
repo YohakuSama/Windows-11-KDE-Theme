@@ -67,36 +67,38 @@ Lib.Page {
             }
         }
 
-        RowLayout {
+        ColumnLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: 44
-            Layout.leftMargin: 12
-            Layout.rightMargin: 12
+            spacing: 2
             visible: keyboardControl.isBrightnessAvailable
-            Item {
-                Layout.preferredWidth: 20
-                Layout.preferredHeight: 20
-                NativeGlyph {
-                    anchors.fill: parent
-                    roleName: "input-keyboard-brightness"
-                }
-            }
-            ColumnLayout {
+
+            PlasmaComponents3.Label {
                 Layout.fillWidth: true
-                PlasmaComponents3.Label { text: i18n("Keyboard Backlight") }
-                Lib.Slider {
-                    shellAccent: page.shellAccent
-                    Layout.fillWidth: true
-                    sliderAccessibleName: i18n("Keyboard Backlight")
-                    trackEnabled: keyboardControl.isBrightnessAvailable && keyboardControl.brightnessMax > 0
-                    from: 0
-                    to: keyboardControl.brightnessMax
-                    value: keyboardControl.brightness
-                    stepSize: 1
-                    onMoved: v => {
-                        if (keyboardControl.isBrightnessAvailable && keyboardControl.brightnessMax > 0)
-                            keyboardControl.brightness = v;
-                    }
+                Layout.leftMargin: 22
+                Layout.rightMargin: 22
+                text: i18n("Keyboard Backlight")
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                font: Kirigami.Theme.smallFont
+                opacity: 0.8
+                color: Kirigami.Theme.textColor
+            }
+
+            Lib.Slider {
+                shellAccent: page.shellAccent
+                Layout.fillWidth: true
+                Layout.leftMargin: 12
+                Layout.rightMargin: 12
+                sliderAccessibleName: i18n("Keyboard Backlight")
+                iconSource: "input-keyboard-brightness"
+                trackEnabled: keyboardControl.isBrightnessAvailable && keyboardControl.brightnessMax > 0
+                from: 0
+                to: keyboardControl.brightnessMax
+                value: keyboardControl.brightness
+                stepSize: 1
+                onMoved: v => {
+                    if (keyboardControl.isBrightnessAvailable && keyboardControl.brightnessMax > 0)
+                        keyboardControl.brightness = v;
                 }
             }
         }

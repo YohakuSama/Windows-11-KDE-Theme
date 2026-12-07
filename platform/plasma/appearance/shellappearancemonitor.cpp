@@ -691,7 +691,7 @@ void polishTransientPlasmaWindow(QQuickWindow *window, TransientPlasmaWindowKind
                 window->setProperty("margin", 8);
             }
         }
-        applyRoundedWindowBlur(window, 8.0);
+        applyRoundedWindowBlur(window, 4.0);
     }
 }
 } // namespace

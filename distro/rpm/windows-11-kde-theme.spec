@@ -2,7 +2,7 @@
 %global __requires_exclude ^qt6qmlimport\\(org\\.kde\\.plasma\\.(login|networkmanagement|private\\.(battery|volume)).*\\)$
 
 Name:           windows-11-kde-theme
-Version:        1.2.5
+Version:        1.2.6
 Release:        1%{?dist}%{?suse_version:%{!?dist:.suse}}
 Summary:        Complete Windows 11 26H2 global theme and shell suite for KDE Plasma 6
 License:        GPL-3.0-or-later AND GPL-2.0-or-later AND MIT AND OFL-1.1 AND LicenseRef-Microsoft-Windows-EULA
@@ -210,5 +210,8 @@ fi
 %{_datadir}/doc/%{name}
 
 %changelog
+* Mon Dec 07 2026 Yohaku <https://github.com/YohakuSama> - 1.2.6-1
+- Fix notification loss and interactive action retention, unify 26H2 context menu icons and JumpList sections, align tooltip/popup geometry, and harden lifecycle rollback
+
 * Wed Dec 02 2026 Yohaku <https://github.com/YohakuSama> - 1.2.5-1
 - Unified multi-distro native RPM packaging for Fedora and openSUSE

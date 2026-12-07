@@ -95,6 +95,8 @@ Item {
         if (quickLinksDialog && quickLinksDialog.visible)
             quickLinksDialog.visible = false;
     }
+    readonly property bool popupVisible: root.visible || quickLinksDialog.visible
+    readonly property bool quickLinksShown: quickLinksDialog.visible
     readonly property bool menuShown: root.visible && root.taskbarSearchAnchor === null
     readonly property bool searchShown: root.visible && root.searching
     readonly property bool taskbarSearchActive: searchShown && root.taskbarSearchAnchor !== null
@@ -218,6 +220,10 @@ Item {
             quickLinksDialog.dismiss();
             return;
         }
+        if (fromPointer && (Date.now() - quickLinksDialog.lastAutoCloseTime) < 250) {
+            quickLinksDialog.lastAutoCloseTime = 0;
+            return;
+        }
         if (!startButton || !quickLinksAnchor.Window.window || !quickLinksAnchor.visible
             || startButton.width <= 0 || startButton.height <= 0)
             return;
@@ -284,9 +290,12 @@ Item {
         backgroundHints: root.backgroundHints
         visible: false
         hideOnWindowDeactivate: true
+        property double lastAutoCloseTime: 0
         onActiveChanged: {
-            if (!active && visible)
-                quickLinksDialog.dismiss();
+            if (!active && visible) {
+                lastAutoCloseTime = Date.now();
+                quickLinksDialog.closeCoordinatedPopup();
+            }
         }
         function applyQuickLinksSlide() {
             if (!main.splitBlurProvider || typeof main.splitBlurProvider.setPanelPopupSlide !== "function")

@@ -41,7 +41,9 @@ PlasmaCore.Window {
         Math.max(1, availableZoneHeight - topBarHeight - contentInset * 2 - 4)))
 
     visible: false
-    flags: Qt.X11BypassWindowManagerHint | Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
+    flags: Qt.Popup | Qt.FramelessWindowHint
+    onActiveChanged: if (visible && !active) dismissed()
+    onVisibleChanged: if (!visible) dismissed()
     width: Math.min(zoneRect.width, gridWidth + contentInset * 2 + leftPadding + rightPadding)
     height: Math.min(zoneRect.height, topBarHeight + viewportHeight + contentInset * 2 + 4 + topPadding + bottomPadding)
 
@@ -69,6 +71,8 @@ PlasmaCore.Window {
         reposition();
         visible = true;
         reposition();
+        requestActivate();
+        container.forceActiveFocus();
         return true;
     }
 
@@ -89,6 +93,11 @@ PlasmaCore.Window {
 
         width: Math.max(1, assist.width - assist.leftPadding - assist.rightPadding)
         height: Math.max(1, assist.height - assist.topPadding - assist.bottomPadding)
+        focus: true
+        Keys.onEscapePressed: event => {
+            assist.dismissed();
+            event.accepted = true;
+        }
 
         MouseArea {
             anchors.fill: parent
@@ -243,10 +252,13 @@ PlasmaCore.Window {
                                 width: Math.min(32, parent.width, parent.height)
                                 height: width
                                 roundToIconSize: false
+                                visible: !assistThumbnail.client || !assistThumbnail.client.readyForPainting
+                                    || GraphicsInfo.api === GraphicsInfo.Software
                                 source: cardItem.win ? cardItem.win.icon : ""
                             }
 
                             KWin.WindowThumbnail {
+                                id: assistThumbnail
                                 anchors.fill: parent
                                 wId: cardItem.win ? cardItem.win.internalId : ""
                                 layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software

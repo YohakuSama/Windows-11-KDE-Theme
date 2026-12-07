@@ -21,7 +21,7 @@
         "Id": "org.kde.windowsmodern.showdesktop",
         "License": "GPL-2.0-or-later",
         "Name": "Show Desktop (Windows 11)",
-        "Version": "1.2.5",
+        "Version": "1.2.6",
         "Website": "https://github.com/YohakuSama/Windows-11-KDE-Theme",
         "Name[zh_CN]": "显示桌面（Windows 11）",
         "Description[zh_CN]": "点击任务栏末端显示桌面",

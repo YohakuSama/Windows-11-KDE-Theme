@@ -898,6 +898,9 @@ post_kwin_effects() {
     if [ -z "$(kreadconfig6 --file plasmanotifyrc --group Notifications --key ShowPopupTimeout)" ]; then
         kwriteconfig6 --notify --file plasmanotifyrc --group Notifications --key ShowPopupTimeout false
     fi
+    if [ -z "$(kreadconfig6 --file plasmanotifyrc --group Notifications --key LowPriorityHistory)" ]; then
+        kwriteconfig6 --notify --file plasmanotifyrc --group Notifications --key LowPriorityHistory --type bool true
+    fi
     if [ ! -f "$TRANSPARENCY_OFF_FILE" ]; then
         if [ -z "$(kreadconfig6 --file kwinrc --group Plugins --key blurEnabled)" ]; then
             kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled true

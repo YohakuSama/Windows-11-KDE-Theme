@@ -24,6 +24,7 @@ find_package(KF6 REQUIRED COMPONENTS
     WindowSystem
 )
 find_package(Plasma REQUIRED)
+add_definitions(-DTRANSLATION_DOMAIN=\"plasma_containmentactions_org.kde.windowsmodern.contextmenu\")
 kcoreaddons_add_plugin(org.kde.windowsmodern.contextmenu
     SOURCES
         nativecontextmenu.cpp

@@ -378,6 +378,8 @@ FocusScope {
                         width: Kirigami.Units.iconSizes.huge
                         height: width
                         roundToIconSize: false
+                        visible: !thumbnail.client || !thumbnail.client.readyForPainting
+                            || GraphicsInfo.api === GraphicsInfo.Software
                         source: card.model.icon
                     }
 

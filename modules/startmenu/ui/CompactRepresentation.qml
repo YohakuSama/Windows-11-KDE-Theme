@@ -73,11 +73,11 @@ Item {
 
         if (openLeadTimer.running) {
             openLeadTimer.stop();
-            if (dashWindow.visible)
+            if (dashWindow.popupVisible)
                 dashWindow.toggleMenu();
             return;
         }
-        if (!dashWindow.visible && Kirigami.Units.shortDuration > 0) {
+        if (!dashWindow.popupVisible && Kirigami.Units.shortDuration > 0) {
             openLeadTimer.restart();
         } else {
             dashWindow.toggleMenu();
@@ -128,7 +128,7 @@ Item {
         }
     }
 
-    Plasmoid.status: dashWindow && dashWindow.visible ? PlasmaCore.Types.RequiresAttentionStatus : PlasmaCore.Types.PassiveStatus
+    Plasmoid.status: dashWindow && dashWindow.popupVisible ? PlasmaCore.Types.RequiresAttentionStatus : PlasmaCore.Types.PassiveStatus
 
     // Expose the button to screen readers and accessibility tools: without
     // these the Start button is absent from the accessibility tree.
@@ -150,11 +150,11 @@ Item {
         }
     }
 
-    // Use the same 30px icon canvas as task icons. The default logo keeps
+    // Use the same 28px icon canvas as task icons. The default logo keeps
     // its original 4px optical inset on the 64px artwork canvas.
     readonly property bool useDefaultLogo: !useCustomButtonImage && Plasmoid.configuration.icon === "start-here"
     readonly property int cellThickness: vertical ? width : height
-    // Match the task icon canvas at 30 logical pixels, including the
+    // Match the task icon canvas at 28 logical pixels, including the
     // original optical inset. Qt applies fractional output scaling.
     readonly property int startIconSize: inPanel
         ? TaskbarGeometry.iconCanvasSize(width, height)
@@ -225,11 +225,17 @@ Item {
 
         anchors.fill: parent
         hoverEnabled: true
+        property bool suppressQuickLinksToggle: false
         acceptedButtons: root.inPanel && !(Plasmoid.containment?.corona?.editMode ?? false)
             ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
 
         onPressed: mouse => {
-            if (mouse.button === Qt.RightButton) return;
+            if (mouse.button === Qt.RightButton) {
+                suppressQuickLinksToggle = !!(root.dashWindow && root.dashWindow.quickLinksShown);
+                if (suppressQuickLinksToggle)
+                    root.dashWindow.toggleQuickLinks(true);
+                return;
+            }
             if (root.focus)
                 root.focus = false;
             if (root.useDefaultLogo) {
@@ -242,6 +248,7 @@ Item {
             }
         }
         onCanceled: {
+            suppressQuickLinksToggle = false;
             if (root.useDefaultLogo) {
                 startLogo.cancelPress();
             } else {
@@ -263,6 +270,10 @@ Item {
         }
         onClicked: mouse => {
             if (mouse.button === Qt.RightButton) {
+                if (suppressQuickLinksToggle) {
+                    suppressQuickLinksToggle = false;
+                    return;
+                }
                 if (root.dashWindow) root.dashWindow.toggleQuickLinks(true);
             } else {
                 root.activateStart(true);
@@ -271,7 +282,7 @@ Item {
 
         PlasmaCore.ToolTipArea {
             anchors.fill: parent
-            active: !(root.dashWindow?.visible ?? false)
+            active: !(root.dashWindow?.popupVisible ?? false)
             mainText: i18nc("@action:button the Start menu button", "Start")
             textFormat: Text.PlainText
         }

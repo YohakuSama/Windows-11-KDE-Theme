@@ -9,10 +9,11 @@ geometry and interaction constraints, not a second progress inventory.
 
 ## Taskbar
 
-- Standard panel height: 48 logical pixels. Start, Search, Task View and
-  tasks use a 30px icon canvas constrained by their cells, with a 4px
-  total inset. `core/design/taskbarGeometry.js` is the shared source of
-  this canvas rule; each applet receives a self-contained native copy.
+- Standard panel height: 48 logical pixels. Start and app tasks use a 28px
+  icon canvas, while full-bleed shell glyphs (Search, Task View) use a 24px
+  canvas, constrained by their cells with a 4px total tile inset.
+  `core/design/taskbarGeometry.js` is the shared source of this canvas rule;
+  each applet receives a self-contained native copy.
   Preserve aspect ratio and optical padding. Let Qt apply
   fractional scaling; do not crop app artwork. Constrain the canvas by both
   cell dimensions and hide it when no usable extent remains. Task stripes

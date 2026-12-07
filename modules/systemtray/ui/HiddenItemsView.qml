@@ -51,6 +51,7 @@ PlasmaComponents3.ScrollView {
 
     GridView {
         id: hiddenTasks
+        layoutDirection: Qt.application.layoutDirection
 
         HoverHandler { id: viewportHover }
 

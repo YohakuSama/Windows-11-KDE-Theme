@@ -44,6 +44,7 @@ private:
 
     QPointer<SystemTraySettings> m_settings;
     QPointer<DBusServiceObserver> m_dbusObserver;
+    bool m_modernClockAvailable = false;
 
     QMap<QString /*plugin id*/, KPluginMetaData> m_systrayApplets;
 };

@@ -188,6 +188,7 @@ Rectangle {
 
         RowLayout {
             Layout.alignment: Qt.AlignHCenter
+            layoutDirection: Qt.LeftToRight
             spacing: 0
             Transport {
                 objectName: "wmMediaPrevious"

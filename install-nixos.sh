@@ -1055,6 +1055,9 @@ fi
 if [ -z "$(kreadconfig6 --file plasmanotifyrc --group Notifications --key ShowPopupTimeout)" ]; then
     kwriteconfig6 --notify --file plasmanotifyrc --group Notifications --key ShowPopupTimeout false
 fi
+if [ -z "$(kreadconfig6 --file plasmanotifyrc --group Notifications --key LowPriorityHistory)" ]; then
+    kwriteconfig6 --notify --file plasmanotifyrc --group Notifications --key LowPriorityHistory --type bool true
+fi
 if [ ! -L "$CONFIG/plasma_workspace.notifyrc" ]; then
     if [ -z "$(kreadconfig6 --file plasma_workspace.notifyrc --group Event/startkde --key Action)" ]; then
         kwriteconfig6 --file plasma_workspace.notifyrc --group Event/startkde --key Action Sound

@@ -10,7 +10,8 @@ import shutil
 import subprocess
 import xml.etree.ElementTree as ET
 
-ROOT = Path(__file__).absolute().parents[1]
+_SELF_DIR = Path(__file__).resolve().parent
+ROOT = _SELF_DIR.parents[1] if (_SELF_DIR.parents[1] / "core/source-map.json").is_file() else _SELF_DIR.parent
 DATA = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
 STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state"))

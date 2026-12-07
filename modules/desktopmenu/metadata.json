@@ -10,7 +10,7 @@
         "Description": "Windows 11 26H2 compact desktop context menu using KDE native actions.",
         "Icon": "view-list-icons",
         "License": "GPL-3.0-or-later",
-        "Version": "1.2.5",
+        "Version": "1.2.6",
         "Website": "https://github.com/YohakuSama/Windows-11-KDE-Theme",
         "Description[zh_CN]": "基于 KDE 原生操作的 Windows 11 26H2 紧凑桌面右键菜单",
         "Name[zh_TW]": "Windows 11 桌面選單",

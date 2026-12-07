@@ -15,6 +15,7 @@
 #include <KPluginMetaData>
 #include <Plasma/PluginLoader>
 
+#include <algorithm>
 #include <QDBusConnection>
 
 PlasmoidRegistry::PlasmoidRegistry(QPointer<SystemTraySettings> settings, QObject *parent)
@@ -49,7 +50,11 @@ void PlasmoidRegistry::init()
 
     connect(m_settings, &SystemTraySettings::enabledPluginsChanged, this, &PlasmoidRegistry::onEnabledPluginsChanged);
 
-    for (const auto &info : Plasma::PluginLoader::self()->listAppletMetaData(QString())) {
+    const auto applets = Plasma::PluginLoader::self()->listAppletMetaData(QString());
+    m_modernClockAvailable = std::any_of(applets.cbegin(), applets.cend(), [](const KPluginMetaData &md) {
+        return md.pluginId() == QLatin1String("org.kde.windowsmodern.digitalclock");
+    });
+    for (const auto &info : applets) {
         registerPlugin(info);
     }
 
@@ -86,6 +91,13 @@ void PlasmoidRegistry::packageInstalled(const QString &pluginId)
 {
     qCDebug(SYSTEM_TRAY) << "New package installed" << pluginId;
 
+    if (pluginId == QLatin1String("org.kde.windowsmodern.digitalclock")) {
+        m_modernClockAvailable = true;
+        if (m_systrayApplets.contains(QStringLiteral("org.kde.plasma.notifications"))) {
+            unregisterPlugin(QStringLiteral("org.kde.plasma.notifications"));
+        }
+    }
+
     if (m_systrayApplets.contains(pluginId)) {
         if (m_settings->isEnabledPlugin(pluginId) && !m_dbusObserver->isDBusActivable(pluginId)) {
             Q_EMIT plasmoidStopped(pluginId);
@@ -104,6 +116,15 @@ void PlasmoidRegistry::packageInstalled(const QString &pluginId)
 void PlasmoidRegistry::packageUninstalled(const QString &pluginId)
 {
     qCDebug(SYSTEM_TRAY) << "Package uninstalled" << pluginId;
+    if (pluginId == QLatin1String("org.kde.windowsmodern.digitalclock")) {
+        m_modernClockAvailable = false;
+        for (const auto &info : Plasma::PluginLoader::self()->listAppletMetaData(QString())) {
+            if (info.pluginId() == QLatin1String("org.kde.plasma.notifications")) {
+                registerPlugin(info);
+                break;
+            }
+        }
+    }
     if (m_systrayApplets.contains(pluginId)) {
         unregisterPlugin(pluginId);
     }
@@ -116,7 +137,9 @@ void PlasmoidRegistry::registerPlugin(const KPluginMetaData &pluginMetaData)
     }
 
     const QString &pluginId = pluginMetaData.pluginId();
-    if (pluginId == QLatin1String("org.kde.plasma.notifications")) {
+    // Only suppress KDE's stock tray notifications host when our integrated
+    // Digital Clock + Notification Center applet is installed.
+    if (m_modernClockAvailable && pluginId == QLatin1String("org.kde.plasma.notifications")) {
         return;
     }
     const bool persistent = WindowsTray::persistentApplet(pluginId);

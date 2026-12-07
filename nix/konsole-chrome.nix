@@ -6,6 +6,11 @@ let
   k = pkgs.kdePackages;
   lib = pkgs.lib;
   konsole = k.konsole;
+  konsoleChromeSrc =
+    if builtins.pathExists ../core/source-map.json then
+      ../platform/qt/konsole
+    else
+      ../app-decorations/konsole;
 in
 assert lib.assertMsg (konsole.version == konsoleVersion)
   "The pinned nixpkgs Konsole version must match the installed version.";
@@ -15,7 +20,7 @@ konsole.overrideAttrs (old: {
   pname = "windows-modern-konsole";
   buildInputs = (old.buildInputs or [ ]) ++ [ k.qtsvg k.kwindowsystem ];
   postPatch = (old.postPatch or "") + ''
-    cp -R -- ${../app-decorations/konsole} src/plugins/WindowsModernChrome
+    cp -R -- ${konsoleChromeSrc} src/plugins/WindowsModernChrome
     printf '\n%s\n' 'add_subdirectory(WindowsModernChrome)' >> src/plugins/CMakeLists.txt
   '';
   cmakeFlags = (old.cmakeFlags or [ ]) ++ [ "-DBUILD_TESTING=OFF" ];

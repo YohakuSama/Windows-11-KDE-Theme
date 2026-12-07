@@ -126,6 +126,7 @@ ColumnLayout {
     GridView {
         id: emojiGrid
         objectName: "wmEmojiGrid"
+        layoutDirection: Qt.application.layoutDirection
         visible: picker.mode === "emoji"
         Layout.fillWidth: true
         Layout.fillHeight: true
@@ -192,6 +193,7 @@ ColumnLayout {
     GridView {
         id: localGrid
         objectName: "wmSymbolGrid"
+        layoutDirection: Qt.application.layoutDirection
         visible: picker.mode === "kaomoji" || picker.mode === "symbols"
         Layout.fillWidth: true
         Layout.fillHeight: true

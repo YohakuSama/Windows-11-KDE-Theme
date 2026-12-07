@@ -39,6 +39,7 @@ QQC2.MenuItem {
             color: control.enabled ? "#FFFFFF" : "#A0A0A0"
             textFormat: Text.PlainText
             elide: Text.ElideRight
+            horizontalAlignment: control.mirrored ? Text.AlignRight : Text.AlignLeft
             verticalAlignment: Text.AlignVCenter
         }
     }

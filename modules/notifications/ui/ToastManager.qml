@@ -36,11 +36,59 @@ Item {
 
     readonly property var settings: clockApplet.notificationSettings
     readonly property bool inhibited: clockApplet.notificationsInhibited
+    property bool effectiveInhibited: inhibited
     readonly property bool flyoutOpen: clockApplet.flyoutOpen
+    readonly property Window anchorWindow: anchorItem ? anchorItem.Window.window : null
     readonly property var splitBlurProvider: clockApplet.splitBlurProvider
     readonly property bool allowSplitAcrylic: clockApplet.allowSplitAcrylic
     readonly property int visibleToastLimit: 3
     readonly property bool queueWaiting: popupModel.count > visibleToastLimit
+
+    function normalizePriorityEntries(rawList, kind) {
+        const out = [];
+        for (const raw of (rawList || [])) {
+            let s = String(raw || "").trim();
+            if (s.length === 0 || s.startsWith("name:")) continue;
+            if (kind === "app") {
+                if (s.startsWith("svc:")) continue;
+                if (s.startsWith("app:")) s = s.slice(4).trim();
+            } else {
+                if (s.startsWith("app:")) continue;
+                if (s.startsWith("svc:")) s = s.slice(4).trim();
+            }
+            if (s.length > 0 && out.indexOf(s) === -1)
+                out.push(s);
+        }
+        return out;
+    }
+
+    onInhibitedChanged: {
+        if (inhibited) {
+            if (ownsPresenter)
+                toastRoot.absorbBanners(true);
+            effectiveInhibited = true;
+        } else {
+            effectiveInhibited = false;
+        }
+    }
+
+    onFlyoutOpenChanged: {
+        if (flyoutOpen && ownsPresenter) {
+            Qt.callLater(() => {
+                if (toastHost.flyoutOpen && toastHost.ownsPresenter)
+                    toastRoot.absorbBanners(false);
+            });
+        }
+    }
+
+    onAnchorWindowChanged: syncPopupModelWindow()
+
+    function syncPopupModelWindow() {
+        if ((popupModel.showNotifications || popupModel.showJobs) && toastHost.anchorWindow) {
+            if (popupModel.window !== toastHost.anchorWindow)
+                popupModel.window = toastHost.anchorWindow;
+        }
+    }
 
     Win11Palette { id: wmColors }
     readonly property alias themePalette: wmColors
@@ -125,7 +173,10 @@ Item {
     // The shared registry transfers presentation to a surviving clock when
     // a panel representation is removed or rebuilt.
     property bool ownsPresenter: false
-    Component.onCompleted: NotificationPresentation.registerOwner("toast", toastHost, "ownsPresenter")
+    Component.onCompleted: {
+        NotificationPresentation.registerOwner("toast", toastHost, "ownsPresenter");
+        syncPopupModelWindow();
+    }
     Component.onDestruction: NotificationPresentation.unregisterOwner("toast", toastHost, "ownsPresenter")
 
     NotificationManager.Notifications {
@@ -136,25 +187,26 @@ Item {
         showDismissed: false
         showNotifications: toastHost.ownsPresenter && toastHost.clockApplet.notificationsAvailable
         showJobs: toastHost.ownsPresenter && toastHost.settings.jobsInNotifications
+        onShowNotificationsChanged: toastHost.syncPopupModelWindow()
+        onShowJobsChanged: toastHost.syncPopupModelWindow()
         showAddedDuringInhibition: false
         ignoreBlacklistDuringInhibition: false
         sortMode: NotificationManager.Notifications.SortByDate
         // Oldest creation time first, without urgency buckets.
         sortOrder: Qt.AscendingOrder
         groupMode: NotificationManager.Notifications.GroupDisabled
-        window: toastHost.anchorItem ? toastHost.anchorItem.Window.window : null
         blacklistedDesktopEntries: toastHost.settings.popupBlacklistedApplications
         blacklistedNotifyRcNames: toastHost.settings.popupBlacklistedServices
-        whitelistedDesktopEntries: toastHost.inhibited
+        whitelistedDesktopEntries: toastHost.effectiveInhibited
             ? (toastHost.settings.doNotDisturbPopupWhitelistedApplications || []).concat(
-                Plasmoid.configuration.highPriorityApplications || [])
+                toastHost.normalizePriorityEntries(Plasmoid.configuration.highPriorityApplications, "app"))
             : []
-        whitelistedNotifyRcNames: toastHost.inhibited
+        whitelistedNotifyRcNames: toastHost.effectiveInhibited
             ? (toastHost.settings.doNotDisturbPopupWhitelistedServices || []).concat(
-                Plasmoid.configuration.highPriorityApplications || [])
+                toastHost.normalizePriorityEntries(Plasmoid.configuration.highPriorityApplications, "svc"))
             : []
         urgencies: {
-            if (toastHost.inhibited) {
+            if (toastHost.effectiveInhibited) {
                 return toastHost.settings.criticalPopupsInDoNotDisturbMode
                     ? NotificationManager.Notifications.CriticalUrgency : 0;
             }
@@ -448,8 +500,47 @@ Item {
                     toastRoot.dismissTarget(target);
             }
 
+            function absorbBanners(onlySuppressedByDnd) {
+                const appWhitelist = onlySuppressedByDnd
+                    ? (toastHost.settings.doNotDisturbPopupWhitelistedApplications || []).concat(
+                        toastHost.normalizePriorityEntries(Plasmoid.configuration.highPriorityApplications, "app"))
+                    : [];
+                const svcWhitelist = onlySuppressedByDnd
+                    ? (toastHost.settings.doNotDisturbPopupWhitelistedServices || []).concat(
+                        toastHost.normalizePriorityEntries(Plasmoid.configuration.highPriorityApplications, "svc"))
+                    : [];
+                const targets = [];
+                for (let r = popupModel.count - 1; r >= 0; --r) {
+                    const idx = popupModel.index(r, 0);
+                    if (!idx.valid) continue;
+                    const type = Number(popupModel.data(idx, NotificationManager.Notifications.TypeRole));
+                    if (type === Number(NotificationManager.Notifications.JobType))
+                        continue;
+                    if (onlySuppressedByDnd) {
+                        const urgency = Number(popupModel.data(idx, NotificationManager.Notifications.UrgencyRole));
+                        if (toastHost.settings.criticalPopupsInDoNotDisturbMode
+                                && urgency === Number(NotificationManager.Notifications.CriticalUrgency))
+                            continue;
+                        const de = String(popupModel.data(idx, NotificationManager.Notifications.DesktopEntryRole) || "");
+                        const rc = String(popupModel.data(idx, NotificationManager.Notifications.NotifyRcNameRole) || "");
+                        if ((de.length > 0 && appWhitelist.indexOf(de) !== -1)
+                                || (rc.length > 0 && svcWhitelist.indexOf(rc) !== -1))
+                            continue;
+                    }
+                    targets.push({
+                        id: Number(popupModel.data(idx, NotificationManager.Notifications.IdRole)),
+                        type: type
+                    });
+                }
+                for (const target of targets)
+                    toastRoot.dismissTarget(target);
+            }
+
             // KDE distinguishes expiring normal banners from minimizing live
-            // jobs and resident notifications. Never cancel a background job.
+            // jobs and resident notifications. Never cancel a background job,
+            // and never call expire() on non-transient interactive/resident
+            // notifications (which sends D-Bus NotificationClosed and wipes
+            // click/reply actions from Notification Center).
             function dismissTarget(target) {
                 const row = rowForTarget(target);
                 if (row < 0) return;
@@ -469,6 +560,17 @@ Item {
                         return;
                     }
                 }
+                if (!job) {
+                    const isTransient = !!popupModel.data(idx, NotificationManager.Notifications.TransientRole);
+                    const actionNames = popupModel.data(idx, NotificationManager.Notifications.ActionNamesRole);
+                    const hasInteractiveActions = !!popupModel.data(idx, NotificationManager.Notifications.HasDefaultActionRole)
+                        || !!popupModel.data(idx, NotificationManager.Notifications.HasReplyActionRole)
+                        || (!!actionNames && actionNames.length > 0);
+                    if (!isTransient && (resident || hasInteractiveActions)) {
+                        if (popupModel.setData(idx, true, NotificationManager.Notifications.ExpiredRole))
+                            return;
+                    }
+                }
                 const remainingRow = rowForTarget(target);
                 if (remainingRow >= 0)
                     popupModel.expire(popupModel.index(remainingRow, 0));
@@ -480,7 +582,7 @@ Item {
                 settings: toastHost.settings
                 onToggleExpandRequested: target => {
                     if (target && target.card && target.card.notificationId === target.id
-                            && Number(target.card.model.type) === Number(target.type)
+                            && Number(target.card.model?.type) === Number(target.type)
                             && toastRoot.rowForTarget(target) >= 0)
                         target.card.toggleExpandFromMenu();
                 }
@@ -518,8 +620,18 @@ Item {
                     model: popupModel
                     onItemAdded: (index, item) => {
                         const idx = popupModel.index(index, 0);
-                        if (idx.valid)
+                        if (idx.valid) {
                             popupModel.stopTimeout(idx);
+                            if (toastHost.flyoutOpen && toastHost.ownsPresenter
+                                    && Number(popupModel.data(idx, NotificationManager.Notifications.TypeRole))
+                                        === Number(NotificationManager.Notifications.NotificationType)) {
+                                toastRoot.enqueueDismissTarget({
+                                    id: Number(popupModel.data(idx, NotificationManager.Notifications.IdRole)),
+                                    type: Number(popupModel.data(idx, NotificationManager.Notifications.TypeRole))
+                                });
+                                return;
+                            }
+                        }
                         if (index < toastHost.visibleToastLimit)
                             Qt.callLater(toastHost.syncToastDialog);
                     }
@@ -538,7 +650,7 @@ Item {
                         sourceComponent: Item {
                         id: toastCard
                         readonly property int index: slot.index
-                        readonly property var model: slot.model
+                        readonly property var model: slot.model || ({})
                         readonly property alias cardSurfaceItem: surface
                         readonly property bool isJob: model.type === NotificationManager.Notifications.JobType
                         readonly property bool runningJob: isJob && model.jobState !== NotificationManager.Notifications.JobStateStopped

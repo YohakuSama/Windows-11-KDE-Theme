@@ -180,8 +180,13 @@ PlasmoidItem {
     onFlyoutOpenChanged: {
         if (flyoutOpen) {
             notificationModel.hideInhibitionSummary();
-            notificationModel.lastRead = undefined;
+            for (let r = 0; r < notificationModel.count; ++r) {
+                const idx = notificationModel.index(r, 0);
+                if (idx.valid && !notificationModel.data(idx, NotificationManager.Notifications.ReadRole))
+                    notificationModel.setData(idx, true, NotificationManager.Notifications.ReadRole);
+            }
         } else {
+            notificationModel.lastRead = undefined;
             notificationModel.collapseAllGroups();
         }
     }

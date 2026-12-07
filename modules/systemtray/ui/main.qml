@@ -288,13 +288,6 @@ ContainmentItem {
             }
         }
 
-        CurrentItemHighLight {
-            location: Plasmoid.location
-            parent: root
-            trayRoot: root
-            trayState: systemTrayState
-        }
-
         DnD.DropArea {
             id: trayDropArea
             anchors.fill: parent

@@ -17,6 +17,7 @@
 #include <KActionCollection>
 #include <KConfig>
 #include <KConfigGroup>
+#include <KSharedConfig>
 #include <KGlobalAccel>
 #include <KDesktopFile>
 #include <KFileItem>
@@ -125,13 +126,13 @@ QVariant Backend::normalizedPanelIcon(const QVariant &decoration,
                                       const QUrl &launcherUrl,
                                       int revision) const
 {
-    Q_UNUSED(revision);
     QIcon original;
-    const auto hasWindowsModernAppIcon = [](const QString &iconName) -> bool {
+    QString cacheIdentity;
+    const QString activeTheme = QIcon::themeName();
+    const auto hasWindowsModernAppIcon = [&activeTheme](const QString &iconName) -> bool {
         if (iconName.isEmpty() || iconName.contains(QLatin1Char('/'))) {
             return false;
         }
-        const QString activeTheme = QIcon::themeName();
         QStringList themes;
         if (activeTheme.startsWith(QLatin1String("windows-modern"))) {
             themes.append(activeTheme);
@@ -156,6 +157,7 @@ QVariant Backend::normalizedPanelIcon(const QVariant &decoration,
             const QString desktopIcon = KDesktopFile(desktopUrl.toLocalFile()).readIcon().trimmed();
             if (hasWindowsModernAppIcon(desktopIcon)) {
                 original = QIcon::fromTheme(desktopIcon);
+                cacheIdentity = QStringLiteral("desktop:") + desktopIcon;
             }
         }
     }
@@ -164,20 +166,39 @@ QVariant Backend::normalizedPanelIcon(const QVariant &decoration,
         if (decoration.canConvert<QIcon>()) {
             original = decoration.value<QIcon>();
             if (!original.name().isEmpty()) {
+                cacheIdentity = QStringLiteral("name:") + original.name();
                 original = QIcon::fromTheme(original.name());
             }
         } else if (decoration.metaType().id() == QMetaType::QString) {
-            original = QIcon::fromTheme(decoration.toString());
+            const QString iconName = decoration.toString();
+            cacheIdentity = QStringLiteral("str:") + iconName;
+            original = QIcon::fromTheme(iconName);
         }
     }
     if (original.isNull()) {
         return decoration;
     }
+    static QHash<QString, QIcon> normalizedCache;
+    QString fullKey;
+    if (!cacheIdentity.isEmpty()) {
+        fullKey = activeTheme + QLatin1Char(':') + QString::number(revision) + QLatin1Char(':') + cacheIdentity;
+        const auto cached = normalizedCache.constFind(fullKey);
+        if (cached != normalizedCache.constEnd()) {
+            return QVariant::fromValue(cached.value());
+        }
+    }
     const QImage canvas = WindowsModern::normalizedPanelImage(original.pixmap(QSize(96, 96), 1.0).toImage());
     if (canvas.isNull()) {
         return QVariant::fromValue(original);
     }
-    return QVariant::fromValue(QIcon(QPixmap::fromImage(canvas)));
+    const QIcon normalized(QPixmap::fromImage(canvas));
+    if (!fullKey.isEmpty()) {
+        if (normalizedCache.size() >= 256) {
+            normalizedCache.clear();
+        }
+        normalizedCache.insert(fullKey, normalized);
+    }
+    return QVariant::fromValue(normalized);
 }
 
 // Use the same private importer as the desktop context menu. A QIcon
@@ -196,10 +217,10 @@ QVariant Backend::nativeMenuIcon(const QString &role) const
         return QVariant::fromValue(QIcon());
 
     const QPalette palette = QApplication::palette("QMenu");
-    const KConfig plasmaConfig(QStringLiteral("plasmarc"), KConfig::CascadeConfig);
-    const QString plasmaTheme = KConfigGroup(&plasmaConfig, QStringLiteral("Theme")).readEntry("name", QString());
-    const KConfig globalConfig(QStringLiteral("kdeglobals"), KConfig::CascadeConfig);
-    const QString scheme = KConfigGroup(&globalConfig, QStringLiteral("General")).readEntry("ColorScheme", QString());
+    const auto plasmaConfig = KSharedConfig::openConfig(QStringLiteral("plasmarc"), KConfig::CascadeConfig);
+    const QString plasmaTheme = KConfigGroup(plasmaConfig, QStringLiteral("Theme")).readEntry("name", QString());
+    const auto globalConfig = KSharedConfig::openConfig(QStringLiteral("kdeglobals"), KConfig::CascadeConfig);
+    const QString scheme = KConfigGroup(globalConfig, QStringLiteral("General")).readEntry("ColorScheme", QString());
     bool dark = palette.color(QPalette::Active, QPalette::Window).lightness() < 128;
     if (plasmaTheme == QStringLiteral("Windows-modern-light"))
         dark = false;
@@ -790,8 +811,8 @@ QRect Backend::globalRect(QQuickItem *item) const
         return QRect();
     }
 
-    QRect iconRect(item->x(), item->y(), item->width(), item->height());
-    iconRect.moveTopLeft(item->parentItem()->mapToScene(iconRect.topLeft()).toPoint());
+    QRect iconRect(0, 0, qRound(item->width()), qRound(item->height()));
+    iconRect.moveTopLeft(item->mapToScene(QPointF(0.0, 0.0)).toPoint());
     iconRect.moveTopLeft(item->window()->mapToGlobal(iconRect.topLeft()));
 
     return iconRect;

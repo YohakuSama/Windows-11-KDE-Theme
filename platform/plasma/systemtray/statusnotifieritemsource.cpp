@@ -549,6 +549,7 @@ void StatusNotifierItemSource::contextMenu(int x, int y)
         m_menuImporter->updateMenu();
     } else {
         qCWarning(SYSTEM_TRAY) << "Could not find DBusMenu interface, falling back to calling ContextMenu()";
+        Q_EMIT contextMenuReady(nullptr);
         if (m_statusNotifierItemInterface && m_statusNotifierItemInterface->isValid()) {
             m_statusNotifierItemInterface->call(QDBus::NoBlock, QStringLiteral("ContextMenu"), x, y);
         }

@@ -227,13 +227,24 @@ def render_srcinfo(pkgbuild_text: str) -> str:
 
 def sync_distro_files(root: Path) -> str:
     version = DISTRO_MAP.resolve_version(root)
-    # The spec is included in the source archive; write its version before
-    # hashing so PKGBUILD/.SRCINFO describe the final source bytes.
+    # The spec and debian/changelog are included in the source archive; write
+    # their version before hashing so PKGBUILD/.SRCINFO describe final bytes.
     spec_path = root / "distro/rpm/windows-11-kde-theme.spec"
     if spec_path.is_file():
         stext = spec_path.read_text(encoding="utf-8")
         stext = re.sub(r"^Version:\s+.*$", f"Version:        {version}", stext, count=1, flags=re.MULTILINE)
         spec_path.write_text(stext, encoding="utf-8")
+
+    deb_changelog = root / "debian/changelog"
+    if deb_changelog.is_file():
+        dtext = deb_changelog.read_text(encoding="utf-8")
+        dtext = re.sub(
+            rf"^({re.escape(DISTRO_MAP.PACKAGE_NAME)}\s+\()[^)-]+(-[^)]+\))",
+            rf"\g<1>{version}\g<2>",
+            dtext,
+            count=1,
+        )
+        deb_changelog.write_text(dtext, encoding="utf-8")
 
     digest = compute_tarball_sha256(root, version)
 

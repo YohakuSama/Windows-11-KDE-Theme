@@ -79,6 +79,11 @@ constexpr double kSnapEdgeToleranceDip = 2.0;
 constexpr int kTaskbarTextureWidth = 320;
 constexpr int kTaskbarBlurRadius = 20;
 
+bool isPlasmaSvgTooltip(const KWin::EffectWindow *w)
+{
+    return w && w->isTooltip() && w->window() && w->window()->shadow() != nullptr;
+}
+
 bool radiiAllZero(const QVector4D &r)
 {
     return r.x() <= 0.05f && r.y() <= 0.05f && r.z() <= 0.05f && r.w() <= 0.05f;
@@ -1481,7 +1486,7 @@ bool WindowsModernCornersEffect::isFramelessMenuOrTipPopup(const KWin::EffectWin
 
 bool WindowsModernCornersEffect::shouldManageFramelessPopup(const KWin::EffectWindow *w) const
 {
-    if (!w || w->isDeleted() || !isFramelessMenuOrTipPopup(w)) {
+    if (!w || w->isDeleted() || !isFramelessMenuOrTipPopup(w) || isPlasmaSvgTooltip(w)) {
         return false;
     }
     const KWin::RectF fg = w->frameGeometry();
@@ -1684,8 +1689,10 @@ bool WindowsModernCornersEffect::needsFramelessAnalyticalShadow(const KWin::Effe
 KWin::RectF WindowsModernCornersEffect::framelessShadowLogicalRect(const KWin::EffectWindow *w) const
 {
     const KWin::RectF fg = w->frameGeometry();
-    const double pad = double(w->isTooltip() ? kShadowSpreadDip : kMenuShadowSpreadDip) + 2.0;
-    const double offY = double(w->isTooltip() ? kFramelessShadowOffsetYDip : kMenuShadowOffsetYDip);
+    const bool isMenu = !w->isTooltip()
+        && m_popups.contains(const_cast<KWin::EffectWindow *>(w));
+    const double pad = double(isMenu ? kMenuShadowSpreadDip : kShadowSpreadDip) + 2.0;
+    const double offY = double(isMenu ? kMenuShadowOffsetYDip : kFramelessShadowOffsetYDip);
     return fg.adjusted(-pad, -(pad - offY), pad, pad + offY);
 }
 
@@ -2060,6 +2067,13 @@ void WindowsModernCornersEffect::handleWindowDeleted(KWin::EffectWindow *w)
             backdrop->setVisible(false);
             backdrop->setParentItem(nullptr);
             backdrop->deleteLater();
+        }
+        if (ovIt->layerForced) {
+            if (QQuickItem *thumb = ovIt->thumbnailItem.data()) {
+                if (QObject *layerObj = qvariant_cast<QObject *>(thumb->property("layer"))) {
+                    layerObj->setProperty("enabled", ovIt->savedLayerEnabled);
+                }
+            }
         }
         m_overviewDocks.erase(ovIt);
     }
@@ -2822,7 +2836,10 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
         // dark, "#F3F3F3" @ 0.50 light) and Kvantum / DesktopMenuStyle ("#242424" @ 0.55 dark,
         // "#FFFFFF" @ 0.50 light) so kAcrylicLuminosityFragmentShader algebraically un-blends the
         // client base veil across [0..255]^3 with zero lower/upper clamping and full 0.020 grain.
-        if (isMenuOrTip) {
+        if (isPlasmaSvgTooltip(w)) {
+            au.baseVeilColor = m_darkMode ? QColor(0x2C, 0x2C, 0x2C) : QColor(0xF9, 0xF9, 0xF9);
+            au.baseVeilOpacity = 0.60f;
+        } else if (isMenuOrTip) {
             au.baseVeilColor = m_darkMode ? QColor(0x24, 0x24, 0x24) : QColor(0xFF, 0xFF, 0xFF);
             au.baseVeilOpacity = m_darkMode ? 0.55f : 0.50f;
         } else {
