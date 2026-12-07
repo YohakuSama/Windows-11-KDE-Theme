@@ -459,7 +459,8 @@ uninstall_component() {
 }
 
 restore_full_snapshot_with_session() {
-    local snap_id="${1:-}"
+    local snap_id
+    snap_id="$(wm_restore_id "${1:-}")" || return 1
     if busctl --user status org.kde.kglobalaccel &>/dev/null && [ -f "$SRC_DIR/scripts/windows-shortcuts.py" ]; then
         python3 "$SRC_DIR/scripts/windows-shortcuts.py" restore --group shortcuts 2>/dev/null || true
         python3 "$SRC_DIR/scripts/windows-shortcuts.py" restore --group apps 2>/dev/null || true

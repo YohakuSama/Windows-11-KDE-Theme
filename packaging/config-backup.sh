@@ -189,8 +189,47 @@ list_backups() {
     done
 }
 
-# Resolve and validate the requested snapshot before changing the live desktop.
-wm_restore_id() {
+# Read the same validated restore plan both before cleanup and before copying.
+# Older manifests may omit keys added to the allowlists later.
+_wm_restore_plan() {
+    local dir="$WM_BACKUPS/$1" f
+    local -a allowed=()
+    for f in "${WM_BACKUP_CONFIG[@]}"; do allowed+=("config/$f"); done
+    for f in "${WM_BACKUP_DATA[@]}"; do allowed+=("data/$f"); done
+    python3 -I - "$dir" "${allowed[@]}" <<'PY_MANIFEST'
+import json
+import sys
+from pathlib import Path
+
+directory = Path(sys.argv[1])
+allowed = set(sys.argv[2:])
+try:
+    manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict):
+        raise ValueError("manifest must be an object")
+    seen = set()
+    plan = []
+    for key in ("files", "absent"):
+        entries = manifest.get(key)
+        if not isinstance(entries, list):
+            raise ValueError(f"{key} must be a list")
+        for entry in entries:
+            if not isinstance(entry, str) or entry not in allowed:
+                raise ValueError(f"unsupported entry in {key}: {entry!r}")
+            if entry in seen:
+                raise ValueError(f"duplicate entry: {entry}")
+            seen.add(entry)
+            if key == "files" and not (directory / entry).exists():
+                raise ValueError(f"missing backup file: {entry}")
+            plan.append(f"{key}\t{entry}")
+except (OSError, ValueError) as error:
+    sys.exit(f"Invalid backup {directory.name}: {error}")
+print("\n".join(plan))
+PY_MANIFEST
+}
+
+# Resolve the requested snapshot without changing the live desktop.
+_wm_resolve_restore_id() {
     local id="${1:-}"
     if [ -z "$id" ]; then
         id="$(wm_backup_original)" || { echo "No snapshot from before Windows Modern; pick one: ./uninstall.sh --list-backups" >&2; return 1; }
@@ -203,11 +242,20 @@ wm_restore_id() {
     printf '%s\n' "$id"
 }
 
+# Entry points that stop Plasma or clean overlays must preflight first.
+wm_restore_id() {
+    local id
+    id="$(_wm_resolve_restore_id "${1:-}")" || return 1
+    _wm_restore_plan "$id" >/dev/null || return 1
+    printf '%s\n' "$id"
+}
+
 # restore_backup_snapshot [ID] [UNDO_ID] — default: the original snapshot.
 restore_backup_snapshot() {
-    local id dir m f undo="${2:-}"
-    id="$(wm_restore_id "${1:-}")" || return 1
-    dir="$WM_BACKUPS/$id"; m="$dir/manifest.json"
+    local id dir f kind plan undo="${2:-}"
+    id="$(_wm_resolve_restore_id "${1:-}")" || return 1
+    dir="$WM_BACKUPS/$id"
+    plan="$(_wm_restore_plan "$id")" || return 1
 
     if [ -z "$undo" ]; then
         undo="$(snapshot_configs "before restoring $id" "$id")" || return 1
@@ -217,7 +265,8 @@ restore_backup_snapshot() {
     # Older snapshots contain kdeglobals but not the now-mutable scheme
     # files. Release the current Windows ramp before replacing its state,
     # otherwise a later theme activation can load a stale custom scheme.
-    if ! grep -q '"data/color-schemes/WindowsModernDark.colors"' "$m" &&
+    if ! grep -Fxq $'files\tdata/color-schemes/WindowsModernDark.colors' <<< "$plan" &&
+       ! grep -Fxq $'absent\tdata/color-schemes/WindowsModernDark.colors' <<< "$plan" &&
        command -v kreadconfig6 >/dev/null &&
        [ -n "$(kreadconfig6 --file kdeglobals --group WindowsModernAccent --key Palette)" ]; then
         local switch
@@ -241,20 +290,19 @@ restore_backup_snapshot() {
     fi
 
     local target
-    while read -r f; do
-        target="$(_wm_target "$f")" || continue
-        if [ -e "$dir/$f" ]; then
+    while IFS=$'\t' read -r kind f; do
+        [ -n "$f" ] || continue
+        target="$(_wm_target "$f")" || return 1
+        if [ "$kind" = files ]; then
             rm -rf "$target"
             mkdir -p "$(dirname "$target")"
             cp -a "$dir/$f" "$target"
             chmod -R u+w "$target"
+        else
+            # Files absent in the target are recoverable from the undo snapshot.
+            rm -rf "$target"
         fi
-    done < <(sed -n 's/^  "files": \[\(.*\)\],$/\1/p' "$m" | grep -o '"[^"]*"' | tr -d '"')
-    # Files that did not exist then are removed (they are in the undo snapshot).
-    while read -r f; do
-        target="$(_wm_target "$f")" || continue
-        rm -rf "$target"
-    done < <(sed -n 's/^  "absent": \[\(.*\)\]$/\1/p' "$m" | grep -o '"[^"]*"' | tr -d '"')
+    done <<< "$plan"
 
     if [ "$shell_unit" = true ]; then
         systemctl --user start plasma-plasmashell.service

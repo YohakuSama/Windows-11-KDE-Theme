@@ -86,9 +86,26 @@ cat > "$bad/manifest.json" <<'EOF'
 }
 EOF
 printf 'mine\n' > "$HOME/.bashrc"
-restore_backup_snapshot "2099-01-01T00-00-00" >/dev/null 2>&1 || true
+check "restore rejects an out-of-scope path" \
+    '! restore_backup_snapshot "2099-01-01T00-00-00" >/dev/null 2>&1'
 check "a damaged manifest deletes nothing outside the list" \
     '[ -d "$XDG_CONFIG_HOME" ] && [ -f "$XDG_CONFIG_HOME/unrelatedrc" ] && [ -f "$HOME/.bashrc" ]'
+cat > "$bad/manifest.json" <<'EOF'
+{
+  "id": "2099-01-01T00-00-00",
+  "files": ["config/kdeglobals"],
+  "absent": ["config/plasmashellrc"]
+}
+EOF
+printf 'keep this panel\n' > "$XDG_CONFIG_HOME/plasmashellrc"
+before_count="$(count)"
+before_calls="$(wc -l < "$T/calls")"
+check "entry-point preflight rejects a missing payload" \
+    '! wm_restore_id "2099-01-01T00-00-00" >/dev/null 2>&1'
+check "restore rejects a missing payload without stopping Plasma or mutating files" \
+    '! restore_backup_snapshot "2099-01-01T00-00-00" >/dev/null 2>&1 &&
+     [ "$(count)" = "$before_count" ] && [ "$(wc -l < "$T/calls")" = "$before_calls" ] &&
+     grep -q "^keep this panel$" "$XDG_CONFIG_HOME/plasmashellrc"'
 rm -rf "$bad"
 
 for i in 1 2 3 4 5 6 7 8; do

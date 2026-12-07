@@ -284,6 +284,8 @@ ColumnLayout {
                 NotificationManager.Notifications.IdRole,
                 NotificationManager.Notifications.TypeRole,
                 NotificationManager.Notifications.ClosableRole,
+                NotificationManager.Notifications.HasReplyActionRole,
+                NotificationManager.Notifications.ExpiredRole,
                 NotificationManager.Notifications.GroupChildrenCountRole,
                 NotificationManager.Notifications.ExpandedGroupChildrenCountRole,
                 NotificationManager.Notifications.IsGroupExpandedRole
@@ -659,6 +661,13 @@ ColumnLayout {
             readonly property bool isJob: model.type === NotificationManager.Notifications.JobType
             readonly property bool runningJob: isJob && model.jobState !== NotificationManager.Notifications.JobStateStopped
             readonly property var notificationId: model.id
+            readonly property bool canReply: {
+                // Plasma may clear inline reply on actual expiry without
+                // including HasReplyActionRole in the changed roles.
+                void history.modelRevision;
+                const idx = actionIndex();
+                return !!idx && !!notificationModel.data(idx, NotificationManager.Notifications.HasReplyActionRole);
+            }
             property bool bodyExpanded: false
             property real swipeOffset: 0
             property bool swipingOut: false
@@ -811,11 +820,25 @@ ColumnLayout {
                 });
             }
 
-            function submitReply() {
-                if (!card.model) return;
-                const text = replyInput.text;
-                if (isGroup || isJob || !text.trim() || model.expired || !model.hasReplyAction) return;
+            function actionIndex() {
+                if (isGroup || isJob || notificationId === undefined || notificationId === null)
+                    return null;
                 const idx = notificationModel.index(sourceRow, 0);
+                if (!idx.valid || notificationModel.data(idx, NotificationManager.Notifications.IsGroupRole)
+                        || Number(notificationModel.data(idx, NotificationManager.Notifications.TypeRole))
+                            !== Number(NotificationManager.Notifications.NotificationType)
+                        || String(notificationModel.data(idx, NotificationManager.Notifications.IdRole))
+                            !== String(notificationId))
+                    return null;
+                return idx;
+            }
+
+            function submitReply() {
+                const text = replyInput.text;
+                const idx = actionIndex();
+                if (!idx || !text.trim()
+                        || !notificationModel.data(idx, NotificationManager.Notifications.HasReplyActionRole))
+                    return;
                 const behavior = model.resident ? NotificationManager.Notifications.None
                                                 : NotificationManager.Notifications.Close;
                 replyInput.clear();
@@ -823,8 +846,19 @@ ColumnLayout {
             }
 
             function invoke(name) {
-                if (isGroup || isJob || model.expired) return;
-                const idx = notificationModel.index(sourceRow, 0);
+                const idx = actionIndex();
+                if (!idx)
+                    return;
+                // Setting ExpiredRole for presentation is not the same as
+                // native expiry, which removes these action capabilities.
+                if (name === "default") {
+                    if (!notificationModel.data(idx, NotificationManager.Notifications.HasDefaultActionRole))
+                        return;
+                } else {
+                    const names = notificationModel.data(idx, NotificationManager.Notifications.ActionNamesRole);
+                    if (!names || !Array.from(names).includes(name))
+                        return;
+                }
                 const resident = !!model.resident;
                 const behavior = resident ? NotificationManager.Notifications.None
                                           : NotificationManager.Notifications.Close;
@@ -1094,7 +1128,7 @@ ColumnLayout {
                                 spacing: 2
 
                                 TapHandler {
-                                    enabled: !!card.model.hasDefaultAction && !card.isJob && !card.model.expired
+                                    enabled: !!card.model.hasDefaultAction && !card.isGroup && !card.isJob
                                     acceptedButtons: Qt.LeftButton
                                     onTapped: card.invoke("default")
                                 }
@@ -1234,7 +1268,7 @@ ColumnLayout {
                             readonly property bool showDefault: !!card.model.hasDefaultAction
                                 && !(card.model.actionLabels || []).includes(defaultAction.actionLabel)
                             readonly property int actionCount: (showDefault ? 1 : 0) + (card.model.actionNames || []).length
-                            visible: !card.isGroup && !card.isJob && !card.model.expired && actionCount > 0
+                            visible: !card.isGroup && !card.isJob && actionCount > 0
 
                             FlyoutButton {
                                 id: defaultAction
@@ -1259,7 +1293,7 @@ ColumnLayout {
 
                         RowLayout {
                             Layout.fillWidth: true
-                            visible: !card.isGroup && !card.isJob && !card.model.expired && !!card.model.hasReplyAction
+                            visible: card.canReply
                             spacing: Kirigami.Units.smallSpacing
 
                             PlasmaComponents.TextField {
