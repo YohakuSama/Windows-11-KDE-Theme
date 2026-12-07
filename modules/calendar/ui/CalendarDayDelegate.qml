@@ -26,14 +26,16 @@ MouseArea {
     cursorShape: Qt.PointingHandCursor
     property point pressedOrigin: Qt.point(0, 0)
     property double pressedDate: NaN
+    property int pressedRevision: -1
     onPressed: mouse => {
         pressedDate = NaN;
-        if (calendarController.inputBlocked) {
-            mouse.accepted = false;
+        pressedRevision = -1;
+        // Consume stale gestures during native window repositioning.
+        if (calendarController.inputBlocked)
             return;
-        }
         pressedOrigin = mapToGlobal(0, 0);
         pressedDate = dayData.date.getTime();
+        pressedRevision = calendarController.inputRevision;
     }
 
     readonly property bool isSelected: {
@@ -77,12 +79,15 @@ MouseArea {
     onClicked: {
         // Ignore a release if a panel resize moved this cell under the pointer.
         const origin = mapToGlobal(0, 0);
-        if (!calendarController.inputBlocked && pressedDate === dayData.date.getTime()
+        if (!calendarController.inputBlocked && pressedRevision === calendarController.inputRevision
+                && pressedDate === dayData.date.getTime()
                 && Math.abs(origin.x - pressedOrigin.x) < 1
                 && Math.abs(origin.y - pressedOrigin.y) < 1)
             dayDelegate.calendarController.selectDate(dayData.date);
     }
     onPressAndHold: mouse => {
+        if (calendarController.inputBlocked || pressedRevision !== calendarController.inputRevision)
+            return;
         if (!dayDelegate.detailText) {
             mouse.accepted = false;
             return;

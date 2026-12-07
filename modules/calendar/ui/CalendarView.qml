@@ -52,6 +52,13 @@ ColumnLayout {
     readonly property int displayedMonth: displayedMonthIndex - displayedYear * 12
     property date selectedDate: today
     property bool inputBlocked: false
+    property int inputRevision: 0
+    onInputBlockedChanged: {
+        if (inputBlocked) {
+            ++inputRevision;
+            resetWheelInput();
+        }
+    }
     function showMonth(year, month) {
         displayedMonthIndex = year * 12 + month;
     }

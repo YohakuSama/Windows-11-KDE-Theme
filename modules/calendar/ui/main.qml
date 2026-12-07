@@ -88,10 +88,16 @@ PlasmoidItem {
     readonly property int unreadNotifications: notificationModel.unreadNotificationsCount
     readonly property int totalNotifications: notificationModel.count
     readonly property bool notificationsAvailable: NotificationManager.Server.valid
-    readonly property bool manualDndActive: {
+    readonly property double manualDndRemaining: {
         const until = notificationSettings.notificationsInhibitedUntil;
-        return !!until && !isNaN(until.getTime()) && until.getTime() > root.currentTime.getTime();
+        // Use the independent system clock to reevaluate a real deadline,
+        // not the minute-granularity display clock or the selected timezone.
+        const tick = systemClock.dateTime;
+        void tick;
+        return !!until && !isNaN(until.getTime())
+            ? Math.max(0, until.getTime() - Date.now()) : 0;
     }
+    readonly property bool manualDndActive: manualDndRemaining > 0
     readonly property bool computedInhibited: manualDndActive
         || notificationSettings.notificationsInhibitedByApplication
         || (notificationSettings.inhibitNotificationsWhenScreensMirrored && notificationSettings.screensMirrored)
@@ -212,7 +218,9 @@ PlasmoidItem {
 
     PlasmaClock.Clock {
         id: systemClock
-        // No timezone defined: tracks the system timezone.
+        // Only the last minute before a manual DND deadline needs
+        // second-level precision, not a long-running manual DND session.
+        trackSeconds: root.manualDndActive && root.manualDndRemaining <= 60000
     }
 
     function initTimeZones() {

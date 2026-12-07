@@ -39,6 +39,24 @@ TestCase {
         compare(Policy.showBell(true, true, true, 0, false), false);
     }
 
+    function test_notificationIdentityAndRevision() {
+        verify(Policy.sameId("job-1", "job-1"));
+        verify(!Policy.sameId("job-1", "job-2"));
+        verify(Policy.sameId(42, "42"));
+        verify(!Policy.sameId(null, 0));
+        compare(Policy.revisionTimestamp(new Date(1000), undefined), 1000);
+        compare(Policy.revisionTimestamp(new Date(1000), new Date(2000)), 2000);
+        compare(Policy.revisionTimestamp(new Date(NaN), new Date(NaN)), 0);
+    }
+
+    function test_queueTimeout() {
+        compare(Policy.toastDuration(30000, false, 5000, false), 30000);
+        compare(Policy.toastDuration(30000, false, 5000, true), 5000);
+        compare(Policy.toastDuration(2000, false, 5000, true), 2000);
+        compare(Policy.toastDuration(0, true, 5000, true), 5000);
+        compare(Policy.toastDuration(-1, false, 1000, false), 1000);
+    }
+
     function test_toastTimerPolicy_data() {
         return [
             { tag: "visible-toast", dialog:true, ready:true, job:false, resident:false, timeout:-1, hover:false, menu:false, reply:false, expected:true },

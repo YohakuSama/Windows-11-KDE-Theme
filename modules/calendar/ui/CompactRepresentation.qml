@@ -221,6 +221,8 @@ MouseArea {
             if (clockPopupContent) clockPopupContent.scheduleSplitBlurGeometry();
             clockGeometryProbe.restart();
         }
+        onXChanged: if (visible) clockGeometryProbe.restart()
+        onYChanged: if (visible) clockGeometryProbe.restart()
 
         function toggle(previous) {
             if (previous) { dismissFromUser(); return; }
@@ -244,6 +246,7 @@ MouseArea {
             clockApplet: main.plasmoidItem
             splitBlurProvider: main.plasmoidItem.splitBlurProvider
             allowSplitAcrylic: main.plasmoidItem.allowSplitAcrylic
+            popupGeometryPending: clockGeometryProbe.running
             width: implicitWidth
             height: implicitHeight
             focus: true
@@ -264,7 +267,7 @@ MouseArea {
     // clock got a square cell and a full-year date overflowed it.
     readonly property int leadingInset: 5
     readonly property int trailingInset: showBell ? 2 : Kirigami.Units.smallSpacing
-    readonly property int bellCellWidth: 28
+    readonly property int bellCellWidth: 24
     // SegoeIcons bell/snooze glyphs fill 0.875-0.938em of their 2048 viewBox;
     // panelProminentGlyphExtent (18 DIP -> 23x25px ink at 150%) preserves Windows 11
     // 26H2's intentional visual hierarchy where the bell and IME indicators read
@@ -383,8 +386,9 @@ MouseArea {
     Rectangle {
         readonly property bool darkPanel: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.textColor)
             === Kirigami.ColorUtils.Light
-        readonly property bool clockActive: Boolean(main.plasmoidItem.flyoutOpen)
-        readonly property bool clockHovered: main.containsMouse || main.activeFocus || notificationButton.hovered
+        // Win+N is a flyout, not a latched selection on the clock tile.
+        readonly property bool clockHovered: main.containsMouse || notificationButton.hovered
+            || (main.activeFocus && !main.plasmoidItem.flyoutOpen)
         readonly property bool clockPressed: main.containsPress || notificationButton.pressed
         anchors.fill: parent
         anchors.leftMargin: 2
@@ -392,10 +396,10 @@ MouseArea {
         anchors.topMargin: Math.max(2, Math.round((parent.height - Math.min(parent.height, 40)) / 2))
         anchors.bottomMargin: anchors.topMargin
         radius: ControlMetrics.controlCornerRadius
-        visible: clockHovered || clockPressed || clockActive
-        color: ControlMetrics.taskbarTileFill(darkPanel, clockActive, clockHovered, clockPressed, false)
+        visible: clockHovered || clockPressed
+        color: ControlMetrics.taskbarTileFill(darkPanel, false, clockHovered, clockPressed, false)
         border.width: visible ? 1 : 0
-        border.color: ControlMetrics.taskbarTileStroke(darkPanel, clockActive, clockHovered, clockPressed, false)
+        border.color: ControlMetrics.taskbarTileStroke(darkPanel, false, clockHovered, clockPressed, false)
         Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
     }
 
@@ -404,7 +408,7 @@ MouseArea {
         anchors.fill: parent
         anchors.leftMargin: main.leadingInset
         anchors.rightMargin: main.trailingInset
-        spacing: 8
+        spacing: 4
 
         ColumnLayout {
             id: contentLayout

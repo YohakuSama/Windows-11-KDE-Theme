@@ -446,7 +446,9 @@ ContainmentItem {
                         readonly property bool batteryCell: loadedItemId === "org.kde.plasma.battery"
                         readonly property int contentLength: batteryCell && !root.vertical
                             ? root.batteryContentWidth : root.coreItemSize
-                        readonly property int panelSystemCellMinLength: root.systemCellLength + (!root.vertical ? 4 : 0)
+                        // The shared 16 DIP image + 4 DIP padding on each side
+                        // already gives the 24 DIP native system-icon cell.
+                        readonly property int panelSystemCellMinLength: root.systemCellLength
                         readonly property int baseSystemCellLength: batteryCell && !root.vertical
                             ? Math.max(panelSystemCellMinLength, TrayMetrics.paddedCoreContentLength(contentLength) + 2)
                             : panelSystemCellMinLength

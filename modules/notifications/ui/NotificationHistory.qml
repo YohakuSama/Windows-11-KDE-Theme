@@ -171,7 +171,7 @@ ColumnLayout {
             return sender.length > 0 && String(rowData(row, "originName",
                 NotificationManager.Notifications.OriginNameRole) || "") === target.originName;
         return target.id !== undefined && target.id !== null
-            && Number(rowData(row, "id", NotificationManager.Notifications.IdRole)) === Number(target.id)
+            && String(rowData(row, "id", NotificationManager.Notifications.IdRole)) === String(target.id)
             && Number(rowData(row, "type", NotificationManager.Notifications.TypeRole)) === Number(target.type);
     }
 
@@ -330,7 +330,7 @@ ColumnLayout {
         }
     }
 
-    readonly property bool manualDnd: {
+    property bool manualDnd: {
         const until = settings.notificationsInhibitedUntil;
         return !!until && !isNaN(until.getTime()) && until.getTime() > history.currentTime.getTime();
     }

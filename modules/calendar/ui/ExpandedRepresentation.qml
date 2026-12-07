@@ -27,6 +27,7 @@ FocusScope {
     id: expandedRoot
     required property var clockApplet
     property bool calendarExpanded: true
+    property bool popupGeometryPending: false
 
     LayoutMirroring.enabled: Application.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
@@ -251,6 +252,7 @@ FocusScope {
                 currentTime: expandedRoot.clockApplet.currentTime
                 notificationsAvailable: expandedRoot.clockApplet.notificationsAvailable
                 effectiveDnd: expandedRoot.clockApplet.notificationsInhibited
+                manualDnd: expandedRoot.clockApplet.manualDndActive
                 notificationModel: expandedRoot.clockApplet.notificationModel
                 settings: expandedRoot.clockApplet.notificationSettings
                 timeLocale: expandedRoot.clockTimeLocale
@@ -393,7 +395,7 @@ FocusScope {
                         regionalLocale: expandedRoot.regionalLocale
                         applet: expandedRoot.clockApplet
                         focus: expandedRoot.calendarBodyShown
-                        inputBlocked: expandedRoot.focusChangePending
+                        inputBlocked: expandedRoot.focusChangePending || expandedRoot.popupGeometryPending
                         dayHeightLimit: Math.max(24, Math.min(expandedRoot.targetDayRowHeight, Math.floor(
                             (expandedRoot.calendarBodyBudget - chromeHeight) / 6)))
                     }
@@ -494,7 +496,8 @@ FocusScope {
                     FlyoutButton {
                         id: focusButton
                         objectName: "wmFocusButton"
-                        enabled: !!expandedRoot.focusSession
+                        enabled: !expandedRoot.focusChangePending && !expandedRoot.popupGeometryPending
+                            && !!expandedRoot.focusSession
                             && (focusRow.running || expandedRoot.focusSession.canStart)
                         Layout.alignment: Qt.AlignVCenter
                         Layout.minimumWidth: 0

@@ -274,9 +274,7 @@ Item {
                 Qt.callLater(() => {
                     for (let i = 0; i < Math.min(toastRepeater.count, toastHost.visibleToastLimit); ++i) {
                         const card = toastRepeater.itemAt(i)?.item;
-                        if (card && !card.isJob && card.notificationId === notificationId) {
-                            card.remainingToastTime = -1;
-                            card.expireDeadline = 0;
+                        if (card && !card.isJob && NotificationPresentation.sameId(card.notificationId, notificationId)) {
                             card.restartExpireTimer();
                             break;
                         }
@@ -474,23 +472,41 @@ Item {
             Layout.maximumHeight: implicitHeight
             onHeightChanged: if (toastDialog.visible) Qt.callLater(toastHost.applyToastEffects)
 
+            function targetForIndex(idx) {
+                if (!idx || !idx.valid) return null;
+                const type = Number(popupModel.data(idx, NotificationManager.Notifications.TypeRole));
+                const id = popupModel.data(idx, NotificationManager.Notifications.IdRole);
+                if (id === undefined || id === null || String(id).length === 0 || !Number.isFinite(type))
+                    return null;
+                return { id: id, type: type,
+                    revision: type === Number(NotificationManager.Notifications.NotificationType)
+                        ? NotificationPresentation.revisionTimestamp(
+                            popupModel.data(idx, NotificationManager.Notifications.CreatedRole),
+                            popupModel.data(idx, NotificationManager.Notifications.UpdatedRole))
+                        : undefined };
+            }
+
             function rowForTarget(target) {
                 if (!target || target.id === undefined || target.id === null)
                     return -1;
                 for (let row = 0; row < popupModel.count; ++row) {
                     const idx = popupModel.index(row, 0);
-                    if (idx.valid && Number(popupModel.data(idx, NotificationManager.Notifications.IdRole)) === Number(target.id)
-                            && Number(popupModel.data(idx, NotificationManager.Notifications.TypeRole)) === Number(target.type))
+                    const current = targetForIndex(idx);
+                    if (current && NotificationPresentation.sameId(current.id, target.id)
+                            && current.type === Number(target.type)
+                            && (target.revision === undefined || current.revision === target.revision))
                         return row;
                 }
                 return -1;
             }
 
             property var pendingDismissals: []
-            function enqueueDismissTarget(target) {
-                if (!target || !Number.isFinite(Number(target.id)) || !Number.isFinite(Number(target.type)))
+            function enqueueDismissTarget(target, onlyWhileFlyoutOpen = false) {
+                if (!target || target.id === undefined || target.id === null
+                        || !Number.isFinite(Number(target.type)))
                     return;
-                pendingDismissals.push({ id: Number(target.id), type: Number(target.type) });
+                pendingDismissals.push({ id: target.id, type: Number(target.type),
+                    revision: target.revision, onlyWhileFlyoutOpen: onlyWhileFlyoutOpen });
                 Qt.callLater(toastRoot.flushPendingDismissals);
             }
             function flushPendingDismissals() {
@@ -498,8 +514,12 @@ Item {
                     return;
                 const batch = pendingDismissals.slice();
                 pendingDismissals = [];
-                for (const target of batch)
-                    toastRoot.dismissTarget(target);
+                for (const target of batch) {
+                    // A replacement or a quick close of Win+N must not
+                    // consume the next banner through a queued dismissal.
+                    if (!target.onlyWhileFlyoutOpen || toastHost.flyoutOpen)
+                        toastRoot.dismissTarget(target);
+                }
             }
 
             function absorbBanners(onlySuppressedByDnd) {
@@ -529,10 +549,9 @@ Item {
                                 || (rc.length > 0 && svcWhitelist.indexOf(rc) !== -1))
                             continue;
                     }
-                    targets.push({
-                        id: Number(popupModel.data(idx, NotificationManager.Notifications.IdRole)),
-                        type: type
-                    });
+                    const target = targetForIndex(idx);
+                    if (target)
+                        targets.push(target);
                 }
                 for (const target of targets)
                     toastRoot.dismissTarget(target);
@@ -598,10 +617,9 @@ Item {
                     for (let r = Math.min(popupModel.count, toastHost.visibleToastLimit) - 1; r >= 0; --r) {
                         const idx = popupModel.index(r, 0);
                         if (!idx.valid) continue;
-                        toastRoot.dismissTarget({
-                            id: Number(popupModel.data(idx, NotificationManager.Notifications.IdRole)),
-                            type: Number(popupModel.data(idx, NotificationManager.Notifications.TypeRole))
-                        });
+                        const target = toastRoot.targetForIndex(idx);
+                        if (target)
+                            toastRoot.dismissTarget(target);
                     }
                     toastDialog.visible = false;
                 }
@@ -622,27 +640,32 @@ Item {
                     model: popupModel
                     onItemAdded: (index, item) => {
                         const idx = popupModel.index(index, 0);
-                        if (idx.valid) {
+                        const target = toastRoot.targetForIndex(idx);
+                        if (target && target.type === Number(NotificationManager.Notifications.NotificationType)) {
+                            item.managedNotificationId = Number(target.id);
                             popupModel.stopTimeout(idx);
-                            if (toastHost.flyoutOpen && toastHost.ownsPresenter
-                                    && Number(popupModel.data(idx, NotificationManager.Notifications.TypeRole))
-                                        === Number(NotificationManager.Notifications.NotificationType)) {
-                                toastRoot.enqueueDismissTarget({
-                                    id: Number(popupModel.data(idx, NotificationManager.Notifications.IdRole)),
-                                    type: Number(popupModel.data(idx, NotificationManager.Notifications.TypeRole))
-                                });
+                            if (toastHost.flyoutOpen && toastHost.ownsPresenter) {
+                                toastRoot.enqueueDismissTarget(target, true);
                                 return;
                             }
                         }
                         if (index < toastHost.visibleToastLimit)
                             Qt.callLater(toastHost.syncToastDialog);
                     }
-                    onItemRemoved: Qt.callLater(toastHost.applyToastEffects)
+                    onItemRemoved: (index, item) => {
+                        // KDE owns the fallback timeout again when a row leaves
+                        // the presenter (including DND/filter/owner changes).
+                        if (popupModel && item && item.managedNotificationId !== null
+                                && Number.isFinite(item.managedNotificationId))
+                            popupModel.startTimeout(item.managedNotificationId);
+                        Qt.callLater(toastHost.syncToastDialog);
+                    }
 
                     delegate: Loader {
                         id: slot
                         required property int index
                         required property var model
+                        property var managedNotificationId: null
                         active: index < toastHost.visibleToastLimit
                         visible: active
                         Layout.fillWidth: true
@@ -659,9 +682,9 @@ Item {
                         readonly property var notificationId: model.id
                         readonly property bool persistentPopup: NotificationPresentation.persistentToast(
                             runningJob, model.resident, model.timeout)
-                        readonly property bool needsQueueSlot: persistentPopup && toastHost.queueWaiting
-                        onNeedsQueueSlotChanged: if (expireTimer && cardHover && replyField) restartExpireTimer()
-                        onPersistentPopupChanged: if (expireTimer && cardHover && replyField) restartExpireTimer()
+                        readonly property bool queueWaiting: toastHost.queueWaiting
+                        onQueueWaitingChanged: if (expireTimer && cardHover && replyField) resumeExpireTimer()
+                        onPersistentPopupChanged: if (expireTimer && cardHover && replyField) resumeExpireTimer()
                         readonly property string senderDisplayName: toastHost.displaySenderName(
                             model.applicationName, model.applicationIconName)
                         readonly property string distinctIconName: toastHost.distinctNotificationIcon(
@@ -735,21 +758,28 @@ Item {
 
                         property int remainingToastTime: -1
                         property double expireDeadline: 0
+                        property var armedTarget: null
+
+                        function currentTarget() {
+                            const target = toastRoot.targetForIndex(popupModel.index(index, 0));
+                            return target && NotificationPresentation.sameId(target.id, notificationId)
+                                && target.type === Number(model.type) ? target : null;
+                        }
 
                         function syncLifecycle() {
                             const idx = popupModel.index(index, 0);
-                            if (!idx || !idx.valid) return;
-                            popupModel.stopTimeout(idx);
+                            if (!idx || !idx.valid || !currentTarget()) return;
+                            if (!isJob) popupModel.stopTimeout(idx);
                             presentToast();
                         }
 
                         function presentToast() {
                             if (!toastDialog.visible || !toastHost.shouldShowDialog) {
-                                expireTimer.stop();
+                                pauseExpireTimer();
                                 return;
                             }
                             const idx = popupModel.index(index, 0);
-                            if (!idx || !idx.valid) return;
+                            if (!idx || !idx.valid || !currentTarget()) return;
                             if (playedNotificationId !== notificationId) {
                                 playedNotificationId = notificationId;
                                 if (!toastHost.inhibited && !toastHost.settings.notificationSoundsInhibited)
@@ -766,42 +796,46 @@ Item {
                         }
 
                         function resumeExpireTimer() {
+                            if (!expireTimer || !cardHover || !replyField || !toastDrag)
+                                return;
                             const rawTimeout = Number(model.timeout);
                             if (!NotificationPresentation.shouldRunToastTimer(
                                     toastDialog.visible, toastHost.shouldShowDialog,
                                     runningJob, model.resident, rawTimeout,
-                                    cardHover.hovered, menuOpenForThis, replyField.activeFocus,
-                                    toastHost.queueWaiting)) {
-                                expireTimer.stop();
+                                    cardHover.hovered || toastDrag.active || swipingOut,
+                                    menuOpenForThis, replyField.activeFocus, queueWaiting)) {
+                                pauseExpireTimer();
                                 return;
                             }
-                            if (expireTimer.running)
-                                return;
-                            if (remainingToastTime > 0) {
-                                expireTimer.interval = remainingToastTime;
-                                expireDeadline = Date.now() + remainingToastTime;
-                                expireTimer.restart();
-                            } else {
-                                restartExpireTimer();
+                            const duration = NotificationPresentation.toastDuration(
+                                rawTimeout, persistentPopup, toastHost.settings.popupTimeout, queueWaiting);
+                            if (expireTimer.running) {
+                                // Do not reset on incidental model/hover changes. Shorten an
+                                // unusually long banner only when another eligible one waits.
+                                if (!queueWaiting || expireDeadline - Date.now() <= duration)
+                                    return;
+                                pauseExpireTimer();
                             }
+                            const target = currentTarget();
+                            if (!target) return;
+                            // The timer belongs to the revision that was actually
+                            // presented, not whichever row is at the index later.
+                            armedTarget = target;
+                            const remaining = remainingToastTime > 0
+                                ? Math.min(remainingToastTime, duration) : duration;
+                            remainingToastTime = remaining;
+                            expireTimer.interval = remaining;
+                            expireDeadline = Date.now() + remaining;
+                            expireTimer.restart();
                         }
 
                         function restartExpireTimer() {
-                            const rawTimeout = Number(model.timeout);
-                            if (!NotificationPresentation.shouldRunToastTimer(
-                                    toastDialog.visible, toastHost.shouldShowDialog,
-                                    runningJob, model.resident, rawTimeout,
-                                    cardHover.hovered, menuOpenForThis, replyField.activeFocus,
-                                    toastHost.queueWaiting)) {
-                                expireTimer.stop();
-                                return;
-                            }
-                            const duration = !persistentPopup && rawTimeout > 0
-                                ? rawTimeout : Math.max(3000, Number(toastHost.settings.popupTimeout) || 5000);
-                            remainingToastTime = duration;
-                            expireDeadline = Date.now() + duration;
-                            expireTimer.interval = duration;
-                            expireTimer.restart();
+                            if (!expireTimer) return;
+                            expireTimer.stop();
+                            armedTarget = null;
+                            remainingToastTime = -1;
+                            expireDeadline = 0;
+                            resumeExpireTimer();
                         }
 
                         Component.onCompleted: syncLifecycle()
@@ -812,6 +846,7 @@ Item {
                             bodyExpanded = false;
                             swipeOffset = 0;
                             swipingOut = false;
+                            armedTarget = null;
                             remainingToastTime = -1;
                             expireDeadline = 0;
                             if (replyField) replyField.clear();
@@ -826,26 +861,16 @@ Item {
                                 toastCard.expireDeadline = 0;
                                 if (!toastDialog.visible || !toastHost.shouldShowDialog)
                                     return;
-                                if (toastCard.index >= 0 && toastCard.index < popupModel.count) {
-                                    const idx = popupModel.index(toastCard.index, 0);
-                                    if (!idx.valid || (toastCard.persistentPopup && !toastHost.queueWaiting))
-                                        return;
-                                    toastRoot.enqueueDismissTarget({
-                                        id: Number(popupModel.data(idx, NotificationManager.Notifications.IdRole)),
-                                        type: Number(popupModel.data(idx, NotificationManager.Notifications.TypeRole))
-                                    });
-                                }
+                                const target = toastCard.armedTarget;
+                                toastCard.armedTarget = null;
+                                if (target && (!toastCard.persistentPopup || toastHost.queueWaiting))
+                                    toastRoot.enqueueDismissTarget(target);
                             }
                         }
 
                         function dismissToast() {
-                            const idx = popupModel.index(index, 0);
-                            if (!idx.valid) return;
-                            const target = {
-                                id: Number(popupModel.data(idx, NotificationManager.Notifications.IdRole)),
-                                type: Number(popupModel.data(idx, NotificationManager.Notifications.TypeRole))
-                            };
-                            if (!Number.isFinite(target.id) || !Number.isFinite(target.type)) return;
+                            const target = currentTarget();
+                            if (!target) return;
                             if (menuOpenForThis)
                                 toastActionMenu.close();
                             expireTimer.stop();
@@ -884,7 +909,7 @@ Item {
                         }
 
                         function openContextMenu(anchor, lx, ly) {
-                            expireTimer.stop();
+                            pauseExpireTimer();
                             const canExpand = summaryLabel.truncated || bodyLabel.truncated || toastCard.bodyExpanded;
                             toastActionMenu.openFor(anchor, lx, ly, {
                                 target: { card: toastCard, id: toastCard.notificationId, type: toastCard.model.type },
@@ -900,10 +925,10 @@ Item {
                             });
                             // Recover the expiry timer if the overlay could not open.
                             if (!menuOpenForThis)
-                                restartExpireTimer();
+                                resumeExpireTimer();
                         }
 
-                        onMenuOpenForThisChanged: restartExpireTimer()
+                        onMenuOpenForThisChanged: resumeExpireTimer()
 
                         NumberAnimation {
                             id: snapBack
@@ -929,6 +954,7 @@ Item {
                         }
 
                         DragHandler {
+                            id: toastDrag
                             enabled: !toastCard.swipingOut && !toastCard.menuOpenForThis
                                 && !toastCloseBtn.pressed && !toastMoreBtn.pressed
                             target: null
@@ -941,7 +967,7 @@ Item {
                             onActiveTranslationChanged: {
                                 if (active) {
                                     snapBack.stop();
-                                    expireTimer.stop();
+                                    toastCard.pauseExpireTimer();
                                     toastCard.swipeOffset = activeTranslation.x;
                                 }
                             }
@@ -953,7 +979,7 @@ Item {
                                         swipeOut.restart();
                                     } else {
                                         snapBack.restart();
-                                        toastCard.restartExpireTimer();
+                                        toastCard.resumeExpireTimer();
                                     }
                                 }
                             }
@@ -1021,7 +1047,7 @@ Item {
 
                             HoverHandler {
                                 id: cardHover
-                                onHoveredChanged: toastCard.restartExpireTimer()
+                                onHoveredChanged: toastCard.resumeExpireTimer()
                             }
 
                             TapHandler {
@@ -1312,7 +1338,7 @@ Item {
                                         }
                                         onActiveFocusChanged: {
                                             if (!activeFocus) toastHost.wantsKeyboardFocus = false;
-                                            toastCard.restartExpireTimer();
+                                            toastCard.resumeExpireTimer();
                                         }
                                         onAccepted: toastCard.submitReply()
                                     }

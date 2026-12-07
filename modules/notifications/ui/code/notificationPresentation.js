@@ -22,6 +22,25 @@ function unregisterOwner(kind, instance, propertyName) {
         list[0][propertyName] = true;
 }
 
+function sameId(a, b) {
+    return a !== undefined && a !== null && b !== undefined && b !== null
+        && String(a) === String(b);
+}
+
+function revisionTimestamp(created, updated) {
+    const update = updated && typeof updated.getTime === "function" ? updated.getTime() : NaN;
+    const creation = created && typeof created.getTime === "function" ? created.getTime() : NaN;
+    return Number.isFinite(update) ? update : Number.isFinite(creation) ? creation : 0;
+}
+
+function toastDuration(rawTimeout, persistent, defaultTimeout, queueWaiting) {
+    const fallback = Math.max(1000, Number(defaultTimeout) || 5000);
+    const raw = Number(rawTimeout);
+    if (persistent || !(raw > 0))
+        return fallback;
+    return queueWaiting ? Math.min(raw, fallback) : raw;
+}
+
 function persistentToast(runningJob, resident, timeout) {
     return !!runningJob || !!resident || Number(timeout) === 0;
 }
