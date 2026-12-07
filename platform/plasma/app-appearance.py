@@ -16,6 +16,7 @@ DATA = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
 STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state"))
 BACKUP = DATA / "windows-modern/backup/app-appearance.json"
+SYSTEM_SETTINGS_ICONS = ("systemsettingsrc", "Icons", "Theme", "breeze")
 OLD_DOLPHIN_BLOBS = {
     "5dfeecc37067f7c8a7bcbc0aa229f7b0e36728c2",
     "91f0611fac219f896ab231ec7b6e3864edbf94af",
@@ -217,11 +218,22 @@ def konsole_menu_version_supported():
 
 
 def apply_native_menu_icons():
-    """Restore legacy layouts, then add only the missing stock menu icon."""
+    """Restore legacy layouts, preserve native Settings icons and fix the stock menu icon."""
     restore()
+    state = {"keys": {}, "files": {}}
+    file, group, key, value = SYSTEM_SETTINGS_ICONS
+    # KIconTheme reads an application-local Icons/Theme before the global
+    # theme. Keep the shell and other KDE applications on their own paths.
+    if (CONFIG / file).is_symlink():
+        print("Keeping managed System Settings configuration:", file)
+    else:
+        old = read(file, group, key)
+        if old != value:
+            state["keys"]["/".join((file, group, key))] = {"original": old, "applied": value}
+            save(state)
+            write(file, group, key, value)
     if not konsole_menu_version_supported():
         return
-    state = {"keys": {}, "files": {}}
     # These stock documents are identical in the verified upstream releases
     # 26.08.0 through 26.08.3. Keep their original KXMLGUI version so a
     # newer upstream document can supersede this user-local icon fix.
@@ -308,7 +320,7 @@ def restore():
                     and path.parent.resolve().is_relative_to(DATA.resolve())
                     and path.read_bytes().hex() == record["applied"])
 
-    for file, group, key, _ in settings():
+    for file, group, key, _ in [*settings(), SYSTEM_SETTINGS_ICONS]:
         record = state["keys"].get("/".join((file, group, key)))
         if not record or (CONFIG / file).is_symlink():
             continue

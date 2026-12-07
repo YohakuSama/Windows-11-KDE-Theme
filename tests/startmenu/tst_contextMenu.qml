@@ -97,6 +97,11 @@ Item {
             compare(invoked.count, 0);
             menu.open([{text: "Open", actionId: "open"}], 100, 60, {});
             tryCompare(popup, "opened", true);
+            mouseClick(host, 10, 10, Qt.RightButton);
+            tryCompare(menu, "opened", false);
+            compare(invoked.count, 0);
+            menu.open([{text: "Open", actionId: "open"}], 100, 60, {});
+            tryCompare(popup, "opened", true);
             const row = popup.contentItem.itemAtIndex(0);
             verify(row !== null);
             mouseClick(row, row.width / 2, row.height / 2);

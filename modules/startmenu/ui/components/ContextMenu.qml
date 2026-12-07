@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // One scene-local popup for all Start context menus.
 import QtQuick
+import QtQuick.Window
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
@@ -11,10 +12,12 @@ Item {
     id: contextMenu
     signal actionTriggered(string actionId, var argument, var context)
     signal closed
-    readonly property bool opened: popup.visible
+    readonly property bool opened: menuOpen
+    property bool menuOpen: false
     property var context: ({})
     property var actions: []
-    property var pendingAction: null
+    property Item returnFocus: null
+    z: 100
     readonly property int rowHeight: Metrics.menuRowExtent(metrics.height)
     readonly property int separatorHeight: Metrics.menuSeparatorHeight
     readonly property int gap: Metrics.popupEdgeInset
@@ -80,7 +83,7 @@ Item {
     }
 
     function activate(index) {
-        if (!selectable(index) || pendingAction) return;
+        if (!opened || !selectable(index)) return;
         const chosen = actions[index];
         if (Array.isArray(chosen.subActions) && chosen.subActions.length > 0) {
             measureAndPlace(chosen.subActions, popup.x, popup.y - Metrics.popupAnchorGap);
@@ -88,60 +91,62 @@ Item {
             list.forceActiveFocus();
             return;
         }
-        pendingAction = { action: chosen, context: context };
-        popup.close();
+        const details = context;
+        close();
+        actionTriggered(chosen.actionId, chosen.actionArgument ?? null, details);
     }
 
     function open(actionList, localX, localY, details) {
         if (!actionList || !actionList.length || width <= 2 * gap || height <= 2 * gap)
             return;
+        if (!opened)
+            returnFocus = contextMenu.Window.window?.activeFocusItem ?? null;
         context = details || ({});
-        pendingAction = null;
         measureAndPlace(actionList, localX, localY);
-        if (opened) {
-            list.currentIndex = -1;
-            list.forceActiveFocus();
-        } else {
-            popup.open();
-        }
+        menuOpen = true;
+        list.currentIndex = -1;
+        list.forceActiveFocus(Qt.PopupFocusReason);
     }
 
     function close() {
-        pendingAction = null;
-        if (popup.visible) popup.close();
+        if (!opened) return;
+        const previous = returnFocus;
+        returnFocus = null;
+        menuOpen = false;
+        actions = [];
+        context = ({});
+        if (contextMenu.Window.window?.visible && previous && previous.visible && previous.enabled)
+            previous.forceActiveFocus(Qt.PopupFocusReason);
+        closed();
     }
     onWidthChanged: if (opened) close()
     onHeightChanged: if (opened) close()
 
-    QQC2.Popup {
+    // Keep the complete outside-click gesture in the Start scene. A modal
+    // QQuickOverlay inside the applet dialog can lose pointer releases.
+    MouseArea {
+        anchors.fill: parent
+        visible: contextMenu.opened
+        acceptedButtons: Qt.AllButtons
+        onClicked: contextMenu.close()
+        onWheel: wheel => { wheel.accepted = true; }
+    }
+
+    QQC2.Control {
         id: popup
         objectName: "wmStartContextPopup"
         parent: contextMenu
-        popupType: QQC2.Popup.Item
-        modal: true
-        dim: false
-        focus: true
+        readonly property bool opened: contextMenu.opened
+        visible: opened
         padding: Metrics.menuInset
-        // Close on press outside while modal blockInput consumes the press,
-        // avoiding Qt 6.11 QQuickOverlay dropping hardware release events when dim is false.
-        closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
-        enter: Transition {}
-        exit: Transition {}
-        onOpened: {
-            list.forceActiveFocus();
-            list.currentIndex = -1;
+        background: StartMenuBackground {
+            // The menu's padding is not an outside-click dismissal target.
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.AllButtons
+                onWheel: wheel => { wheel.accepted = true; }
+            }
         }
-        onClosed: {
-            const pending = contextMenu.pendingAction;
-            contextMenu.pendingAction = null;
-            contextMenu.actions = [];
-            contextMenu.context = ({});
-            contextMenu.closed();
-            if (pending)
-                contextMenu.actionTriggered(pending.action.actionId,
-                    pending.action.actionArgument ?? null, pending.context);
-        }
-        background: StartMenuBackground {}
         contentItem: ListView {
             id: list
             model: contextMenu.actions

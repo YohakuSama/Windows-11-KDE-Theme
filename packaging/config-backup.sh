@@ -20,7 +20,7 @@ WM_BACKUP_KEEP=5
 
 # Everything the installer or plasma-apply-lookandfeel may write.
 WM_BACKUP_CONFIG=(
-    kdeglobals kdedefaults kwinrc kscreenlockerrc plasmarc plasmashellrc kcmicons kxkbrc
+    kdeglobals kdedefaults kwinrc kscreenlockerrc plasmarc plasmashellrc kcmicons kxkbrc systemsettingsrc
     plasma-org.kde.plasma.desktop-appletsrc kcminputrc ksplashrc
     kglobalshortcutsrc Kvantum/kvantum.kvconfig Kvantum/Windows-modern gtk-3.0/settings.ini
     gtk-4.0/settings.ini xsettingsd/xsettingsd.conf mimeapps.list
