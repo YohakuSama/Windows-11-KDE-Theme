@@ -1373,6 +1373,10 @@ Item {
             // Navigation keys (Tab, arrows, Enter) are left for children to
             // handle, and only reach here if no child consumed them.
             Keys.onPressed: event => {
+                if (event.key === Qt.Key_Escape && event.isAutoRepeat) {
+                    event.accepted = true;
+                    return;
+                }
                 if (sharedContextMenu.opened) {
                     event.accepted = true;
                     if (event.key === Qt.Key_Escape) sharedContextMenu.handleEscape(event.isAutoRepeat);
@@ -1422,9 +1426,7 @@ Item {
 
                 if (event.key === Qt.Key_Escape) {
                     event.accepted = true;
-                    if (sharedContextMenu.opened) {
-                        sharedContextMenu.close();
-                    } else if (modeMenu.opened) {
+                    if (modeMenu.opened) {
                         modeMenu.close();
                     } else if (powerMenu.opened) {
                         powerMenu.close();

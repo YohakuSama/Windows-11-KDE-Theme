@@ -285,27 +285,53 @@ restore_backup_snapshot() {
     # Plasma rewrites its panel files when it quits: stop it first.
     local shell_unit=false
     if systemctl --user is-active --quiet plasma-plasmashell.service 2>/dev/null; then
+        if ! systemctl --user stop plasma-plasmashell.service; then
+            echo "Cannot stop Plasma; restore aborted." >&2
+            return 1
+        fi
         shell_unit=true
-        systemctl --user stop plasma-plasmashell.service
     fi
 
-    local target
+    local target stage restore_failed=false
     while IFS=$'\t' read -r kind f; do
         [ -n "$f" ] || continue
-        target="$(_wm_target "$f")" || return 1
+        if ! target="$(_wm_target "$f")"; then
+            restore_failed=true
+            break
+        fi
         if [ "$kind" = files ]; then
-            rm -rf "$target"
-            mkdir -p "$(dirname "$target")"
-            cp -a "$dir/$f" "$target"
-            chmod -R u+w "$target"
+            # Copy first, on the destination filesystem, so a failed copy
+            # cannot delete the existing configuration.
+            if ! mkdir -p "$(dirname "$target")" ||
+               ! stage="$(mktemp -d "$(dirname "$target")/.wm-restore.XXXXXXXX")"; then
+                restore_failed=true
+                break
+            fi
+            if ! cp -a "$dir/$f" "$stage/payload" ||
+               ! chmod -R u+w "$stage/payload" ||
+               ! rm -rf "$target" ||
+               ! mv -- "$stage/payload" "$target"; then
+                chmod -R u+w "$stage" 2>/dev/null || true
+                rm -rf "$stage" || true
+                restore_failed=true
+                break
+            fi
+            rmdir "$stage" || true
         else
             # Files absent in the target are recoverable from the undo snapshot.
-            rm -rf "$target"
+            if ! rm -rf "$target"; then
+                restore_failed=true
+                break
+            fi
         fi
     done <<< "$plan"
 
-    if [ "$shell_unit" = true ]; then
-        systemctl --user start plasma-plasmashell.service
+    if [ "$shell_unit" = true ] && ! systemctl --user start plasma-plasmashell.service; then
+        restore_failed=true
+    fi
+    if [ "$restore_failed" = true ]; then
+        echo "Restore of $id did not complete; undo snapshot: $undo" >&2
+        return 1
     fi
     dbus-send --session --type=method_call --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure 2>/dev/null || true
     echo "Restored $id. Log out and back in to finish (shortcuts, fonts, GTK apps)."

@@ -30,7 +30,9 @@ Rectangle {
     readonly property string applicationIcon: sourceInfo.icon
     readonly property bool dark: ColorType.isDark(Kirigami.Theme.backgroundColor)
     readonly property color foreground: Kirigami.Theme.textColor
-    readonly property color surfaceColor: ColorType.cardFill(dark, acrylic)
+    // ControlCenter styles use the native Acrylic fallback for opaque cards.
+    readonly property color surfaceColor: acrylic
+        ? ColorType.cardFill(dark, true) : ColorType.popupSurface(dark)
     readonly property color outlineColor: ColorType.cardBorder(dark)
 
     implicitWidth: Math.round(TrayMetrics.quickPanelWidth * uiScale)

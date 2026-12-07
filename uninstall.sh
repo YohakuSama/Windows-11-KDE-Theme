@@ -459,8 +459,10 @@ uninstall_component() {
 }
 
 restore_full_snapshot_with_session() {
-    local snap_id
+    local snap_id undo
     snap_id="$(wm_restore_id "${1:-}")" || return 1
+    # Capture the current shortcuts before releasing any Windows bindings.
+    undo="$(snapshot_configs "before restoring $snap_id" "$snap_id")" || return 1
     if busctl --user status org.kde.kglobalaccel &>/dev/null && [ -f "$SRC_DIR/scripts/windows-shortcuts.py" ]; then
         python3 "$SRC_DIR/scripts/windows-shortcuts.py" restore --group shortcuts 2>/dev/null || true
         python3 "$SRC_DIR/scripts/windows-shortcuts.py" restore --group apps 2>/dev/null || true
@@ -468,7 +470,7 @@ restore_full_snapshot_with_session() {
         python3 "$SRC_DIR/scripts/windows-shortcuts.py" run-release 2>/dev/null || true
         python3 "$SRC_DIR/scripts/windows-shortcuts.py" quicklinks-release 2>/dev/null || true
     fi
-    restore_backup_snapshot "$snap_id" || return $?
+    restore_backup_snapshot "$snap_id" "$undo" || return $?
     if busctl --user status org.kde.KWin &>/dev/null; then
         for ks in org.kde.windowsmodern.osd org.kde.windowsmodern.snapkeys org.kde.windowsmodern.snaplayouts; do
             busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting unloadScript s "$ks" &>/dev/null || true

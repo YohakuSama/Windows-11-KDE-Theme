@@ -450,27 +450,21 @@ ContainmentItem {
                         // already gives the 24 DIP native system-icon cell.
                         readonly property int panelSystemCellMinLength: root.systemCellLength
                         readonly property int baseSystemCellLength: batteryCell && !root.vertical
-                            ? Math.max(panelSystemCellMinLength, TrayMetrics.paddedCoreContentLength(contentLength) + 2)
+                            ? Math.max(panelSystemCellMinLength, TrayMetrics.paddedCoreContentLength(contentLength))
                             : panelSystemCellMinLength
                         leadingSystemInset: {
                             const revision = tasksGrid.delegateRevision;
                             const previous = tasksGrid.itemAtIndex(index - 1);
-                            if (systemGroup && !(!!previous && previous.systemGroup) && !root.vertical) {
-                                const naturalInset = Math.max(0, (baseSystemCellLength - contentLength) / 2);
-                                return Math.max(0, Math.round(7 - naturalInset));
-                            }
                             return TrayMetrics.systemEdgeInset(systemGroup,
-                                !!previous && previous.systemGroup, baseSystemCellLength, contentLength);
+                                !!previous && previous.systemGroup, baseSystemCellLength, contentLength,
+                                root.vertical ? 10 : 7);
                         }
                         trailingSystemInset: {
                             const revision = tasksGrid.delegateRevision;
                             const next = tasksGrid.itemAtIndex(index + 1);
-                            if (systemGroup && !(!!next && next.systemGroup) && !root.vertical) {
-                                const naturalInset = Math.max(0, (baseSystemCellLength - contentLength) / 2);
-                                return Math.max(0, Math.round(7 - naturalInset));
-                            }
                             return TrayMetrics.systemEdgeInset(systemGroup,
-                                !!next && next.systemGroup, baseSystemCellLength, contentLength);
+                                !!next && next.systemGroup, baseSystemCellLength, contentLength,
+                                root.vertical ? 10 : 7);
                         }
                         readonly property int cellLength: systemGroup
                             ? leadingSystemInset + baseSystemCellLength + trailingSystemInset
@@ -796,7 +790,11 @@ ContainmentItem {
                     objectName: "wmOverflowCard"
                     anchors.fill: parent
                     radius: Math.max(4, Math.round(ControlMetrics.overlayCornerRadius * overflowContent.uiScale))
-                    color: ColorType.cardFill(overflowContent.darkPopup, overflowContent.splitAcrylic)
+                    // SystemTrayResources.xbf: use the native overflow brush's
+                    // fallback when compositor Acrylic is unavailable.
+                    color: overflowContent.splitAcrylic
+                        ? ColorType.cardFill(overflowContent.darkPopup, true)
+                        : ColorType.popupSurface(overflowContent.darkPopup)
                     border.width: 1
                     border.color: ColorType.cardBorder(overflowContent.darkPopup)
                     z: -1

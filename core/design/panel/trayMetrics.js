@@ -118,10 +118,10 @@ function cellLength(size, compact, spacing) {
 // A contiguous system group has equal optical outer padding. Its first
 // and last cells may contain different widths (Wi-Fi vs. battery + text).
 // Keep the natural internal pitch; only add padding at the outside edges.
-function systemEdgeInset(systemGroup, adjacentSystemGroup, cellLength, contentLength) {
+function systemEdgeInset(systemGroup, adjacentSystemGroup, cellLength, contentLength, outerPadding = 10) {
     if (!systemGroup || adjacentSystemGroup) return 0;
     const naturalInset = Math.max(0, (cellLength - contentLength) / 2);
-    return Math.max(0, Math.round(10 - naturalInset));
+    return Math.max(0, Math.round(outerPadding - naturalInset));
 }
 
 // A 48px taskbar has a centered 40px hover surface. The containment

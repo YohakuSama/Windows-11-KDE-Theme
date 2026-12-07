@@ -108,6 +108,29 @@ check "restore rejects a missing payload without stopping Plasma or mutating fil
      grep -q "^keep this panel$" "$XDG_CONFIG_HOME/plasmashellrc"'
 rm -rf "$bad"
 
+# Exercise failures even when the caller checks the return code (Bash
+# disables errexit inside a function used in an if/! condition).
+printf '[General]\nColorScheme=KeepOnFailure\n' > "$XDG_CONFIG_HOME/kdeglobals"
+cat > "$T/bin/systemctl" <<'EOF'
+#!/bin/sh
+echo "systemctl $*" >> "$HOME/../calls"
+[ "$*" != "--user stop plasma-plasmashell.service" ]
+EOF
+check "failed Plasma stop aborts before replacing settings" \
+    '! restore_backup_snapshot "$first" "$undo" >/dev/null 2>&1 &&
+     grep -q "^ColorScheme=KeepOnFailure$" "$XDG_CONFIG_HOME/kdeglobals"'
+printf '#!/bin/sh\necho "systemctl $*" >> "%s/calls"\nexit 0\n' "$T" > "$T/bin/systemctl"
+
+# The explicit undo ID avoids invoking the copy stub during snapshot creation.
+printf '#!/bin/sh\nexit 1\n' > "$T/bin/cp"
+chmod +x "$T/bin/cp"
+before_calls="$(wc -l < "$T/calls")"
+check "failed restore copy keeps the live file and restarts Plasma" \
+    '! restore_backup_snapshot "$first" "$undo" >/dev/null 2>&1 &&
+     grep -q "^ColorScheme=KeepOnFailure$" "$XDG_CONFIG_HOME/kdeglobals" &&
+     tail -n +"$((before_calls + 1))" "$T/calls" | grep -q "systemctl --user start plasma-plasmashell.service"'
+rm -f "$T/bin/cp"
+
 for i in 1 2 3 4 5 6 7 8; do
     printf '[General]\nColorScheme=Test%s\n' "$i" > "$XDG_CONFIG_HOME/kdeglobals"
     sleep 1

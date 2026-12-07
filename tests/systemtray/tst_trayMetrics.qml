@@ -143,6 +143,23 @@ TestCase {
         compare(vertical.width, 40);
         compare(vertical.x + vertical.width / 2, 24);
     }
+    function test_horizontalGroupPadding() {
+        const cell = Metrics.coreCellLength(16, 16, 2);
+        const leading = Metrics.systemEdgeInset(true, false, cell, 16, 7);
+        compare(leading, 3);
+        for (const batteryContent of [16, 22, 46, 60]) {
+            const batteryCell = Math.max(cell, Metrics.paddedCoreContentLength(batteryContent));
+            const trailing = Metrics.systemEdgeInset(true, false, batteryCell, batteryContent, 7);
+            compare(batteryCell - batteryContent, 8);
+            compare(trailing, 3);
+            compare(Metrics.systemEdgeInset(true, true, batteryCell, batteryContent, 7), 0);
+            const runWidth = leading + 2 * cell + batteryCell + trailing;
+            const rect = Metrics.groupHoverRect({x: 0, y: 3, width: runWidth, height: 42}, 48, false);
+            compare(leading + cell / 2 - 8 - rect.x, 5);
+            compare(rect.x + rect.width - (leading + 2 * cell + batteryCell / 2) - batteryContent / 2, 5);
+        }
+    }
+
     function test_quickSettingsDetailPageMetrics() {
         compare(Metrics.detailActionButtonHeight, 30);
         compare(Metrics.detailRowOuterInset, 8);

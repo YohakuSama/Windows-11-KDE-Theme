@@ -268,17 +268,18 @@ Item {
                         !== Number(NotificationManager.Notifications.NotificationType))
                     continue;
                 popupModel.stopTimeout(idx);
-                if (toastHost.flyoutOpen) {
+                if (toastHost.flyoutOpen)
                     toastRoot.enqueueDismissTarget(toastRoot.targetForIndex(idx), true);
-                    continue;
-                }
+                // Popup-only notifications can survive Win+N. Reset their
+                // presentation timer even while the dialog is hidden.
                 const notificationId = popupModel.data(idx, NotificationManager.Notifications.IdRole);
                 // A replacement may reorder the model. Match the card by ID
                 // after delegate bindings have caught up, not by its old row.
                 Qt.callLater(() => {
                     for (let i = 0; i < Math.min(toastRepeater.count, toastHost.visibleToastLimit); ++i) {
                         const card = toastRepeater.itemAt(i)?.item;
-                        if (card && !card.isJob && NotificationPresentation.sameId(card.notificationId, notificationId)) {
+                        if (card && !card.isJob && card.currentTarget()
+                                && NotificationPresentation.sameId(card.notificationId, notificationId)) {
                             card.restartExpireTimer();
                             break;
                         }
@@ -915,10 +916,25 @@ Item {
                             toastRoot.enqueueDismissTarget(target);
                         }
 
+                        function actionIndex() {
+                            if (isJob || model.expired || !currentTarget())
+                                return null;
+                            return popupModel.index(index, 0);
+                        }
+
                         function invoke(actionName) {
-                            if (isJob || model.expired) return;
-                            const idx = popupModel.index(index, 0);
-                            const behavior = model.resident
+                            const idx = actionIndex();
+                            if (!idx)
+                                return;
+                            if (actionName === "default") {
+                                if (!popupModel.data(idx, NotificationManager.Notifications.HasDefaultActionRole))
+                                    return;
+                            } else {
+                                const names = popupModel.data(idx, NotificationManager.Notifications.ActionNamesRole);
+                                if (!names || !Array.from(names).includes(actionName))
+                                    return;
+                            }
+                            const behavior = popupModel.data(idx, NotificationManager.Notifications.ResidentRole)
                                 ? NotificationManager.Notifications.None
                                 : NotificationManager.Notifications.Close;
                             if (actionName === "default")
@@ -929,9 +945,11 @@ Item {
 
                         function submitReply() {
                             const text = replyField.text;
-                            if (isJob || !text.trim() || model.expired || !model.hasReplyAction) return;
-                            const idx = popupModel.index(index, 0);
-                            const behavior = model.resident
+                            const idx = actionIndex();
+                            if (!idx || !text.trim()
+                                    || !popupModel.data(idx, NotificationManager.Notifications.HasReplyActionRole))
+                                return;
+                            const behavior = popupModel.data(idx, NotificationManager.Notifications.ResidentRole)
                                 ? NotificationManager.Notifications.None
                                 : NotificationManager.Notifications.Close;
                             replyField.clear();
