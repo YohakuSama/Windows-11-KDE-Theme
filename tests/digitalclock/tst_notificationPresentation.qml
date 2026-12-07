@@ -79,4 +79,15 @@ TestCase {
             row.dialog, row.ready, row.job, row.resident, row.timeout,
             row.hover, row.menu, row.reply, row.waiting), row.expected);
     }
+
+    function test_centerDoesNotAbsorbNotificationsMissingFromHistory() {
+        verify(Policy.historyCanReplaceBanner(false, false, "chat", true, "", false, [], []));
+        verify(Policy.historyCanReplaceBanner(false, true, "chat", true, "", true, [], []));
+        verify(!Policy.historyCanReplaceBanner(true, false, "chat", true, "", true, [], []));
+        verify(!Policy.historyCanReplaceBanner(false, true, "chat", true, "", false, [], []));
+        verify(!Policy.historyCanReplaceBanner(false, false, "chat", true, "", true, ["chat"], []));
+        verify(!Policy.historyCanReplaceBanner(false, false, "", false, "", true, ["@other"], []));
+        verify(!Policy.historyCanReplaceBanner(false, false, "", true, "chat-service", true, [], ["chat-service"]));
+    }
+
 }

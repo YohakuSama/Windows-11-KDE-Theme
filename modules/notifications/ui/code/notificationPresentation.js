@@ -22,6 +22,18 @@ function unregisterOwner(kind, instance, propertyName) {
         list[0][propertyName] = true;
 }
 
+// Opening Notification Center must not consume a banner that the user
+// cannot see in history. @other is Plasma's non-configurable-app bucket.
+function historyCanReplaceBanner(transient, lowPriority, desktopEntry, configurable,
+                                 notifyRcName, lowPriorityHistory, blockedApps, blockedServices) {
+    if (transient || (lowPriority && !lowPriorityHistory))
+        return false;
+    const app = String(desktopEntry || (configurable ? "" : "@other"));
+    const service = String(notifyRcName || "");
+    return !(app && (blockedApps || []).includes(app))
+        && !(service && (blockedServices || []).includes(service));
+}
+
 function sameId(a, b) {
     return a !== undefined && a !== null && b !== undefined && b !== null
         && String(a) === String(b);

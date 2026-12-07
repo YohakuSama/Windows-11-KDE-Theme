@@ -137,6 +137,11 @@ Item {
         list.forceActiveFocus(Qt.PopupFocusReason);
     }
 
+    function handleEscape(autoRepeat) {
+        if (!autoRepeat && !back())
+            close();
+    }
+
     function close() {
         if (!opened) return;
         const previous = returnFocus;
@@ -211,8 +216,7 @@ Item {
                     break;
                 }
                 case Qt.Key_Escape:
-                    if (!event.isAutoRepeat && !contextMenu.back())
-                        contextMenu.close();
+                    contextMenu.handleEscape(event.isAutoRepeat);
                     break;
                 default: return;
                 }

@@ -268,6 +268,10 @@ Item {
                         !== Number(NotificationManager.Notifications.NotificationType))
                     continue;
                 popupModel.stopTimeout(idx);
+                if (toastHost.flyoutOpen) {
+                    toastRoot.enqueueDismissTarget(toastRoot.targetForIndex(idx), true);
+                    continue;
+                }
                 const notificationId = popupModel.data(idx, NotificationManager.Notifications.IdRole);
                 // A replacement may reorder the model. Match the card by ID
                 // after delegate bindings have caught up, not by its old row.
@@ -517,9 +521,30 @@ Item {
                 for (const target of batch) {
                     // A replacement or a quick close of Win+N must not
                     // consume the next banner through a queued dismissal.
-                    if (!target.onlyWhileFlyoutOpen || toastHost.flyoutOpen)
+                    if (!target.onlyWhileFlyoutOpen
+                            || (toastHost.flyoutOpen && toastRoot.historyCanReplaceTarget(target)))
                         toastRoot.dismissTarget(target);
                 }
+            }
+
+            function historyCanReplaceRow(idx) {
+                if (!idx.valid)
+                    return false;
+                return NotificationPresentation.historyCanReplaceBanner(
+                    popupModel.data(idx, NotificationManager.Notifications.TransientRole),
+                    Number(popupModel.data(idx, NotificationManager.Notifications.UrgencyRole))
+                        === Number(NotificationManager.Notifications.LowUrgency),
+                    popupModel.data(idx, NotificationManager.Notifications.DesktopEntryRole),
+                    popupModel.data(idx, NotificationManager.Notifications.ConfigurableRole),
+                    popupModel.data(idx, NotificationManager.Notifications.NotifyRcNameRole),
+                    toastHost.settings.lowPriorityHistory,
+                    toastHost.settings.historyBlacklistedApplications,
+                    toastHost.settings.historyBlacklistedServices);
+            }
+
+            function historyCanReplaceTarget(target) {
+                const row = rowForTarget(target);
+                return row >= 0 && historyCanReplaceRow(popupModel.index(row, 0));
             }
 
             function absorbBanners(onlySuppressedByDnd) {
@@ -549,6 +574,8 @@ Item {
                                 || (rc.length > 0 && svcWhitelist.indexOf(rc) !== -1))
                             continue;
                     }
+                    if (!onlySuppressedByDnd && !historyCanReplaceRow(idx))
+                        continue;
                     const target = targetForIndex(idx);
                     if (target)
                         targets.push(target);

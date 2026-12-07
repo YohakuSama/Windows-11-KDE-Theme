@@ -1375,7 +1375,7 @@ Item {
             Keys.onPressed: event => {
                 if (sharedContextMenu.opened) {
                     event.accepted = true;
-                    if (event.key === Qt.Key_Escape) sharedContextMenu.close();
+                    if (event.key === Qt.Key_Escape) sharedContextMenu.handleEscape(event.isAutoRepeat);
                     return;
                 }
                 if (modeMenu.visible) {
