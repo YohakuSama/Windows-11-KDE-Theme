@@ -6,6 +6,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Window
 import QtQuick.Controls as QQC2
 import QtQml.Models
 
@@ -17,6 +18,7 @@ import org.kde.kcmutils as KCMUtils
 import "code/dateformat.js" as DateFormat
 import "code/clockMetrics.js" as ClockMetrics
 import "code/controlMetrics.js" as ControlMetrics
+import "code/notificationPresentation.js" as NotificationPresentation
 
 // 1:1 Windows 11 26H2 Notification Center over Plasma's shared notification history.
 ColumnLayout {
@@ -171,7 +173,7 @@ ColumnLayout {
             return sender.length > 0 && String(rowData(row, "originName",
                 NotificationManager.Notifications.OriginNameRole) || "") === target.originName;
         return target.id !== undefined && target.id !== null
-            && String(rowData(row, "id", NotificationManager.Notifications.IdRole)) === String(target.id)
+            && NotificationPresentation.sameId(rowData(row, "notificationId", NotificationManager.Notifications.IdRole), target.id)
             && Number(rowData(row, "type", NotificationManager.Notifications.TypeRole)) === Number(target.type);
     }
 
@@ -583,9 +585,9 @@ ColumnLayout {
         model: history.notificationModel
 
         function sourceRowForVisual(visIdx) {
-            if (visIdx < 0 || visIdx >= items.count) return visIdx;
-            const mi = sortedModel.modelIndex(visIdx);
-            return (mi && mi.valid && mi.row >= 0) ? mi.row : visIdx;
+            if (visIdx < 0 || visIdx >= items.count) return -1;
+            // modelIndex() takes a source row, not a reordered visual index.
+            return NotificationPresentation.sourceRow(items.get(visIdx).model, history.notificationModel.count);
         }
 
         function resortGroups() {
@@ -623,8 +625,14 @@ ColumnLayout {
             // maintain the permutation locally instead of repeatedly crossing
             // the QML/model boundary in the inner scan.
             const current = [];
-            for (let i = 0; i < total; ++i)
-                current.push(sourceRowForVisual(i));
+            const seen = new Set();
+            for (let i = 0; i < total; ++i) {
+                const row = sourceRowForVisual(i);
+                if (row < 0 || seen.has(row))
+                    return;
+                seen.add(row);
+                current.push(row);
+            }
             for (let targetVis = 0; targetVis < desired.length;) {
                 if (current[targetVis] === desired[targetVis]) {
                     ++targetVis;
@@ -653,14 +661,13 @@ ColumnLayout {
             readonly property int sourceRow: {
                 const rev = history.modelRevision;
                 void rev;
-                const mi = sortedModel.modelIndex(card.index);
-                return (mi && mi.valid && mi.row >= 0) ? mi.row : card.index;
+                return NotificationPresentation.sourceRow(card.model, history.notificationModel.count);
             }
             readonly property bool isGroup: !!model.isGroup
             readonly property bool inGroup: !!model.isInGroup
             readonly property bool isJob: model.type === NotificationManager.Notifications.JobType
             readonly property bool runningJob: isJob && model.jobState !== NotificationManager.Notifications.JobStateStopped
-            readonly property var notificationId: model.id
+            readonly property var notificationId: model.notificationId
             readonly property bool canReply: {
                 // Plasma may clear inline reply on actual expiry without
                 // including HasReplyActionRole in the changed roles.
@@ -791,13 +798,14 @@ ColumnLayout {
             }
 
             function openContextMenu(anchorItem, lx, ly, onHeader) {
-                if (!card.model) return;
+                const idx = sourceIndex();
+                if (!idx) return;
                 actionMenu.openFor(anchorItem, lx, ly, {
                     target: {
                         card: card,
                         id: card.notificationId,
                         persistentIndex: typeof history.notificationModel.makePersistentModelIndex === "function"
-                            ? history.notificationModel.makePersistentModelIndex(history.notificationModel.index(card.sourceRow, 0)) : null,
+                            ? history.notificationModel.makePersistentModelIndex(idx) : null,
                         originName: String(card.model.originName || ""),
                         type: card.model.type,
                         isGroup: card.isGroup,
@@ -820,17 +828,28 @@ ColumnLayout {
                 });
             }
 
-            function actionIndex() {
-                if (isGroup || isJob || notificationId === undefined || notificationId === null)
+            function sourceIndex() {
+                const row = sourceRow;
+                if (row < 0)
                     return null;
-                const idx = notificationModel.index(sourceRow, 0);
-                if (!idx.valid || notificationModel.data(idx, NotificationManager.Notifications.IsGroupRole)
-                        || Number(notificationModel.data(idx, NotificationManager.Notifications.TypeRole))
-                            !== Number(NotificationManager.Notifications.NotificationType)
-                        || String(notificationModel.data(idx, NotificationManager.Notifications.IdRole))
-                            !== String(notificationId))
+                const idx = notificationModel.index(row, 0);
+                if (!idx.valid || !!notificationModel.data(idx, NotificationManager.Notifications.IsGroupRole) !== isGroup)
+                    return null;
+                if (!isGroup && (!NotificationPresentation.sameId(
+                            notificationModel.data(idx, NotificationManager.Notifications.IdRole), notificationId)
+                        || Number(notificationModel.data(idx, NotificationManager.Notifications.TypeRole)) !== Number(model.type)))
                     return null;
                 return idx;
+            }
+
+            function dismissCurrent() {
+                const idx = sourceIndex();
+                if (idx)
+                    history.closeRowOrGroup(idx.row);
+            }
+
+            function actionIndex() {
+                return isGroup || isJob ? null : sourceIndex();
             }
 
             function submitReply() {
@@ -862,6 +881,9 @@ ColumnLayout {
                 const resident = !!model.resident;
                 const behavior = resident ? NotificationManager.Notifications.None
                                           : NotificationManager.Notifications.Close;
+                // Use the window that received the click for Wayland activation.
+                if (history.Window.window)
+                    notificationModel.window = history.Window.window;
                 if (name === "default")
                     notificationModel.invokeDefaultAction(idx, behavior);
                 else
@@ -888,7 +910,7 @@ ColumnLayout {
                 onFinished: {
                     if (card.swipingOut) {
                         card.swipingOut = false;
-                        history.closeRowOrGroup(card.sourceRow);
+                        card.dismissCurrent();
                     }
                 }
             }
@@ -1009,7 +1031,7 @@ ColumnLayout {
                             visible: !!card.model.closable
                             opacity: (groupHover.hovered || activeFocus || groupMoreBtn.activeFocus || (card.menuOpenForThis && history.contextMenuOnHeader)) ? 1.0 : 0.0
                             Behavior on opacity { NumberAnimation { duration: 100 } }
-                            onClicked: history.closeRowOrGroup(card.sourceRow)
+                            onClicked: card.dismissCurrent()
                         }
                     }
                 }
@@ -1102,7 +1124,7 @@ ColumnLayout {
                                 tooltipText: i18n("Dismiss notification")
                                 opacity: (cardHover.hovered || (card.menuOpenForThis && !history.contextMenuOnHeader) || activeFocus || moreOptionsBtn.activeFocus) ? 1.0 : 0.0
                                 Behavior on opacity { NumberAnimation { duration: 100 } }
-                                onClicked: history.closeRowOrGroup(card.sourceRow)
+                                onClicked: card.dismissCurrent()
                             }
                         }
 
@@ -1110,6 +1132,12 @@ ColumnLayout {
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 12
+
+                            TapHandler {
+                                enabled: !!card.model.hasDefaultAction && !card.isGroup && !card.isJob
+                                acceptedButtons: Qt.LeftButton
+                                onTapped: card.invoke("default")
+                            }
 
                             Kirigami.Icon {
                                 id: leadingNotificationIcon
@@ -1126,12 +1154,6 @@ ColumnLayout {
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 2
-
-                                TapHandler {
-                                    enabled: !!card.model.hasDefaultAction && !card.isGroup && !card.isJob
-                                    acceptedButtons: Qt.LeftButton
-                                    onTapped: card.invoke("default")
-                                }
 
                                 PlasmaComponents.Label {
                                     id: summaryLabel

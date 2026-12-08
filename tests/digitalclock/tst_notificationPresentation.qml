@@ -1,10 +1,43 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import QtQuick
 import QtTest
+import QtQml.Models
 import "../../plasma/applets/org.kde.windowsmodern.digitalclock/contents/ui/code/notificationPresentation.js" as Policy
 
 TestCase {
     name: "NotificationTaskbarVisibility"
+
+    ListModel {
+        id: sourceNotifications
+        ListElement { notificationId: 101 }
+        ListElement { notificationId: 102 }
+        ListElement { notificationId: 103 }
+    }
+
+    DelegateModel {
+        id: reorderedNotifications
+        model: sourceNotifications
+        delegate: Item {}
+    }
+
+    function test_reorderedSourceRows() {
+        tryCompare(reorderedNotifications.items, "count", 3);
+        reorderedNotifications.items.move(2, 0, 1);
+        try {
+            const first = reorderedNotifications.items.get(0).model;
+            const second = reorderedNotifications.items.get(1).model;
+            compare(first.notificationId, 103);
+            compare(Policy.sourceRow(first, sourceNotifications.count), 2);
+            compare(second.notificationId, 101);
+            compare(Policy.sourceRow(second, sourceNotifications.count), 0);
+            compare(Policy.sourceRow(null, sourceNotifications.count), -1);
+            compare(Policy.sourceRow({index: -1}, sourceNotifications.count), -1);
+            compare(Policy.sourceRow({index: 3}, sourceNotifications.count), -1);
+        } finally {
+            reorderedNotifications.items.move(0, 2, 1);
+        }
+    }
+
     function test_state_data() {
         return [
             { tag: "empty", configured:true, horizontal:true, available:true, count:0, dnd:false, visible:false },

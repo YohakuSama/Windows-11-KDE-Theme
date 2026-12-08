@@ -715,7 +715,8 @@ Item {
                         readonly property alias cardSurfaceItem: surface
                         readonly property bool isJob: model.type === NotificationManager.Notifications.JobType
                         readonly property bool runningJob: isJob && model.jobState !== NotificationManager.Notifications.JobStateStopped
-                        readonly property var notificationId: model.id
+                        // KDE exposes IdRole as notificationId; id is reserved by QML.
+                        readonly property var notificationId: model.notificationId
                         readonly property bool persistentPopup: NotificationPresentation.persistentToast(
                             runningJob, model.resident, model.timeout)
                         readonly property bool queueWaiting: toastHost.queueWaiting
@@ -825,7 +826,7 @@ Item {
                         }
 
                         function pauseExpireTimer() {
-                            if (expireTimer.running) {
+                            if (expireTimer && expireTimer.running) {
                                 remainingToastTime = Math.max(1, Math.ceil(expireDeadline - Date.now()));
                                 expireTimer.stop();
                             }
@@ -937,6 +938,8 @@ Item {
                             const behavior = popupModel.data(idx, NotificationManager.Notifications.ResidentRole)
                                 ? NotificationManager.Notifications.None
                                 : NotificationManager.Notifications.Close;
+                            // History and popup proxies can share the native source model.
+                            toastHost.syncPopupModelWindow();
                             if (actionName === "default")
                                 popupModel.invokeDefaultAction(idx, behavior);
                             else
@@ -1246,6 +1249,12 @@ Item {
                                     Layout.rightMargin: 4
                                     spacing: 12
 
+                                    TapHandler {
+                                        enabled: !!toastCard.model.hasDefaultAction && !toastCard.isJob
+                                        acceptedButtons: Qt.LeftButton
+                                        onTapped: toastCard.invoke("default")
+                                    }
+
                                     Kirigami.Icon {
                                         id: toastLeadingIcon
                                         visible: toastCard.hasLeadingVisual
@@ -1261,12 +1270,6 @@ Item {
                                     ColumnLayout {
                                         Layout.fillWidth: true
                                         spacing: 3
-
-                                        TapHandler {
-                                            enabled: !!toastCard.model.hasDefaultAction && !toastCard.isJob
-                                            acceptedButtons: Qt.LeftButton
-                                            onTapped: toastCard.invoke("default")
-                                        }
 
                                         PlasmaComponents.Label {
                                             id: summaryLabel

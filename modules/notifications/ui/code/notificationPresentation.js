@@ -34,6 +34,12 @@ function historyCanReplaceBanner(transient, lowPriority, desktopEntry, configura
         && !(service && (blockedServices || []).includes(service));
 }
 
+// DelegateModelGroup moves change visual order, not the native source row.
+function sourceRow(model, count) {
+    const row = model ? model.index : undefined;
+    return Number.isInteger(row) && row >= 0 && row < count ? row : -1;
+}
+
 function sameId(a, b) {
     return a !== undefined && a !== null && b !== undefined && b !== null
         && String(a) === String(b);
