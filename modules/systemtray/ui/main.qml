@@ -152,6 +152,7 @@ ContainmentItem {
         // set active and not the model, as this will cause an assert deep in Qt
         activeInstantiator.active = true;
         hiddenInstantiator.active = true;
+        deviceInstantiator.active = true;
         Plasmoid.registerShellShortcuts(root);
         Plasmoid.startAppearanceMonitoring();
     }
@@ -230,6 +231,44 @@ ContainmentItem {
         Component.onCompleted: sourceModel = Plasmoid.systemTrayModel // avoid unnecessary binding, it causes loops
     }
 
+    // Device Notifier can be completely hidden while idle. Keep its expansion
+    // listener attached to the native applet across all tray status changes,
+    // including the hotplug transition that creates its visible icon.
+    KItemModels.KSortFilterProxyModel {
+        id: deviceModel
+        filterRoleName: "itemId"
+        filterRowCallback: (sourceRow, sourceParent) =>
+            sourceModel.data(sourceModel.index(sourceRow, 0, sourceParent), filterRole)
+                === "org.kde.plasma.devicenotifier"
+        Component.onCompleted: sourceModel = Plasmoid.systemTrayModel
+    }
+
+    Instantiator {
+        id: deviceInstantiator
+        active: false
+        model: deviceModel
+        delegate: QtObject {
+            id: deviceObserver
+            required property QtObject applet
+
+            function adoptExpansion() {
+                if (applet && applet.expanded)
+                    systemTrayState.setActiveApplet(applet, undefined, "panel");
+            }
+
+            onAppletChanged: adoptExpansion()
+            Component.onCompleted: adoptExpansion()
+
+            readonly property Connections nativeExpansion: Connections {
+                target: deviceObserver.applet
+                function onExpandedChanged(expanded: bool) {
+                    if (expanded)
+                        deviceObserver.adoptExpansion();
+                }
+            }
+        }
+    }
+
     Instantiator {
         id: hiddenInstantiator
         // It's important that those are inactive at creation time
@@ -239,7 +278,8 @@ ContainmentItem {
         delegate: Connections {
             required property QtObject applet
             required property int row
-            target: applet
+            required property string itemId
+            target: itemId === "org.kde.plasma.devicenotifier" ? null : applet
             function onExpandedChanged(expanded: bool) {
                 if (expanded) {
                     // Hidden status alone does not mean the user opened the grid.
@@ -258,7 +298,8 @@ ContainmentItem {
         delegate: Connections {
             required property QtObject applet
             required property int row
-            target: applet
+            required property string itemId
+            target: itemId === "org.kde.plasma.devicenotifier" ? null : applet
             function onExpandedChanged(expanded: bool) {
                 if (expanded) {
                     systemTrayState.setActiveApplet(applet, row, "panel")
@@ -580,10 +621,16 @@ ContainmentItem {
         // gap from the actual panel edge, just like Start and the clock.
         Item {
             id: trayPopupAnchor
+            readonly property Item appletAnchor: root.panelAnchorForApplet(systemTrayState.activeApplet)
+            // A newly connected device may expand before its tray delegate
+            // has a window and a positive layout size. Use the existing
+            // system group anchor until that delegate is ready.
             readonly property Item target: systemTrayState.overflowMode && expander.visible ? expander
                 : systemTrayState.quickSettingsRoute || !systemTrayState.activeApplet
                     || expandedRepresentation.quickDetail ? quickSettingsAnchor
-                : root.panelAnchorForApplet(systemTrayState.activeApplet) || quickSettingsAnchor
+                : appletAnchor && appletAnchor.visible && appletAnchor.Window.window
+                    && appletAnchor.width > 0 && appletAnchor.height > 0
+                    ? appletAnchor : quickSettingsAnchor
             parent: root
             width: 0
             height: 0

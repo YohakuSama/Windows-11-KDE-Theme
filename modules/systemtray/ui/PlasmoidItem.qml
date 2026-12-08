@@ -131,6 +131,11 @@ AbstractItem {
         }
         if (applet && trayState.expanded && trayState.activeApplet === applet) {
             trayState.closePopup();
+        } else if (applet && itemId === "org.kde.plasma.devicenotifier") {
+            // Use the same route as hotplug instead of forwarding clicks
+            // into a hidden native representation or toggling stale state.
+            trayState.setActiveApplet(applet, index,
+                inHiddenLayout && trayState.overflowOpen ? "overflow" : "panel");
         } else if (applet) {
             applet.Plasmoid.activated()
         }
@@ -148,6 +153,10 @@ AbstractItem {
         if (mouse.button === Qt.LeftButton && appletWasOpen) {
             appletWasOpen = false;
             trayState.closePopup();
+            return;
+        }
+        if (mouse.button === Qt.LeftButton && itemId === "org.kde.plasma.devicenotifier") {
+            activated(null);
             return;
         }
         //forward click event to the applet
@@ -171,6 +180,9 @@ AbstractItem {
         appletWasOpen = mouse.button === Qt.LeftButton
             && trayState.expanded && trayState.activeApplet === applet;
         if (appletWasOpen) return;
+        // A device click is routed once, on release, by this delegate.
+        if (mouse.button === Qt.LeftButton && itemId === "org.kde.plasma.devicenotifier")
+            return;
         // Only Plasmoids can show context menu on the mouse pressed event.
         // SNI has few problems, for example legacy applications that still use XEmbed require mouse to be released.
         if (mouse.button === Qt.RightButton) {
