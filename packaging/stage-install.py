@@ -92,12 +92,7 @@ RUNTIME_SCRIPTS = (
     "check-native-icon-import.py",
     "check-native-wallpaper.py",
     "native-assets-map.json",
-    "native_assets_input.py",
-    "native_pe_resources.py",
-    "native_pri_resources.py",
-    "import-windows-assets.py",
-    "import-cursor-assets.py",
-    "import-shell-assets.py",
+    "verify-bundled-assets.py",
     "windows-shortcuts.py",
     "desktop-contextmenu.py",
     "app-appearance.py",
@@ -315,7 +310,7 @@ def cmd_build(args: argparse.Namespace) -> int:
 
         def _prep_cursors():
             shutil.copytree(native_root / "cursors", cursors_out, symlinks=True, copy_function=_fast_copy)
-            _run([sys.executable, "-I", str(mat_root / "scripts/import-cursor-assets.py"), "--repair-symlinks", str(cursors_out)], cwd=mat_root)
+            _run([sys.executable, "-I", str(mat_root / "scripts/verify-bundled-assets.py"), "--repair-cursor-symlinks", str(cursors_out)], cwd=mat_root)
 
         asset_fns = [
             lambda: _run([sys.executable, "-I", str(mat_root / "scripts/theme/appearance-packages.py"), str(appearance_out), "--component", "runtime"], cwd=mat_root),
@@ -323,7 +318,7 @@ def cmd_build(args: argparse.Namespace) -> int:
             lambda: _run([sys.executable, "-I", str(mat_root / "scripts/check-native-icon-import.py"), "--check-light", str(native_root / "core"), str(mat_root / "scripts/native-assets-map.json")], cwd=mat_root),
             lambda: _run([sys.executable, "-I", str(mat_root / "scripts/check-native-wallpaper.py"), str(native_root / "core"), str(native_root / "core/wallpapers/Windows-modern"), "Windows-modern"], cwd=mat_root),
             lambda: _run([sys.executable, "-I", str(mat_root / "scripts/check-native-wallpaper.py"), str(native_root / "core"), str(native_root / "core/wallpapers/Windows-modern-lock"), "Windows-modern-lock"], cwd=mat_root),
-            lambda: _run([sys.executable, "-I", str(mat_root / "scripts/import-shell-assets.py"), "--verify", str(native_root / "shell-assets")], cwd=mat_root),
+            lambda: _run([sys.executable, "-I", str(mat_root / "scripts/verify-bundled-assets.py"), "--verify-shell", str(native_root / "shell-assets")], cwd=mat_root),
             _prep_cursors,
         ]
         _info("Generating appearance packages, locales, cursors, and verifying 26H2 assets in parallel")

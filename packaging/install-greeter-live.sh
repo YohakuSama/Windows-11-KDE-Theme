@@ -113,7 +113,11 @@ if [ -n "${SUDO_USER:-}" ] && [ "${SUDO_USER}" != "root" ]; then
     sudo -u "$SUDO_USER" -H bash -c '
         set -euo pipefail
         data="${XDG_DATA_HOME:-$HOME/.local/share}/windows-modern"
-        WM_NATIVE_ASSETS_DIR="$data/native-assets" bash "$1/scripts/prepare-native-assets.sh" >&2
+        if [ -f "$1/native-assets/core/manifest.json" ]; then
+            mkdir -p "$data"
+            [ -f "$data/native-assets/manifest.json" ] || cp -a "$1/native-assets/core" "$data/native-assets"
+            [ -f "$data/shell-assets/manifest.json" ] || cp -a "$1/native-assets/shell-assets" "$data/shell-assets"
+        fi
         exec python3 -I "$1/scripts/greeter-native-assets.py" export "$data"
     ' bash "$SRC_DIR" |
         python3 -I "$SRC_DIR/scripts/greeter-native-assets.py" install "$SYSTEM_ARTWORK"

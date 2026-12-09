@@ -1,0 +1,1 @@
+../core/resources/verify-bundled-assets.py

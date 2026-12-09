@@ -1,1 +1,0 @@
-../core/resources/import/import-windows-assets.py

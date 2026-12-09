@@ -248,7 +248,7 @@ let
       pname = "windows-modern-26h2-private-assets";
       version = themeVersion;
       src = materializedSrc;
-      nativeBuildInputs = [ pythonEnv pkgs.icoutils pkgs.librsvg ];
+      nativeBuildInputs = [ pythonEnv ];
       dontBuild = true;
       installPhase = ''
         runHook preInstall
@@ -258,77 +258,50 @@ let
                  "$out/share/fonts/windows-modern-26h2" \
                  "$out/share/sounds"
 
-        if [ -f "${source}/core/manifest.json" ]; then
-          mkdir -p "$out/share/windows-modern/native-assets/fonts"
-          cp -f "${source}/core/manifest.json" "$out/share/windows-modern/native-assets/manifest.json"
-          cp -r "${source}/core/icons" "$out/share/windows-modern/native-assets/icons"
-          cp -r "${source}/core/icons-light" "$out/share/windows-modern/native-assets/icons-light"
-          chmod -R u+w "$out/share/windows-modern/native-assets"
+        test -f "${source}/core/manifest.json"
+        mkdir -p "$out/share/windows-modern/native-assets/fonts"
+        cp -f "${source}/core/manifest.json" "$out/share/windows-modern/native-assets/manifest.json"
+        cp -r "${source}/core/icons" "$out/share/windows-modern/native-assets/icons"
+        cp -r "${source}/core/icons-light" "$out/share/windows-modern/native-assets/icons-light"
+        chmod -R u+w "$out/share/windows-modern/native-assets"
 
-          cp -r "${source}/core/wallpapers/Windows-modern" "$out/share/wallpapers/Windows-modern"
-          cp -r "${source}/core/wallpapers/Windows-modern-lock" "$out/share/wallpapers/Windows-modern-lock"
-          ln -s ../../wallpapers "$out/share/windows-modern/native-assets/wallpapers"
+        cp -r "${source}/core/wallpapers/Windows-modern" "$out/share/wallpapers/Windows-modern"
+        cp -r "${source}/core/wallpapers/Windows-modern-lock" "$out/share/wallpapers/Windows-modern-lock"
+        ln -s ../../wallpapers "$out/share/windows-modern/native-assets/wallpapers"
 
-          ${lib.optionalString installSounds ''
-            for st in windows-modern windows-modern-light; do
-              if [ -d "${source}/core/sounds/$st" ]; then
-                cp -r "${source}/core/sounds/$st" "$out/share/sounds/$st"
-              fi
-            done
-            ln -s ../../sounds "$out/share/windows-modern/native-assets/sounds"
-          ''}
+        ${lib.optionalString installSounds ''
+          for st in windows-modern windows-modern-light; do
+            if [ -d "${source}/core/sounds/$st" ]; then
+              cp -r "${source}/core/sounds/$st" "$out/share/sounds/$st"
+            fi
+          done
+          ln -s ../../sounds "$out/share/windows-modern/native-assets/sounds"
+        ''}
 
-          ${lib.optionalString installFonts ''
-            for f in "${source}/core/fonts/"*.ttf; do
-              [ -f "$f" ] || continue
-              base="$(basename "$f")"
-              cp -f "$f" "$out/share/fonts/windows-modern-26h2/$base"
-              ln -s "../../../fonts/windows-modern-26h2/$base" "$out/share/windows-modern/native-assets/fonts/$base"
-            done
-          ''}
+        ${lib.optionalString installFonts ''
+          for f in "${source}/core/fonts/"*.ttf; do
+            [ -f "$f" ] || continue
+            base="$(basename "$f")"
+            cp -f "$f" "$out/share/fonts/windows-modern-26h2/$base"
+            ln -s "../../../fonts/windows-modern-26h2/$base" "$out/share/windows-modern/native-assets/fonts/$base"
+          done
+        ''}
 
-          cp -r "${source}/shell-assets" "$out/share/windows-modern/shell-assets"
-          chmod -R u+w "$out/share/windows-modern/shell-assets"
-          python3 -I scripts/check-native-icon-import.py --check-light \
-            "$out/share/windows-modern/native-assets" scripts/native-assets-map.json
-          python3 -I scripts/check-native-wallpaper.py \
-            "$out/share/windows-modern/native-assets" "$out/share/wallpapers/Windows-modern" Windows-modern
-          python3 -I scripts/check-native-wallpaper.py \
-            "$out/share/windows-modern/native-assets" "$out/share/wallpapers/Windows-modern-lock" Windows-modern-lock
-          python3 -I scripts/import-shell-assets.py --verify "$out/share/windows-modern/shell-assets"
-          ${lib.optionalString installCursors ''
-            cp -r "${source}/cursors" "$TMPDIR/wm-cursors"
-            chmod -R u+w "$TMPDIR/wm-cursors"
-            python3 -I scripts/import-cursor-assets.py --repair-symlinks "$TMPDIR/wm-cursors"
-            cp -r "$TMPDIR/wm-cursors/Windows-Modern-26H2" "$out/share/icons/Windows-Modern-26H2"
-          ''}
-        else
-          python3 -I scripts/import-windows-assets.py "${source}" \
-            --output "$out/share/windows-modern/native-assets"
-          python3 -I scripts/check-native-icon-import.py --check-light \
-            "$out/share/windows-modern/native-assets" scripts/native-assets-map.json
-          python3 -I scripts/import-shell-assets.py "${source}" \
-            --output "$out/share/windows-modern/shell-assets"
-          ${lib.optionalString installCursors ''
-            python3 -I scripts/import-cursor-assets.py "${source}" \
-              --output "$TMPDIR/wm-cursors"
-            cp -r "$TMPDIR/wm-cursors/Windows-Modern-26H2" "$out/share/icons/Windows-Modern-26H2"
-          ''}
-          cp -r "$out/share/windows-modern/native-assets/wallpapers/Windows-modern" "$out/share/wallpapers/Windows-modern"
-          cp -r "$out/share/windows-modern/native-assets/wallpapers/Windows-modern-lock" "$out/share/wallpapers/Windows-modern-lock"
-          ${lib.optionalString installFonts ''
-            for f in "$out/share/windows-modern/native-assets/fonts/"*.ttf; do
-              [ -f "$f" ] && cp -f "$f" "$out/share/fonts/windows-modern-26h2/"
-            done
-          ''}
-          ${lib.optionalString installSounds ''
-            for st in windows-modern windows-modern-light; do
-              if [ -d "$out/share/windows-modern/native-assets/sounds/$st" ]; then
-                cp -r "$out/share/windows-modern/native-assets/sounds/$st" "$out/share/sounds/$st"
-              fi
-            done
-          ''}
-        fi
+        cp -r "${source}/shell-assets" "$out/share/windows-modern/shell-assets"
+        chmod -R u+w "$out/share/windows-modern/shell-assets"
+        python3 -I scripts/check-native-icon-import.py --check-light \
+          "$out/share/windows-modern/native-assets" scripts/native-assets-map.json
+        python3 -I scripts/check-native-wallpaper.py \
+          "$out/share/windows-modern/native-assets" "$out/share/wallpapers/Windows-modern" Windows-modern
+        python3 -I scripts/check-native-wallpaper.py \
+          "$out/share/windows-modern/native-assets" "$out/share/wallpapers/Windows-modern-lock" Windows-modern-lock
+        python3 -I scripts/verify-bundled-assets.py --verify-shell "$out/share/windows-modern/shell-assets"
+        ${lib.optionalString installCursors ''
+          cp -r "${source}/cursors" "$TMPDIR/wm-cursors"
+          chmod -R u+w "$TMPDIR/wm-cursors"
+          python3 -I scripts/verify-bundled-assets.py --repair-cursor-symlinks "$TMPDIR/wm-cursors"
+          cp -r "$TMPDIR/wm-cursors/Windows-Modern-26H2" "$out/share/icons/Windows-Modern-26H2"
+        ''}
 
         cp -r icons/windows-modern "$out/share/icons/windows-modern"
         chmod -R u+w "$out/share/icons/windows-modern"

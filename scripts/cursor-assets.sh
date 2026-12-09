@@ -1,1 +1,0 @@
-../packaging/cursor-assets.sh

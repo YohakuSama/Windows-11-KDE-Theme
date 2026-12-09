@@ -242,26 +242,11 @@
     "core/palette/wallpaper-icc.py": [
       "scripts/theme/wallpaper-icc.py"
     ],
-    "core/resources/import/import-cursor-assets.py": [
-      "scripts/import-cursor-assets.py"
-    ],
-    "core/resources/import/import-shell-assets.py": [
-      "scripts/import-shell-assets.py"
-    ],
-    "core/resources/import/import-windows-assets.py": [
-      "scripts/import-windows-assets.py"
-    ],
     "core/resources/import/native-assets-map.json": [
       "scripts/native-assets-map.json"
     ],
-    "core/resources/import/native_assets_input.py": [
-      "scripts/native_assets_input.py"
-    ],
-    "core/resources/import/native_pe_resources.py": [
-      "scripts/native_pe_resources.py"
-    ],
-    "core/resources/import/native_pri_resources.py": [
-      "scripts/native_pri_resources.py"
+    "core/resources/verify-bundled-assets.py": [
+      "scripts/verify-bundled-assets.py"
     ],
     "core/transactions/theme-files.py": [
       "scripts/theme/theme-files.py"
@@ -317,9 +302,6 @@
     "packaging/config-backup.sh": [
       "scripts/config-backup.sh"
     ],
-    "packaging/cursor-assets.sh": [
-      "scripts/cursor-assets.sh"
-    ],
     "packaging/distro-map.py": [
       "scripts/distro-map.py"
     ],
@@ -352,9 +334,6 @@
     ],
     "packaging/package.sh": [
       "scripts/package.sh"
-    ],
-    "packaging/prepare-native-assets.sh": [
-      "scripts/prepare-native-assets.sh"
     ],
     "packaging/qt-plugin-dir.sh": [
       "scripts/qt-plugin-dir.sh"
@@ -791,14 +770,10 @@
     "scripts/check-nixos-assets.py",
     "scripts/cli-ui.sh",
     "scripts/config-backup.sh",
-    "scripts/cursor-assets.sh",
     "scripts/desktop-contextmenu.py",
     "scripts/distro-map.py",
     "scripts/greeter-colors.py",
     "scripts/greeter-native-assets.py",
-    "scripts/import-cursor-assets.py",
-    "scripts/import-shell-assets.py",
-    "scripts/import-windows-assets.py",
     "scripts/install-components.sh",
     "scripts/install-greeter-live.sh",
     "scripts/install-greeter.sh",
@@ -806,16 +781,13 @@
     "scripts/install-transparency.sh",
     "scripts/keyboard-labels.py",
     "scripts/native-assets-map.json",
-    "scripts/native_assets_input.py",
-    "scripts/native_pe_resources.py",
-    "scripts/native_pri_resources.py",
     "scripts/nixos-test-state.py",
     "scripts/package-plugins.sh",
     "scripts/package.sh",
-    "scripts/prepare-native-assets.sh",
     "scripts/qt-plugin-dir.sh",
     "scripts/set-wallpaper.sh",
     "scripts/stage-install.py",
+    "scripts/verify-bundled-assets.py",
     "scripts/theme/accent-algorithms.py",
     "scripts/theme/accent-control.py",
     "scripts/theme/accent-renderers.py",

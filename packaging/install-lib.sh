@@ -309,31 +309,42 @@ restart_plasmashell() {
 }
 
 # ── Native Windows 11 26H2 assets (cursors, shell artwork, cache flush) ──
-# shellcheck source=scripts/cursor-assets.sh
-source "$SRC_DIR/scripts/cursor-assets.sh"
+NATIVE_CURSOR_THEME="Windows-Modern-26H2"
+
+cursor_assets_valid() {
+    [ -f "$1/index.theme" ] && [ -f "$1/cursors/left_ptr" ] &&
+        [ -f "$1/cursors/xterm" ] && [ -f "$1/cursors/watch" ] && [ -f "$1/cursors/context-menu" ]
+}
 
 ensure_native_assets() {
-    if [ "$UID" -eq 0 ]; then
-        local bundled="$SRC_DIR/native-assets"
-        if [ -f "$bundled/core/manifest.json" ] &&
-           python3 -I "$SRC_DIR/scripts/check-native-icon-import.py" --check-light "$bundled/core" "$SRC_DIR/scripts/native-assets-map.json" >/dev/null &&
-           python3 -I "$SRC_DIR/scripts/check-native-wallpaper.py" "$bundled/core" "$bundled/core/wallpapers/Windows-modern" Windows-modern >/dev/null &&
-           python3 -I "$SRC_DIR/scripts/check-native-wallpaper.py" "$bundled/core" "$bundled/core/wallpapers/Windows-modern-lock" Windows-modern-lock >/dev/null &&
-           cursor_assets_valid "$bundled/cursors/$NATIVE_CURSOR_THEME" &&
-           python3 -I "$SRC_DIR/scripts/import-cursor-assets.py" --verify-source "$bundled/cursors" >/dev/null &&
-           python3 -I "$SRC_DIR/scripts/import-shell-assets.py" --verify "$bundled/shell-assets" >/dev/null; then
+    local bundled="$SRC_DIR/native-assets"
+    if [ -f "$bundled/core/manifest.json" ] &&
+       python3 -I "$SRC_DIR/scripts/check-native-icon-import.py" --check-light "$bundled/core" "$SRC_DIR/scripts/native-assets-map.json" >/dev/null &&
+       python3 -I "$SRC_DIR/scripts/check-native-wallpaper.py" "$bundled/core" "$bundled/core/wallpapers/Windows-modern" Windows-modern >/dev/null &&
+       python3 -I "$SRC_DIR/scripts/check-native-wallpaper.py" "$bundled/core" "$bundled/core/wallpapers/Windows-modern-lock" Windows-modern-lock >/dev/null &&
+       cursor_assets_valid "$bundled/cursors/$NATIVE_CURSOR_THEME" &&
+       python3 -I "$SRC_DIR/scripts/verify-bundled-assets.py" --verify-cursors-source "$bundled/cursors" >/dev/null &&
+       python3 -I "$SRC_DIR/scripts/verify-bundled-assets.py" --verify-shell "$bundled/shell-assets" >/dev/null; then
+        if [ "$UID" -eq 0 ]; then
             NATIVE_ASSETS_DIR="$bundled/core"
             CURSOR_ASSETS_DIR="$bundled/cursors"
             SHELL_ASSETS_DIR="$bundled/shell-assets"
             return 0
         fi
-        err "Missing verified bundled ./native-assets for system-wide root installation."
-        return 1
+        local pair src dst
+        for pair in "core:$NATIVE_ASSETS_DIR" "cursors:$CURSOR_ASSETS_DIR" "shell-assets:$SHELL_ASSETS_DIR"; do
+            src="$bundled/${pair%%:*}"
+            dst="${pair#*:}"
+            if [ ! -f "$dst/manifest.json" ] || ! cmp -s "$src/manifest.json" "$dst/manifest.json"; then
+                ensure_dir "$(dirname "$dst")"
+                rm -rf "$dst"
+                cp -a "$src" "$dst" || return 1
+            fi
+        done
+        return 0
     fi
-    WM_NATIVE_ASSETS_DIR="$NATIVE_ASSETS_DIR" \
-    WM_CURSOR_ASSETS_DIR="$CURSOR_ASSETS_DIR" \
-    WM_SHELL_ASSETS_DIR="$SHELL_ASSETS_DIR" \
-        bash "$SRC_DIR/scripts/prepare-native-assets.sh" || return 1
+    err "Missing verified bundled ./native-assets."
+    return 1
 }
 
 purge_plasma_svg_and_icon_caches() {
@@ -362,7 +373,7 @@ install_cursor_theme() {
     local stage
     stage="$(mktemp -d "$ICONS_DIR/.windows-modern-cursor.XXXXXX")" || return 1
     if cp -a "$CURSOR_ASSETS_DIR" "$stage/bundle" &&
-       python3 -I "$SRC_DIR/scripts/import-cursor-assets.py" --repair-symlinks "$stage/bundle" >/dev/null &&
+       python3 -I "$SRC_DIR/scripts/verify-bundled-assets.py" --repair-cursor-symlinks "$stage/bundle" >/dev/null &&
        mv "$stage/bundle/$NATIVE_CURSOR_THEME" "$stage/new" &&
        cursor_assets_valid "$stage/new"; then
         if [ -e "$dst" ] || [ -L "$dst" ]; then
@@ -396,7 +407,7 @@ install_native_shell_assets() {
         ensure_dir "$parent"
         stage="$(mktemp -d "$parent/.wm-shell-assets.XXXXXX")" || return 1
         if cp -a "$SHELL_ASSETS_DIR" "$stage/new" &&
-           python3 -I "$SRC_DIR/scripts/import-shell-assets.py" --verify "$stage/new" >/dev/null; then
+           python3 -I "$SRC_DIR/scripts/verify-bundled-assets.py" --verify-shell "$stage/new" >/dev/null; then
             [ ! -e "$target_dir" ] && [ ! -L "$target_dir" ] || mv "$target_dir" "$stage/previous" || { rm -rf "$stage"; return 1; }
             if ! mv "$stage/new" "$target_dir"; then
                 [ ! -e "$stage/previous" ] || mv "$stage/previous" "$target_dir" || true
@@ -409,7 +420,7 @@ install_native_shell_assets() {
         fi
         rm -rf "$stage"
     fi
-    python3 -I "$SRC_DIR/scripts/import-shell-assets.py" --verify "$target_dir" >/dev/null
+    python3 -I "$SRC_DIR/scripts/verify-bundled-assets.py" --verify-shell "$target_dir" >/dev/null
 }
 
 refresh_lookfeel_preview_cache() {

@@ -1,1 +1,0 @@
-../core/resources/import/native_pri_resources.py

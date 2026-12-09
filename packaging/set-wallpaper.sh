@@ -28,18 +28,9 @@ verify() {
 }
 
 ensure_native() {
-    if python3 -I "$script_dir/check-native-icon-import.py" --check-light "$native" "$script_dir/native-assets-map.json" >/dev/null 2>&1 &&
-       verify "$native/wallpapers/Windows-modern" Windows-modern &&
-       verify "$native/wallpapers/Windows-modern-lock" Windows-modern-lock; then
-        return 0
-    fi
-    if [ -f "$script_dir/prepare-native-assets.sh" ]; then
-        WM_NATIVE_ASSETS_DIR="$native" bash "$script_dir/prepare-native-assets.sh" &&
-            verify "$native/wallpapers/Windows-modern" Windows-modern &&
-            verify "$native/wallpapers/Windows-modern-lock" Windows-modern-lock
-        return $?
-    fi
-    return 1
+    python3 -I "$script_dir/check-native-icon-import.py" --check-light "$native" "$script_dir/native-assets-map.json" >/dev/null 2>&1 &&
+        verify "$native/wallpapers/Windows-modern" Windows-modern &&
+        verify "$native/wallpapers/Windows-modern-lock" Windows-modern-lock
 }
 
 resolve_wallpaper_dir() {
