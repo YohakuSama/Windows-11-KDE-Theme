@@ -8,16 +8,12 @@ The archive mode replaces source-only aliases with real files from the commit.
 Obsolete native files must be removed deliberately, never silently deleted.
 """
 import argparse
-import io
 import json
 import os
 from pathlib import Path, PurePosixPath
-import runpy
 import stat
 import subprocess
-import tarfile
 import tempfile
-from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_ROOTS = ("core", "modules", "platform", "packaging")
@@ -25,8 +21,7 @@ OUTPUT_ROOTS = ("plasma", "app-decorations", "boot", "config", "nix",
                 "scripts", "Kvantum", "aurorae", "color-schemes")
 PANEL_MARKER = "@PANEL_BODY@"
 SOURCE_METADATA = {"core/README.md", "core/source-map.json", "modules/README.md",
-                   "platform/README.md", "packaging/README.md",
-                   "platform/nixos/README.md"}
+                   "platform/README.md", "packaging/README.md"}
 
 
 def checked_path(relative, prefixes, root, *, allow_leaf_link=False, _safe_dirs=None):
@@ -228,74 +223,14 @@ def replace_file(destination, payload, mode):
             temporary.unlink(missing_ok=True)
 
 
-def append_archive(filename, revision, prefix):
-    """Add untracked native outputs from the archived commit, not the worktree."""
-    parts = PurePosixPath(prefix).parts
-    if (len(revision) != 40 or any(c not in "0123456789abcdef" for c in revision)
-            or len(parts) != 1 or parts[0] in ("/", "..") or prefix != parts[0] + "/"):
-        raise ValueError("Invalid archive revision or prefix")
-    raw = subprocess.check_output(["git", "-C", str(ROOT), "archive", "--format=tar",
-                                   revision, "--", *SOURCE_ROOTS])
-    policy = runpy.run_path(str(ROOT / "scripts/verify-owner-bundle.py"))["is_development_file"]
-    with tempfile.TemporaryDirectory(prefix="wm-module-source-") as temp:
-        root = Path(temp)
-        with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as source:
-            for member in source:
-                if member.isdir():
-                    continue
-                if not member.isfile():
-                    raise ValueError(f"Non-regular canonical archive member: {member.name}")
-                path = checked_path(member.name, SOURCE_ROOTS, root)
-                if path.exists():
-                    raise ValueError(f"Duplicate canonical archive member: {member.name}")
-                with source.extractfile(member) as payload:
-                    replace_file(path, payload.read(), 0o755 if member.mode & stat.S_IXUSR else 0o644)
-        expected, generated, linked = source_plan(root, validate_links=False)
-        with ZipFile(filename, "a", compression=ZIP_DEFLATED) as archive:
-            names = archive.namelist()
-            if (not names or len(names) != len(set(names))
-                    or archive.comment != revision.encode("ascii")
-                    or any(not name.startswith(prefix) for name in names)):
-                raise ValueError("Archive is not the requested committed source ZIP")
-            have = set(names)
-            pending = []
-            for path in sorted(generated | linked):
-                name = path.relative_to(root).as_posix()
-                if policy(name):
-                    if path in linked:
-                        continue  # Development-only script; absent from install ZIP.
-                    raise ValueError(f"Generated installation output is excluded: {name}")
-                if prefix + name in have:
-                    raise ValueError(f"Already archived generated output: {name}")
-                _, data, mode = expected[path]
-                info = ZipInfo(prefix + name, archive.infolist()[0].date_time)
-                info.create_system = 3
-                info.external_attr = (stat.S_IFREG | mode) << 16
-                info.compress_type = ZIP_DEFLATED
-                pending.append((info, data))
-            for info, data in pending:
-                archive.writestr(info, data)
-        print(f"Archived {len(pending)} real native files from {revision}")
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check", action="store_true", help="compare without writing")
     mode.add_argument("--write", action="store_true", help="refresh generated files (same as --prepare)")
     mode.add_argument("--prepare", action="store_true", help="refresh generated files and validate aliases")
-    mode.add_argument("--append-archive", type=Path, metavar="ZIP")
-    parser.add_argument("--revision")
-    parser.add_argument("--prefix")
     args = parser.parse_args()
     try:
-        if args.append_archive is not None:
-            if not args.revision or not args.prefix:
-                parser.error("--append-archive requires --revision and --prefix")
-            append_archive(args.append_archive, args.revision, args.prefix)
-            return 0
-        if args.revision is not None or args.prefix is not None:
-            parser.error("--revision/--prefix require --append-archive")
         expected, generated, linked = source_plan()
         drift = []
         for destination, (source, payload, permissions) in sorted(expected.items()):
@@ -320,7 +255,7 @@ def main():
         print(f"Native outputs: {len(generated)} generated, {len(linked)} source aliases, "
               f"{len(drift)} refreshed or stale")
         return 0
-    except (OSError, ValueError, KeyError, TypeError, tarfile.TarError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, KeyError, TypeError) as error:
         parser.exit(1, f"Module source map: {error}\n")
 
 
