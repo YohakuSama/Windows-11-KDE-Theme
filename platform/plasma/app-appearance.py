@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Recover legacy layouts and add the verified native Konsole menu icon."""
 import argparse
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -17,61 +16,15 @@ CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
 STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state"))
 BACKUP = DATA / "windows-modern/backup/app-appearance.json"
 SYSTEM_SETTINGS_ICONS = ("systemsettingsrc", "Icons", "Theme", "breeze")
-OLD_DOLPHIN_BLOBS = {
-    "5dfeecc37067f7c8a7bcbc0aa229f7b0e36728c2",
-    "91f0611fac219f896ab231ec7b6e3864edbf94af",
-}
-STOCK_DOLPHIN_TOOLBAR_ACTIONS = {
-    "go_back", "go_forward", "go_up", "go_home", "redisplay", "stop", "icons",
-    "compact", "details", "view_mode", "view_settings", "url_navigators",
-    "split_view", "split_stash", "toggle_search", "toggle_filter",
-    "edit_cut", "edit_copy", "edit_paste", "new_tab", "hamburger_menu",
-}
 MISSING = "__windows_modern_missing_7b6801__"
 
-def blob(content):
-    return hashlib.sha1(b"blob " + str(len(content)).encode() + b"\0" + content).hexdigest()
-
-
-def is_stock_kxmlgui(relative, content):
-    """Detect unmodified upstream KXMLGUI files auto-saved by KDE."""
-    if relative == "kxmlgui5/dolphin/dolphinui.rc" and blob(content) in OLD_DOLPHIN_BLOBS:
-        return True
-    expected = {
-        "kxmlgui5/dolphin/dolphinui.rc": ("dolphin", 50, {"mainToolBar", "searchToolBar"}),
-        "kxmlgui5/konsole/konsoleui.rc": ("konsole", 25, {"mainToolBar"}),
-        "kxmlgui5/konsole/sessionui.rc": ("session", 40, {"sessionToolbar"}),
-    }.get(relative)
-    if expected is None:
-        return False
-    gui_name, max_version, allowed_bars = expected
-    try:
-        root = ET.fromstring(content)
-    except ET.ParseError:
-        return False
-    version = root.get("version", "")
-    if root.tag != "gui" or root.get("name") != gui_name or not version.isdigit():
-        return False
-    if int(version) > max_version or root.find("MenuBar") is None:
-        return False
-    bars = root.findall("ToolBar")
-    if {bar.get("name") for bar in bars} - allowed_bars:
-        return False
-    if gui_name == "dolphin":
-        for bar in bars:
-            if bar.get("name") == "mainToolBar":
-                actions = {a.get("name") for a in bar.findall("Action") if a.get("name")}
-                if not actions or (actions - STOCK_DOLPHIN_TOOLBAR_ACTIONS):
-                    return False
-    return True
-
-FILES = {
-    "kxmlgui5/dolphin/dolphinui.rc": "config/kxmlgui5/dolphin/dolphinui.rc",
-    "kxmlgui5/konsole/konsoleui.rc": "config/kxmlgui5/konsole/konsoleui.rc",
-    "kxmlgui5/konsole/sessionui.rc": "config/kxmlgui5/konsole/sessionui.rc",
-    "konsole/WindowsModern.profile": "config/konsole/WindowsModern.profile",
-    "konsole/WindowsModern-tabs.css": "config/konsole/WindowsModern-tabs.css",
-}
+LEGACY_FILES = (
+    "kxmlgui5/dolphin/dolphinui.rc",
+    "kxmlgui5/konsole/konsoleui.rc",
+    "kxmlgui5/konsole/sessionui.rc",
+    "konsole/WindowsModern.profile",
+    "konsole/WindowsModern-tabs.css",
+)
 
 
 def source_file(relative):
@@ -133,71 +86,6 @@ def save(state):
     temporary = BACKUP.with_suffix(".tmp")
     temporary.write_text(json.dumps(state, indent=2), encoding="utf-8")
     temporary.replace(BACKUP)
-
-def apply():
-    state = json.loads(BACKUP.read_text()) if BACKUP.is_file() else {"keys": {}, "files": {}}
-    layout_changed = set()
-    for relative, source in FILES.items():
-        path = DATA / relative
-        if path.is_symlink() or not path.parent.resolve().is_relative_to(DATA.resolve()):
-            print("Keeping managed app file:", path)
-            continue
-        old = path.read_bytes() if path.is_file() else None
-        new = source_file(source).read_bytes()
-        record = state["files"].get(relative)
-        if record is None:
-            if old is not None and old != new and not is_stock_kxmlgui(relative, old):
-                print("Keeping custom app file:", path)
-                continue
-            record = {"original": old.hex() if old is not None else None, "applied": new.hex()}
-            state["files"][relative] = record
-        elif old is not None and old.hex() != record["applied"]:
-            print("Keeping modified app file:", path)
-            continue
-        record["applied"] = new.hex()
-        save(state)
-        if old != new:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(new)
-            if relative.startswith("kxmlgui5/"):
-                layout_changed.add(relative.split("/")[1])
-
-    def installed_by_theme(relative):
-        path = DATA / relative
-        return (relative in state["files"] and path.is_file() and not path.is_symlink()
-                and path.read_bytes() == source_file(FILES[relative]).read_bytes())
-
-    for file, group, key, value in settings():
-        if file in ("dolphinrc", str(STATE / "dolphinstaterc")):
-            relative = "kxmlgui5/dolphin/dolphinui.rc"
-            if not installed_by_theme(relative):
-                continue
-        if file == "konsolerc" or file == str(STATE / "konsolestaterc"):
-            required = ("konsole/WindowsModern.profile", "konsole/WindowsModern-tabs.css",
-                        "kxmlgui5/konsole/konsoleui.rc", "kxmlgui5/konsole/sessionui.rc")
-            if not all(installed_by_theme(relative) for relative in required):
-                continue
-        if (CONFIG / file).is_symlink():
-            print("Keeping managed app config:", file)
-            continue
-        name = "/".join((file, group, key))
-        old = read(file, group, key)
-        record = state["keys"].get(name)
-        if value == MISSING and old == MISSING and record is None:
-            continue
-        if record is None:
-            record = {"original": old, "applied": value}
-            state["keys"][name] = record
-        elif old != record["applied"]:
-            # QMainWindow writes a fresh State after every application run.
-            # Reset it once when our own XML layout revision changes, not
-            # on every reinstall, and keep the pre-theme rollback value.
-            name_of_app = "dolphin" if "dolphin" in Path(file).name else "konsole"
-            if not (key == "State" and value == MISSING and name_of_app in layout_changed):
-                continue
-        record["applied"] = value
-        save(state)
-        write(file, group, key, value)
 
 def konsole_menu_version_supported():
     executable = shutil.which("konsole")
@@ -335,7 +223,7 @@ def restore():
                                   and all(owns_legacy_layout(relative) for relative in layout_files))
         if current == record["applied"] or generated_layout_state:
             write(file, group, key, record["original"])
-    for relative in FILES:
+    for relative in LEGACY_FILES:
         record = state["files"].get(relative)
         path = DATA / relative
         if (record and not path.is_symlink() and path.is_file()
@@ -349,11 +237,8 @@ def restore():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("apply", "apply-menu", "restore"))
-    action = parser.parse_args().action
-    if action == "apply":
-        apply()
-    elif action == "apply-menu":
+    parser.add_argument("action", choices=("apply-menu", "restore"))
+    if parser.parse_args().action == "apply-menu":
         apply_native_menu_icons()
     else:
         restore()

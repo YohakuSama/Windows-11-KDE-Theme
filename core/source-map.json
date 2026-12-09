@@ -7,8 +7,6 @@
     "modules/calendar/config": "plasma/applets/org.kde.windowsmodern.digitalclock/contents/config",
     "modules/calendar/ui": "plasma/applets/org.kde.windowsmodern.digitalclock/contents/ui",
     "modules/clipboard/ui": "plasma/applets/org.kde.windowsmodern.systemtray/contents/ui",
-    "modules/explorer/config": "config/kxmlgui5/dolphin",
-    "modules/explorer/patches": "app-decorations/dolphin",
     "modules/lockscreen/ui": "plasma/shells/org.kde.windowsmodern.lockscreen/contents/lockscreen",
     "modules/login/ui": "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen",
     "modules/notifications/ui": "plasma/applets/org.kde.windowsmodern.digitalclock/contents/ui",
@@ -26,7 +24,6 @@
     "modules/taskbar/config": "plasma/applets/org.kde.windowsmodern.icontasks/contents/config",
     "modules/taskbar/ui": "plasma/applets/org.kde.windowsmodern.icontasks/contents/ui",
     "modules/taskview/ui": "plasma/applets/org.kde.windowsmodern.taskview/contents/ui",
-    "modules/terminal/config": "config/konsole",
     "modules/terminal/kxmlgui": "config/kxmlgui5/konsole",
     "modules/windowmanager/alttab": "plasma/windowswitcher/org.kde.windowsmodern.alttab",
     "modules/windowmanager/decoration": "aurorae/windows-modern-dark-aurorae",
@@ -36,7 +33,6 @@
     "modules/windowmanager/snaplayouts": "plasma/kwinscripts/org.kde.windowsmodern.snaplayouts",
     "platform/plasma/appearance/atlas/Windows-modern-dark": "plasma/desktoptheme/Windows-modern-dark",
     "platform/plasma/login/patches": "plasma/look-and-feel/org.kde.windowsmodern.dark/patches",
-    "platform/qt/konsole": "app-decorations/konsole",
     "platform/qt/kvantum/patches": "app-decorations/kvantum",
     "platform/qt/kvantum/style": "Kvantum/Windows-modern"
   },
@@ -309,9 +305,6 @@
     "packaging/distro-map.py": [
       "scripts/distro-map.py"
     ],
-    "packaging/fix-dolphin-statusbar.sh": [
-      "scripts/fix-dolphin-statusbar.sh"
-    ],
     "packaging/install-alttab.sh": [
       "scripts/install-alttab.sh"
     ],
@@ -380,9 +373,6 @@
     ],
     "packaging/install-transparency.sh": [
       "scripts/install-transparency.sh"
-    ],
-    "packaging/konsole-chrome.sh": [
-      "scripts/konsole-chrome.sh"
     ],
     "packaging/package-plugins.sh": [
       "scripts/package-plugins.sh"
@@ -695,16 +685,12 @@
   },
   "generated_roots": [
     "Kvantum/Windows-modern",
-    "app-decorations/dolphin",
     "app-decorations/firefox",
-    "app-decorations/konsole",
     "app-decorations/kvantum",
     "aurorae/windows-modern-dark-aurorae",
     "boot/plymouth",
     "color-schemes/WindowsModern.colors.in",
     "config/applications/windowsmodern-screenshot.desktop",
-    "config/konsole",
-    "config/kxmlgui5/dolphin",
     "config/kxmlgui5/konsole",
     "plasma/applets/org.kde.windowsmodern.digitalclock/contents/config",
     "plasma/applets/org.kde.windowsmodern.digitalclock/contents/ui",
@@ -859,7 +845,6 @@
     "scripts/cursor-assets.sh",
     "scripts/desktop-contextmenu.py",
     "scripts/distro-map.py",
-    "scripts/fix-dolphin-statusbar.sh",
     "scripts/greeter-colors.py",
     "scripts/greeter-native-assets.py",
     "scripts/import-cursor-assets.py",
@@ -871,7 +856,6 @@
     "scripts/install-lib.sh",
     "scripts/install-transparency.sh",
     "scripts/keyboard-labels.py",
-    "scripts/konsole-chrome.sh",
     "scripts/native-assets-map.json",
     "scripts/native_assets_input.py",
     "scripts/native_pe_resources.py",

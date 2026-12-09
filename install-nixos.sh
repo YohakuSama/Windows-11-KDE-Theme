@@ -261,15 +261,11 @@ if [ "$action" = transparency ]; then
 fi
 variant=dark
 clean=0
-with_konsole=0
-with_dolphin=0
 for arg in "$@"; do
     case "$arg" in
         --light) variant=light ;;
         --dark) variant=dark ;;
-        --without-konsole|--without-dolphin|--minimal|--full|--with-konsole|--with-dolphin)
-            with_konsole=0
-            with_dolphin=0 ;;
+        --without-konsole|--without-dolphin|--minimal|--full|--with-konsole|--with-dolphin) ;;
         --clean) clean=1 ;;
     esac
 done
@@ -697,30 +693,6 @@ verify_panel_layout() {
 if [ "$upgrading" -eq 1 ]; then
     verify_panel_layout
 fi
-konsole_version=""
-if [ "$with_konsole" -eq 1 ]; then
-    command -v konsole >/dev/null || { echo "缺少系统 Konsole，无法匹配终端插件版本。" >&2; exit 1; }
-    konsole_version="$(LC_ALL=C konsole --version | sed -n 's/^konsole \([0-9][0-9.]*\)$/\1/p')"
-    [[ "$konsole_version" =~ ^26\.08\.[0-9]+$ ]] || {
-        printf '终端插件仅支持 Konsole 26.08.x，当前版本：%s。未修改桌面。\n' "${konsole_version:-unknown}" >&2
-        exit 1
-    }
-    for required in nix/konsole-chrome.nix app-decorations/konsole/{CMakeLists.txt,windowsmodernchrome.cpp,windowsmodernchrome.in.json,captionsnapbridge.cpp,captionsnapbridge.h,chromeshadow.cpp,chromeshadow.h}; do
-        [ -s "$ROOT/$required" ] || { printf '测试包缺少终端源码：%s\n' "$required" >&2; exit 1; }
-    done
-fi
-dolphin_version=""
-if [ "$with_dolphin" -eq 1 ]; then
-    command -v dolphin >/dev/null || { echo "缺少系统 Dolphin，无法匹配文件管理器补丁版本。" >&2; exit 1; }
-    dolphin_version="$(LC_ALL=C dolphin --version | sed -n 's/^dolphin \([0-9][0-9.]*\)$/\1/p')"
-    [[ "$dolphin_version" =~ ^26\.08\.[0-9]+$ ]] || {
-        printf 'Explorer 补丁仅支持 Dolphin 26.08.x，当前版本：%s。未修改桌面。\n' "${dolphin_version:-unknown}" >&2
-        exit 1
-    }
-    for required in nix/dolphin-chrome.nix app-decorations/dolphin/{statusbar-margins.patch,tab-controls.patch,explorer-chrome.patch,compact-contextmenu.patch}; do
-        [ -s "$ROOT/$required" ] || { printf '测试包缺少 Dolphin 补丁源码：%s\n' "$required" >&2; exit 1; }
-    done
-fi
 umask 077
 if [ -e "$STATE" ] && [ ! -f "$STATE/owned-state" ]; then
     echo "测试目录已存在但没有本脚本的所有权记录：$STATE" >&2
@@ -760,8 +732,7 @@ if [ -z "$nixpkgs" ]; then nixpkgs="$(nix-instantiate --find-file nixpkgs 2>/dev
 wm_progress 22 "$(wm_msg p_build)"
 echo "检查 Plasma $version 构建输入，只构建源码或依赖变化的插件……"
 nix-build "$ROOT/nix/test-runtime.nix" --argstr nixpkgsPath "$nixpkgs" --argstr plasmaVersion "$version" \
-    --argstr buildToken "$BUILD_TOKEN" --argstr konsoleVersion "$konsole_version" \
-    --argstr dolphinVersion "$dolphin_version" --out-link "$BUILD_DIR/runtime"
+    --argstr buildToken "$BUILD_TOKEN" --out-link "$BUILD_DIR/runtime"
 PROFILE="$(readlink -f "$BUILD_DIR/runtime")"
 [ "$(cat "$PROFILE/wm-build-token")" = "$BUILD_TOKEN" ] || { echo "构建编号错误，拒绝旧运行时。" >&2; exit 1; }
 printf '新运行时：%s\n' "$PROFILE"
@@ -814,27 +785,6 @@ case "$kvantum_reload" in
     stock:*) printf 'Kvantum 测试运行时：%s（同名样式实时重载未接入）\n' "${kvantum_reload#stock:}" ;;
     *) echo "Kvantum 运行时标记无效，拒绝切换桌面。" >&2; exit 1 ;;
 esac
-if [ "$with_konsole" -eq 1 ]; then
-    konsole_package="$(cat "$PROFILE/wm-konsole-package")"
-    if [[ "$konsole_package" != /nix/store/* ]] ||
-       [ ! -x "$konsole_package/bin/konsole" ] ||
-       [ ! -x "$PROFILE/bin/windows-modern-konsole" ] ||
-       [ ! -s "$konsole_package/$prefix/konsoleplugins/konsole_windowsmodernchrome.so" ]; then
-        echo "终端程序或插件未完整构建，拒绝切换桌面。" >&2
-        exit 1
-    fi
-    printf '终端测试包：%s\n' "$konsole_package"
-fi
-if [ "$with_dolphin" -eq 1 ]; then
-    dolphin_package="$(cat "$PROFILE/wm-dolphin-package")"
-    if [[ "$dolphin_package" != /nix/store/* ]] ||
-       [ ! -x "$dolphin_package/bin/dolphin" ] ||
-       [ ! -x "$PROFILE/bin/windows-modern-dolphin" ]; then
-        echo "Explorer 文件管理器测试包未完整构建，拒绝切换桌面。" >&2
-        exit 1
-    fi
-    printf '文件管理器测试包：%s\n' "$dolphin_package"
-fi
 tray="$plugin/plasma/applets/org.kde.windowsmodern.systemtray.so"
 tasks="$plugin/plasma/applets/org.kde.windowsmodern.icontasks.so"
 menu="$plugin/plasma/containmentactions/org.kde.windowsmodern.contextmenu.so"
@@ -879,25 +829,6 @@ WM_NATIVE_ASSETS_DIR="$STATE/native" \
 WM_CURSOR_ASSETS_DIR="$STATE/cursors" \
 WM_SHELL_ASSETS_DIR="$STATE/shell-assets" \
     bash "$ROOT/scripts/prepare-native-assets.sh"
-# The titlebar uses these imported SVGs directly, not the stock theme.
-if [ "$with_konsole" -eq 1 ]; then
-    for glyph in window-minimize-symbolic window-maximize-symbolic window-restore-symbolic \
-                 window-close-symbolic tab-new-symbolic go-down-symbolic \
-                 go-previous-symbolic go-next-symbolic; do
-        [ -s "$STATE/native/icons/actions/$glyph.svg" ] || {
-            printf '终端插件缺少原版图标：%s.svg\n' "$glyph" >&2
-            exit 1
-        }
-    done
-fi
-if [ "$with_dolphin" -eq 1 ]; then
-    for glyph in tab-new-symbolic wm-show-more-options-symbolic wm-context-new-symbolic; do
-        [ -s "$STATE/native/icons/actions/$glyph.svg" ] || {
-            printf 'Explorer 补丁缺少原版图标：%s.svg\n' "$glyph" >&2
-            exit 1
-        }
-    done
-fi
 # Verify both original wallpaper packages, cursor theme, and shell assets.
 for name in Windows-modern Windows-modern-lock; do
     "$PYTHON" -I "$ROOT/scripts/check-native-wallpaper.py" "$STATE/native" "$STATE/native/wallpapers/$name" "$name"
@@ -1011,17 +942,12 @@ if command -v fc-list >/dev/null 2>&1; then
         esac
     fi
 fi
-if [ "$with_konsole" -eq 1 ] && [ -x "$PROFILE/bin/windows-modern-konsole" ]; then
-    kwriteconfig6 --file kdeglobals --group General --key TerminalApplication "$PROFILE/bin/windows-modern-konsole"
-    kwriteconfig6 --file kdeglobals --group General --key TerminalService org.kde.konsole.desktop
-else
-    cur_term_app="$(kreadconfig6 --file kdeglobals --group General --key TerminalApplication)"
-    case "$cur_term_app" in
-        "$STATE/"*|/nix/store/*-windows-modern-konsole*)
-            kwriteconfig6 --file kdeglobals --group General --key TerminalApplication --delete
-            kwriteconfig6 --file kdeglobals --group General --key TerminalService --delete ;;
-    esac
-fi
+cur_term_app="$(kreadconfig6 --file kdeglobals --group General --key TerminalApplication)"
+case "$cur_term_app" in
+    "$STATE/"*|/nix/store/*-windows-modern-konsole*)
+        kwriteconfig6 --file kdeglobals --group General --key TerminalApplication --delete
+        kwriteconfig6 --file kdeglobals --group General --key TerminalService --delete ;;
+esac
 "$PYTHON" -I - "$DATA/plasma/look-and-feel/org.kde.windowsmodern.dark" "${XDG_CACHE_HOME:-$HOME/.cache}/thumbnails" <<'PY' || true
 import hashlib
 import sys
@@ -1269,13 +1195,5 @@ if [ -d "$BUILD_DIR/previous" ] && [ ! -L "$BUILD_DIR/previous" ]; then
 fi
 printf '安装完成，当前运行时：%s\n构建编号：%s\n' "$PROFILE" "$BUILD_TOKEN"
 echo "原版壁纸、锁屏、开始菜单、任务栏及快捷设置已更新。"
-if [ "$with_konsole" -eq 1 ]; then
-    echo "终端插件已安装：在开始菜单搜索 Windows Modern Terminal（Windows Modern 终端）。"
-    echo "原版 Konsole 保留；请在重新登录后验收终端及 Snap Layouts。"
-fi
-if [ "$with_dolphin" -eq 1 ]; then
-    echo "文件管理器补丁已安装：在开始菜单搜索 Windows Modern Explorer（Windows Modern 文件资源管理器）。"
-    echo "原版 Dolphin 保留。"
-fi
 echo "首次安装或增量升级：auto。清洁安装或升级（含重建默认任务栏）：auto --clean。卸载恢复：uninstall。"
 wm_end_progress 1 "$(wm_msg p_done)"

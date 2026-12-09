@@ -28,32 +28,6 @@ let
 
   pluginSearchPath = lib.concatMapStringsSep ":" (drv: "${drv}/${qtPluginPrefix}") pluginDrvs;
 
-  konsoleLauncher = lib.optional cfg.apps.konsole.enable (
-    let
-      konsolePkg = import ./konsole-chrome.nix {
-        nixpkgsPath = pkgs.path;
-        konsoleVersion = pkgs.kdePackages.konsole.version;
-      };
-    in
-    pkgs.writeShellScriptBin "windows-modern-konsole" ''
-      export WM_KONSOLE_CHROME=1
-      exec ${konsolePkg}/bin/konsole --separate --hide-menubar --hide-toolbars --show-tabbar "$@"
-    ''
-  );
-
-  dolphinLauncher = lib.optional cfg.apps.dolphin.enable (
-    let
-      dolphinPkg = import ./dolphin-chrome.nix {
-        nixpkgsPath = pkgs.path;
-        dolphinVersion = pkgs.kdePackages.dolphin.version;
-      };
-    in
-    pkgs.writeShellScriptBin "windows-modern-dolphin" ''
-      export WM_EXPLORER_CHROME=1
-      exec ${dolphinPkg}/bin/dolphin --new-window "$@"
-    ''
-  );
-
   schemeName = if cfg.flavor == "light" then "WindowsModernLight" else "WindowsModernDark";
   plasmaThemeName = if cfg.flavor == "light" then "Windows-modern-light" else "Windows-modern-dark";
   iconThemeName = if cfg.flavor == "light" then "windows-modern-light" else "windows-modern";
@@ -83,9 +57,7 @@ in
         privatePackages = privatePkg;
         includeRoundedCorners = cfg.roundedCorners.enable;
       })
-    ]
-    ++ konsoleLauncher
-    ++ dolphinLauncher;
+    ];
 
     fonts.fontconfig.enable = lib.mkIf (cfg.privateAssets.enable && cfg.privateAssets.installFonts) (lib.mkDefault true);
 
@@ -224,11 +196,9 @@ in
             shell-extras-apply >/dev/null 2>&1 || true
         ''}
 
-        ${lib.optionalString (!cfg.apps.konsole.enable) ''
-          PATH="$PATH:/run/current-system/sw/bin:/etc/profiles/per-user/''${USER:-$(id -un)}/bin:${pkgs.kdePackages.kconfig}/bin" \
-            "${wmPkgs.pythonEnv}/bin/python3" -I "${wmPkgs.theme}/share/windows-modern/scripts/app-appearance.py" \
-            apply-menu >/dev/null 2>&1 || true
-        ''}
+        PATH="$PATH:/run/current-system/sw/bin:/etc/profiles/per-user/''${USER:-$(id -un)}/bin:${pkgs.kdePackages.kconfig}/bin" \
+          "${wmPkgs.pythonEnv}/bin/python3" -I "${wmPkgs.theme}/share/windows-modern/scripts/app-appearance.py" \
+          apply-menu >/dev/null 2>&1 || true
 
         printf '{"managedBy":"home-manager","flavor":"%s","accent":"%s"}\n' \
           "${cfg.flavor}" "${cfg.accent}" > "$wm_state/windows-modern-declarative/state.json"

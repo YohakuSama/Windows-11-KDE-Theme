@@ -40,8 +40,6 @@ def verify(revision, filename):
             "INTEGRATION-BUILD", "install.sh", "install-nixos.sh",
             "icons/windows-modern/index.theme",
             "icons/windows-modern-light/index.theme",
-            "config/kxmlgui5/dolphin/dolphinui.rc",
-            "config/kxmlgui5/konsole/sessionui.rc",
             "config/kxmlgui5/konsole/stock-26.08-sessionui.rc",
             "config/kxmlgui5/konsole/stock-26.08-konsoleui.rc",
             "plasma/applets/org.kde.windowsmodern.startmenu/contents/ui/components/ViewModeMenu.qml",

@@ -1,1 +1,0 @@
-../packaging/konsole-chrome.sh

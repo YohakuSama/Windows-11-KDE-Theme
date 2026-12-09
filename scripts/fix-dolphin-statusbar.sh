@@ -1,1 +1,0 @@
-../packaging/fix-dolphin-statusbar.sh

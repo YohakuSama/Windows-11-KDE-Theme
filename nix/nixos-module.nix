@@ -15,32 +15,6 @@ let
     source = effectiveAssetSource;
     inherit (cfg.privateAssets) installFonts installCursors installSounds;
   });
-
-  konsoleLauncher = lib.optional cfg.apps.konsole.enable (
-    let
-      konsolePkg = import ./konsole-chrome.nix {
-        nixpkgsPath = pkgs.path;
-        konsoleVersion = pkgs.kdePackages.konsole.version;
-      };
-    in
-    pkgs.writeShellScriptBin "windows-modern-konsole" ''
-      export WM_KONSOLE_CHROME=1
-      exec ${konsolePkg}/bin/konsole --separate --hide-menubar --hide-toolbars --show-tabbar "$@"
-    ''
-  );
-
-  dolphinLauncher = lib.optional cfg.apps.dolphin.enable (
-    let
-      dolphinPkg = import ./dolphin-chrome.nix {
-        nixpkgsPath = pkgs.path;
-        dolphinVersion = pkgs.kdePackages.dolphin.version;
-      };
-    in
-    pkgs.writeShellScriptBin "windows-modern-dolphin" ''
-      export WM_EXPLORER_CHROME=1
-      exec ${dolphinPkg}/bin/dolphin --new-window "$@"
-    ''
-  );
 in
 {
   options.windowsModern = import ./options.nix {
@@ -61,9 +35,7 @@ in
         privatePackages = privatePkg;
         includeRoundedCorners = cfg.roundedCorners.enable;
       })
-    ]
-    ++ konsoleLauncher
-    ++ dolphinLauncher;
+    ];
 
     environment.pathsToLink = [
       "/share/plasma"

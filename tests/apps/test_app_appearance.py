@@ -44,25 +44,38 @@ class AppAppearanceTest(unittest.TestCase):
         self.assertFalse(app.BACKUP.exists())
 
     def test_restore_regenerated_legacy_toolbar_state(self):
+        legacy_xml = b"<gui name='konsole'><MenuBar/></gui>"
+        files = {}
+        keys = {}
+        for relative in ("kxmlgui5/konsole/konsoleui.rc", "kxmlgui5/konsole/sessionui.rc",
+                         "kxmlgui5/dolphin/dolphinui.rc"):
+            p = app.DATA / relative
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(legacy_xml)
+            files[relative] = {"original": None, "applied": legacy_xml.hex()}
         for file in ("konsolerc", "dolphinrc",
                      str(app.STATE / "konsolestaterc"), str(app.STATE / "dolphinstaterc")):
-            self.values[file, "MainWindow", "State"] = "native-toolbar-state"
-        original = dict(self.values)
-        app.apply()
-        for file, group, key in original:
-            if key == "State":
-                self.values[file, group, key] = "qt-regenerated-themed-toolbar-state"
+            keys["/".join((file, "MainWindow", "State"))] = {
+                "original": "native-toolbar-state", "applied": app.MISSING
+            }
+            self.values[file, "MainWindow", "State"] = "qt-regenerated-themed-toolbar-state"
+        app.save({"keys": keys, "files": files})
         app.restore()
-        self.assertEqual(self.values, original)
+        for file in ("konsolerc", "dolphinrc",
+                     str(app.STATE / "konsolestaterc"), str(app.STATE / "dolphinstaterc")):
+            self.assertEqual(self.values[file, "MainWindow", "State"], "native-toolbar-state")
         self.assertFalse(app.BACKUP.exists())
 
     def test_restore_keeps_state_for_user_modified_native_layout(self):
         key = (str(app.STATE / "konsolestaterc"), "MainWindow", "State")
-        self.values[key] = "pre-theme-toolbar-state"
-        app.apply()
         path = app.DATA / "kxmlgui5/konsole/konsoleui.rc"
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("<gui name='user-custom-layout'/>")
         self.values[key] = "user-custom-toolbar-state"
+        app.save({
+            "keys": {"/".join(key): {"original": "pre-theme-toolbar-state", "applied": app.MISSING}},
+            "files": {"kxmlgui5/konsole/konsoleui.rc": {"original": None, "applied": b"<gui/>".hex()}},
+        })
         app.restore()
         self.assertEqual(path.read_text(), "<gui name='user-custom-layout'/>")
         self.assertEqual(self.values[key], "user-custom-toolbar-state")
@@ -156,131 +169,13 @@ class AppAppearanceTest(unittest.TestCase):
         self.assertEqual(path.read_bytes(), original)
         self.assertFalse(app.BACKUP.exists())
 
-    def test_apply_and_restore(self):
-        original = dict(self.values)
-        app.apply()
-        self.assertEqual(self.values["konsolerc", "Desktop Entry", "DefaultProfile"], "WindowsModern.profile")
-        for relative, source in app.FILES.items():
-            self.assertEqual((app.DATA / relative).read_bytes(), (ROOT / source).read_bytes())
-        app.apply()
-        app.restore()
-        self.assertEqual(self.values, original)
-        self.assertFalse(app.BACKUP.exists())
-        for relative in app.FILES:
-            self.assertFalse((app.DATA / relative).exists())
-
-    def test_preserve_user_edits(self):
-        app.apply()
-        key = ("konsolerc", "TabBar", "NewTabButton")
-        self.values[key] = "false"
-        path = app.DATA / "konsole/WindowsModern.profile"
-        path.write_text("my changed profile")
-        app.apply()
-        app.restore()
-        self.assertEqual(self.values[key], "false")
-        self.assertEqual(path.read_text(), "my changed profile")
-
-    def test_custom_dolphin_layout(self):
-        path = app.DATA / "kxmlgui5/dolphin/dolphinui.rc"
-        path.parent.mkdir(parents=True)
-        path.write_text("<gui name='custom'/>")
-        app.apply()
-        app.restore()
-        self.assertEqual(path.read_text(), "<gui name='custom'/>")
-
-    def test_terminal_profile_and_tab_match_campbell(self):
-        css = (ROOT / "config/konsole/WindowsModern-tabs.css").read_text()
-        profile = (ROOT / "config/konsole/WindowsModern.profile").read_text()
-        self.assertIn("ColorScheme=Campbell", profile)
-        self.assertIn("Icon=windows-terminal", profile)
-        self.assertIn("min-height: 34px;", css)
-        self.assertIn("QTabBar::close-button", css)
-        terminal_icons = ROOT / "native-assets/core/icons/apps"
-        original = (terminal_icons / "konsole.svg").read_bytes()
-        ET.fromstring(original)
-        for alias in ("org.kde.konsole", "utilities-terminal", "terminal", "yakuake", "org.kde.yakuake"):
-            self.assertEqual(original, (terminal_icons / (alias + ".svg")).read_bytes())
-        self.assertIn("BoldIntense=false", profile)
-        self.assertIn("background: #0C0C0C;", css)
-        self.assertIn("background: #2D2D2D;", css)
-        self.assertIn("background: #3A3A3A;", css)
-        self.assertIn("QTabWidget::tab-bar", css)
-        self.assertIn("alignment: left;", css)
-
-    def test_terminal_both_toolbars_are_hidden_and_commands_remain(self):
-        main = ET.parse(ROOT / app.FILES["kxmlgui5/konsole/konsoleui.rc"]).getroot()
-        session = ET.parse(ROOT / app.FILES["kxmlgui5/konsole/sessionui.rc"]).getroot()
-        for tree, name in ((main, "mainToolBar"), (session, "sessionToolbar")):
-            bar = tree.find(f"ToolBar[@name='{name}']")
-            self.assertIsNotNone(bar)
-            self.assertEqual(bar.get("hidden"), "true")
-            self.assertEqual(bar.findall("Action"), [])
-        names = {a.get("name") for a in session.findall(".//MenuBar//Action")}
-        self.assertTrue({"edit_copy", "edit_paste", "edit_find", "edit-current-profile"} <= names)
-        self.assertIsNotNone(session.find(".//Menu[@name='session-popup-menu']/Action[@name='edit_find']"))
-
-    def test_layout_revision_resets_regenerated_window_state_once(self):
-        import json
-        key = (str(app.STATE / "dolphinstaterc"), "MainWindow", "State")
-        self.values[key] = "pre-theme-window-state"
-        app.apply()
-        # Simulate the prior theme XML and window state created by Qt.
-        relative = "kxmlgui5/dolphin/dolphinui.rc"
-        prior = b"<gui name='dolphin' version='49'/>"
-        path = app.DATA / relative
-        path.write_bytes(prior)
-        backup = json.loads(app.BACKUP.read_text())
-        backup["files"][relative]["applied"] = prior.hex()
-        app.BACKUP.write_text(json.dumps(backup))
-        self.values[key] = "generated-by-old-layout"
-        app.apply()
-        self.assertNotIn(key, self.values)
-        self.values[key] = "generated-by-current-layout"
-        app.apply()
-        self.assertEqual(self.values[key], "generated-by-current-layout")
-        self.values.pop(key)
-        app.restore()
-        self.assertEqual(self.values[key], "pre-theme-window-state")
-
-    def test_custom_terminal_layout_preserves_visibility(self):
-        path = app.DATA / "kxmlgui5/konsole/sessionui.rc"
-        path.parent.mkdir(parents=True)
-        path.write_text("<gui name='custom'/>")
-        app.apply()
-        self.assertEqual(self.values["konsolerc", "Desktop Entry", "DefaultProfile"], "My.profile")
-        self.assertNotIn(("konsolerc", "MainWindow", "State"), self.values)
-        self.assertEqual(path.read_text(), "<gui name='custom'/>")
-
-    def test_terminal_state_migration_restores_original(self):
-        key = (str(app.STATE / "konsolestaterc"), "MainWindow", "State")
-        self.values[key] = "old-qt-toolbar-state"
-        app.apply()
-        self.assertNotIn(key, self.values)
-        app.restore()
-        self.assertEqual(self.values[key], "old-qt-toolbar-state")
-
-    def test_explorer_layout_migration(self):
-        key = (str(app.STATE / "dolphinstaterc"), "MainWindow", "State")
-        self.values[key] = "old-dolphin-toolbar-state"
-        app.apply()
-        self.assertNotIn(key, self.values)
-        self.assertEqual(self.values["dolphinrc", "General", "ShowStatusBar"], "FullWidth")
-        root = ET.parse(ROOT / app.FILES["kxmlgui5/dolphin/dolphinui.rc"]).getroot()
-        self.assertGreater(int(root.get("version")), 50)
-        commands = {a.get("name") for a in root.findall("./ToolBar[@name='wmCommandToolBar']/Action")}
-        self.assertTrue({"new_menu", "edit_cut", "edit_copy", "edit_paste", "renamefile", "movetotrash", "sort", "view_mode", "hamburger_menu"} <= commands)
-        app.restore()
-        self.assertEqual(self.values[key], "old-dolphin-toolbar-state")
-
-    def test_reference_layout_and_aliases(self):
-        root = ET.parse(ROOT / app.FILES["kxmlgui5/dolphin/dolphinui.rc"]).getroot()
-        bars = root.findall("ToolBar")
-        self.assertEqual([bar.get("name") for bar in bars], ["mainToolBar", "wmCommandToolBar"])
-        self.assertEqual(bars[1].get("newline"), "true")
-        self.assertEqual([a.get("name") for a in bars[0].findall("Action")][:4],
-                         ["go_back", "go_forward", "go_up", "redisplay"])
+    def test_terminal_and_discover_icon_aliases(self):
         icons = ROOT / "native-assets/core/icons/apps"
-        original = (icons / "discover.svg").read_bytes()
-        ET.fromstring(original)
+        terminal = (icons / "konsole.svg").read_bytes()
+        ET.fromstring(terminal)
+        for alias in ("org.kde.konsole", "utilities-terminal", "terminal", "yakuake", "org.kde.yakuake"):
+            self.assertEqual(terminal, (icons / (alias + ".svg")).read_bytes())
+        discover = (icons / "discover.svg").read_bytes()
+        ET.fromstring(discover)
         for alias in ("org.kde.discover", "plasmadiscover", "software-store", "system-software-install"):
-            self.assertEqual(original, (icons / (alias + ".svg")).read_bytes())
+            self.assertEqual(discover, (icons / (alias + ".svg")).read_bytes())

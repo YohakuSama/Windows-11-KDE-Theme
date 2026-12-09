@@ -96,24 +96,6 @@ in
       description = "Install mapped Windows 11 26H2 Freedesktop sound theme events when privateAssets.enable is true.";
     };
   };
-
-  apps = {
-    konsole = {
-      enable = mkOption {
-        type = types.bool;
-        default = false;
-        description = "Enable optional isolated Windows Terminal chrome launcher for Konsole (off by default to preserve stock Konsole layout).";
-      };
-    };
-
-    dolphin = {
-      enable = mkOption {
-        type = types.bool;
-        default = false;
-        description = "Enable optional isolated Windows Explorer chrome launcher for Dolphin (off by default to preserve stock Dolphin layout).";
-      };
-    };
-  };
 } // lib.optionalAttrs isNixOS {
   boot = {
     plymouth = {

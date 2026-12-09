@@ -165,21 +165,14 @@ def source_candidates(root, expected, names):
                 mapped=value in expected, bundled=value in names)
 
     for directory in (root / "plasma", root / "app-decorations"):
+        if not directory.is_dir():
+            continue
         for path in sorted(directory.rglob("*")):
             if path.suffix not in (".qml", ".cpp", ".h") or not path.is_file():
                 continue
             if any(part.startswith("build") for part in path.relative_to(root).parts):
                 continue
             source = path.read_text(encoding="utf-8")
-            if path.name == "windowsmodernchrome.cpp":
-                for call in CAPTION_CALL.finditer(source):
-                    line = source.count("\n", 0, call.start()) + 1
-                    for value in CPP_LITERAL.findall(call.group(0)):
-                        if NAME.fullmatch(value):
-                            private_role(path, line, "actions/" + value)
-                for call in GLYPH_PATH_CALL.finditer(source):
-                    line = source.count("\n", 0, call.start()) + 1
-                    private_role(path, line, "actions/" + call.group(1))
             for line, raw in enumerate(source.splitlines(), 1):
                 content = raw.strip()
                 if content.startswith(("//", "/*", "*")):

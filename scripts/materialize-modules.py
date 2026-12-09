@@ -26,7 +26,7 @@ OUTPUT_ROOTS = ("plasma", "app-decorations", "boot", "config", "nix",
 PANEL_MARKER = "@PANEL_BODY@"
 SOURCE_METADATA = {"core/README.md", "core/source-map.json", "modules/README.md",
                    "platform/README.md", "packaging/README.md",
-                   "modules/terminal/plugin/README.md", "platform/nixos/README.md"}
+                   "platform/nixos/README.md"}
 
 
 def checked_path(relative, prefixes, root, *, allow_leaf_link=False):
