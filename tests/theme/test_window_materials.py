@@ -628,43 +628,6 @@ class WindowMaterialTests(unittest.TestCase):
                 self.assertEqual(derive(selection),
                                  sync["derive_custom_palette"](selection))
 
-    def test_compare_manual_palette_partial_reports(self):
-        sync = runpy.run_path(str(ROOT / "scripts/theme/sync-accent.py"))
-        compare = sync["compare_manual_palette_reports"]
-        selection = "#FF8C00"
-        missing = "#0078D4"
-        captured = json.loads((ROOT / "docs/windows11-26h2-accent-captures.json").read_text(
-            encoding="utf-8"))["captures"]["manual_orange_light_registry"]
-        # Wrap an existing measured ramp and registry bytes as a
-        # synthetic batch fixture, not a new target-build capture.
-        captured.update(schema_version=5, accent_mode_argument="Manual",
-                        manual_color_argument=selection, manual_color_matches_observed=True)
-        batch = {"schema_version": 1, "windows_build": "26300.9974",
-                 "probe_set": "ManualPaletteBatch", "requested_colors": [selection, missing],
-                 "completed": False, "skipped_colors": [missing], "samples": [
-                     {"requested_color": selection, "input_kind": "preset",
-                      "input_confirmed_by_operator": True, "capture": captured}]}
-        captured["windows_build"] = batch["windows_build"]
-        with tempfile.TemporaryDirectory() as tmp:
-            first = Path(tmp) / "first.json"
-            second = Path(tmp) / "second.json"
-            first.write_text(json.dumps(batch), encoding="utf-8")
-            second.write_text(json.dumps(batch), encoding="utf-8")
-            result = compare([first, second])
-            self.assertEqual(result["observed_count"], 1)
-            self.assertEqual(result["matched_count"], 1)
-            self.assertEqual(result["remaining_requested_colors"], [missing])
-            self.assertEqual(result["samples"][selection]["differences"], {})
-            batch["completed"] = True
-            second.write_text(json.dumps(batch), encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "Incomplete"):
-                compare([second])
-            batch["completed"] = False
-            captured["appearance"]["colors_argb"]["AccentLight3"] = "#FF000000"
-            second.write_text(json.dumps(batch), encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "registry disagreement"):
-                compare([second])
-
     def test_custom_lab_accent_reference(self):
         sync = runpy.run_path(str(ROOT / "scripts/theme/sync-accent.py"))
         derive = sync["derive_custom_lab_palette"]

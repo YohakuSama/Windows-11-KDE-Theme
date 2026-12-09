@@ -63,7 +63,6 @@ _mix_lab_shade = _algorithms._mix_lab_shade
 derive_custom_lab_palette = _algorithms.derive_custom_lab_palette
 derive_custom_palette = _algorithms.derive_custom_palette
 derive_manual_palette = _algorithms.derive_manual_palette
-compare_manual_palette_reports = _algorithms.compare_manual_palette_reports
 derive_wallpaper_alpha = _algorithms.derive_wallpaper_alpha
 WALLPAPER_ANALYSIS_LIMIT = _algorithms.WALLPAPER_ANALYSIS_LIMIT
 _prepare_wallpaper_bitmap = _algorithms._prepare_wallpaper_bitmap
@@ -110,20 +109,9 @@ def main():
     operation = parser.add_mutually_exclusive_group()
     operation.add_argument("--analyze-wallpaper", metavar="IMAGE", type=Path, nargs="+",
                            help="read-only candidate palette from one or more explicit local images")
-    operation.add_argument("--compare-manual-palette", metavar="REPORT", type=Path, nargs="+",
-                           help="compare target-build manual palette batch reports without writing settings")
     operation.add_argument("--publish-kvantum-reload", type=Path, metavar="DIRECTORY",
                            help="publish committed local Kvantum asset hashes under the appearance lock")
     args = parser.parse_args()
-    if args.compare_manual_palette is not None:
-        if any(value is not None for value in (args.directory, args.mode, args.selection)):
-            parser.error("--compare-manual-palette is a separate operation")
-        try:
-            result = compare_manual_palette_reports(args.compare_manual_palette)
-        except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
-            parser.exit(1, f"Manual palette comparison: {error}\n")
-        print(json.dumps(result, indent=2))
-        return
     if args.publish_kvantum_reload is not None:
         if args.analyze_wallpaper is not None or any(value is not None for value in (
                 args.directory, args.mode, args.selection)):

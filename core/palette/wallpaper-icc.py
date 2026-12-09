@@ -7,31 +7,17 @@ independently. Full-domain verified local tables supply otherwise unmeasured
 profile identities to the same executor. No approximate secondary color
 engine or v1 runtime receipt.
 """
-import argparse
-import base64
 from bisect import bisect_left
 from functools import lru_cache
-import gzip
 import hashlib
-from io import BytesIO
-import json
 import math
 import os
 from pathlib import Path
 import stat
 import struct
-import tempfile
 
 TARGET_SHA = "2B3AA1645779A9E634744FAF9B01E9102B0C9B88FD6DECED7934DF86B949AF7E"
-# Original calibration controls, also checked when importing additional profiles.
-PROFILES = (
-    ("srgb", "47FDA5236B74B9F11DA23C9834FAE1DBF0C0E195DEBEB22EFD147268C1CEC98C",
-     "2E9CF49200C44791A7F70EBEF00A889E1EADABC8E992B5350CF1EE0CB1FAB1CD"),
-    ("linear-srgb", "BC77188D9AABAF2F17730FBE0C3B3954579190954C6E273C35C33D52CFB193B6",
-     "97E8FB0C2828CEB25B993BB6F6D2EA8967C292C86D843187CD9F01951F93FE36"),
-)
 LINK_SIZE = 205204
-FULL_REPORT_LIMIT = 64 * 1024 * 1024
 FULL_MAGIC = b"WMICC002"
 FULL_MAX_PROFILES = 6
 MAX_LINK_SIZE = 16 * 1024 * 1024
@@ -40,11 +26,6 @@ TABLE_SIZE = 2 * TABLE_WORDS
 FULL_HEADER_SIZE = len(FULL_MAGIC) + 32 + 1
 FULL_ENTRY_SIZE = 64 + TABLE_SIZE
 FULL_BUNDLE_LIMIT = FULL_HEADER_SIZE + FULL_MAX_PROFILES * FULL_ENTRY_SIZE + 32
-INPUT_SHA = "6B0C4D1258AB2EB58940BC3FE9236AFFC052081F6D14E4D9F296CA2BDBD0B550"
-WIC_SHA = {
-    "srgb": "EE7B6683A8D6C9395DCF89DBEF9E1016C8EC6D1B2DBCC07B651367AF4F64878F",
-    "linear-srgb": "F35265C39A8D89B7B0AF1ED7755758084064601F017E65804EF6295BA00B2725",
-}
 
 
 def sha(data):
@@ -192,39 +173,66 @@ class Rgb8Replay:
             raise ValueError("Unexpected RGB8-output table dimensions")
         self.coordinates = tuple(tuple(coordinate(v, grid_size) for v in source[i:i + 256])
                                  for i in range(0, len(source), 256))
+        self._t0 = bytes(v >> 8 for v in self.target[:1024])
+        self._t1 = bytes(v >> 8 for v in self.target[1024:2048])
+        self._t2 = bytes(v >> 8 for v in self.target[2048:3072])
+        if self.fraction_bits == 11:
+            self._c0 = tuple((p * 3072, f) for p, f in self.coordinates[0])
+            self._c1 = tuple((p * 96, f) for p, f in self.coordinates[1])
+            self._c2 = tuple((p * 3, f) for p, f in self.coordinates[2])
+        else:
+            self._c0 = tuple((p * 3, f) for p, f in self.coordinates[0])
 
     def convert(self, red, green=None, blue=None):
+        grid = self.grid
+        t0, t1, t2 = self._t0, self._t1, self._t2
         if self.fraction_bits == 9:
             if green is not None or blue is not None:
                 raise TypeError("Gray ICC input requires one channel")
-            point, fraction = self.coordinates[0][red]
-            p0, p1 = point * 3, (point + 1) * 3
-            p2 = p3 = p1
-            weights = 512 - fraction, fraction, 0, 0
+            p0, frac = self._c0[red]
+            p1 = p0 + 3
+            w0 = 512 - frac
+            i0 = (grid[p0] * w0 + grid[p1] * frac) >> 15
+            i1 = (grid[p0 + 1] * w0 + grid[p1 + 1] * frac) >> 15
+            i2 = (grid[p0 + 2] * w0 + grid[p1 + 2] * frac) >> 15
+            return (
+                t0[0 if i0 < 0 else (1023 if i0 > 1023 else i0)],
+                t1[0 if i1 < 0 else (1023 if i1 > 1023 else i1)],
+                t2[0 if i2 < 0 else (1023 if i2 > 1023 else i2)],
+            )
+        if green is None or blue is None:
+            raise TypeError("RGB ICC input requires three channels")
+        pr, fr = self._c0[red]
+        pg, fg = self._c1[green]
+        pb, fb = self._c2[blue]
+        p0 = pr + pg + pb
+        # Inline 3-way sort (zero list/tuple allocation vs sorted()).
+        if fr >= fg:
+            if fg >= fb:
+                f1, s1, f2, s2, f3, s3 = fr, 3072, fg, 96, fb, 3
+            elif fr >= fb:
+                f1, s1, f2, s2, f3, s3 = fr, 3072, fb, 3, fg, 96
+            else:
+                f1, s1, f2, s2, f3, s3 = fb, 3, fr, 3072, fg, 96
         else:
-            if green is None or blue is None:
-                raise TypeError("RGB ICC input requires three channels")
-            (r, fr), (g, fg), (b, fb) = (self.coordinates[0][red],
-                                        self.coordinates[1][green],
-                                        self.coordinates[2][blue])
-            # The three fractional coordinates choose a tetrahedron. Equal
-            # fractions telescope regardless of their relative ordering.
-            (f1, s1), (f2, s2), (f3, s3) = sorted(
-                ((fr, 32 * 32 * 3), (fg, 32 * 3), (fb, 3)), reverse=True)
-            p0 = ((r * 32 + g) * 32 + b) * 3
-            p1 = p0 + s1
-            p2 = p1 + s2
-            p3 = p2 + s3
-            weights = 2048 - f1, f1 - f2, f2 - f3, f3
-        result = []
-        for channel in range(3):
-            numerator = (self.grid[p0 + channel] * weights[0]
-                         + self.grid[p1 + channel] * weights[1]
-                         + self.grid[p2 + channel] * weights[2]
-                         + self.grid[p3 + channel] * weights[3])
-            index = min(1023, max(0, numerator >> (self.fraction_bits + 6)))
-            result.append(self.target[channel * 1024 + index] >> 8)
-        return tuple(result)
+            if fr >= fb:
+                f1, s1, f2, s2, f3, s3 = fg, 96, fr, 3072, fb, 3
+            elif fg >= fb:
+                f1, s1, f2, s2, f3, s3 = fg, 96, fb, 3, fr, 3072
+            else:
+                f1, s1, f2, s2, f3, s3 = fb, 3, fg, 96, fr, 3072
+        p1 = p0 + s1
+        p2 = p1 + s2
+        p3 = p2 + s3
+        w0 = 2048 - f1; w1 = f1 - f2; w2 = f2 - f3; w3 = f3
+        i0 = (grid[p0] * w0 + grid[p1] * w1 + grid[p2] * w2 + grid[p3] * w3) >> 17
+        i1 = (grid[p0 + 1] * w0 + grid[p1 + 1] * w1 + grid[p2 + 1] * w2 + grid[p3 + 1] * w3) >> 17
+        i2 = (grid[p0 + 2] * w0 + grid[p1 + 2] * w1 + grid[p2 + 2] * w2 + grid[p3 + 2] * w3) >> 17
+        return (
+            t0[0 if i0 < 0 else (1023 if i0 > 1023 else i0)],
+            t1[0 if i1 < 0 else (1023 if i1 > 1023 else i1)],
+            t2[0 if i2 < 0 else (1023 if i2 > 1023 else i2)],
+        )
 
 
 def mft2_output_curve(samples):
@@ -232,9 +240,6 @@ def mft2_output_curve(samples):
     count = len(samples)
     if not 2 <= count <= 4096:
         raise ValueError("ICC LUT output curve exceeds native bounds")
-    # icm32 uses Q20 stepping, rounded Q15 positions, and signed
-    # interpolation with a 0x3fff bias. Unlike the RGB8 input path,
-    # the output path does not halve the sample delta.
     step = ((count - 1) << 20) // 1023
     result = []
     for code in range(1024):
@@ -245,30 +250,6 @@ def mft2_output_curve(samples):
             value += ((samples[i + 1] - value) * f + 16383) >> 15
         result.append(value)
     return tuple(result)
-
-
-def mft2_bridge_curves(tag):
-    """Generate the reviewed two-point unity bridge curves from profile data.
-
-    The CLUT is not generated here. This is used for reference analysis,
-    not to enable forward LUT profiles in the wallpaper decoder.
-    """
-    source, _, target = read_mft2_tables(tag, 3, 2, 2, 2)
-    if source != (0, 65535) * 3 or target != (0, 65535) * 3:
-        raise ValueError("Expected full-range unity bridge curves")
-    return (tuple(v for i in range(0, 6, 2)
-                  for v in sampled_input_curve(source[i:i + 2])),
-            tuple(v for i in range(0, 6, 2)
-                  for v in mft2_output_curve(target[i:i + 2])))
-
-
-def mft2_unity_curve(count, scale):
-    """Compatibility entry for the measured two-point curve identities."""
-    if (count, scale) == (256, 65534):
-        return sampled_input_curve((0, 65535))
-    if (count, scale) == (1024, 65535):
-        return mft2_output_curve((0, 65535))
-    raise ValueError("Unreviewed mft2 unity-curve dimensions")
 
 
 # Standard sRGB target: the three XYZ colorants in signed 16.16 units.
@@ -436,17 +417,61 @@ def _matrix_stage(rgb, matrix, identity):
 
 @lru_cache(maxsize=4)
 def build_matrix_grid(source, target):
-    """Generate the staged 32-cube from signed ICC 16.16 colorants."""
+    """Generate the staged 32-cube from signed ICC 16.16 colorants (inlined fast path)."""
     _checked_matrix(source)
     _inverse_parts(source)
     first = _checked_stage(tuple(tuple(_round_signed_ratio(v * 16368, 2 * 65536)
                                        for v in row) for row in source))
     second = _destination_stage(target)
-    axis = tuple((i << 11) | (i << 6) | (i << 1) | (i >> 4) for i in range(32))
-    identity = _identity_curve()
-    return tuple(v for r in axis for g in axis for b in axis
-                 for v in _matrix_stage(_matrix_stage((r, g, b), first, identity),
-                                        second, identity))
+    axis_q = tuple((((v - (v >> 8)) * 257 >> 8) + 2) >> 2
+                   for v in ((i << 11) | (i << 6) | (i << 1) | (i >> 4) for i in range(32)))
+    ident = _identity_curve()
+    ident_pad = ident + (ident[-1],)
+    (a0, c0, d0), (a1, c1, d1), (a2, c2, d2) = first
+    (sa0, sc0, sd0), (sa1, sc1, sd1), (sa2, sc2, sd2) = second
+    r_terms = [(r * a0 + 511, r * a1 + 511, r * a2 + 511) for r in axis_q]
+    g_terms = [(g * c0, g * c1, g * c2) for g in axis_q]
+    b_terms = [(b * d0, b * d1, b * d2) for b in axis_q]
+    cube = [0] * 98304
+    out_i = 0
+    for r0, r1, r2 in r_terms:
+        for g0, g1, g2 in g_terms:
+            rg0 = r0 + g0; rg1 = r1 + g1; rg2 = r2 + g2
+            for b0, b1, b2 in b_terms:
+                x0 = (rg0 + b0) >> 10
+                x0 = 0 if x0 < 0 else (261888 if x0 > 261888 else x0)
+                idx = x0 >> 8; fr = x0 & 255
+                m0 = (ident[idx] * (256 - fr) + ident_pad[idx + 1] * fr) >> 8
+                m0 = (((m0 - (m0 >> 8)) * 257 >> 8) + 2) >> 2
+
+                x1 = (rg1 + b1) >> 10
+                x1 = 0 if x1 < 0 else (261888 if x1 > 261888 else x1)
+                idx = x1 >> 8; fr = x1 & 255
+                m1 = (ident[idx] * (256 - fr) + ident_pad[idx + 1] * fr) >> 8
+                m1 = (((m1 - (m1 >> 8)) * 257 >> 8) + 2) >> 2
+
+                x2 = (rg2 + b2) >> 10
+                x2 = 0 if x2 < 0 else (261888 if x2 > 261888 else x2)
+                idx = x2 >> 8; fr = x2 & 255
+                m2 = (ident[idx] * (256 - fr) + ident_pad[idx + 1] * fr) >> 8
+                m2 = (((m2 - (m2 >> 8)) * 257 >> 8) + 2) >> 2
+
+                y0 = (m0 * sa0 + m1 * sc0 + m2 * sd0 + 511) >> 10
+                y0 = 0 if y0 < 0 else (261888 if y0 > 261888 else y0)
+                idx = y0 >> 8; fr = y0 & 255
+                cube[out_i] = (ident[idx] * (256 - fr) + ident_pad[idx + 1] * fr) >> 8
+
+                y1 = (m0 * sa1 + m1 * sc1 + m2 * sd1 + 511) >> 10
+                y1 = 0 if y1 < 0 else (261888 if y1 > 261888 else y1)
+                idx = y1 >> 8; fr = y1 & 255
+                cube[out_i + 1] = (ident[idx] * (256 - fr) + ident_pad[idx + 1] * fr) >> 8
+
+                y2 = (m0 * sa2 + m1 * sc2 + m2 * sd2 + 511) >> 10
+                y2 = 0 if y2 < 0 else (261888 if y2 > 261888 else y2)
+                idx = y2 >> 8; fr = y2 & 255
+                cube[out_i + 2] = (ident[idx] * (256 - fr) + ident_pad[idx + 1] * fr) >> 8
+                out_i += 3
+    return tuple(cube)
 
 
 @lru_cache(maxsize=1)
@@ -653,80 +678,123 @@ def _build_rgb_clut_grid(grid_dims, clut, out_curves_1024, *, precision=2):
     is_pow2 = g0 == g1 == g2 and (g0 & (g0 - 1)) == 0
     k = (g0 - 1).bit_length() if is_pow2 else 0
     axis = tuple((i << 11) | (i << 6) | (i << 1) | (i >> 4) for i in range(32))
+    # Precompute the 32 input positions per channel once (instead of 32,768 times).
+    p_axis = []
+    for ch in range(3):
+        sc = scaled_in[ch]
+        vals = []
+        for v16 in axis:
+            d = v16 - (v16 >> 8)
+            idx, frac = d >> 8, d & 0xFF
+            vals.append(((sc[idx] * (256 - frac) + sc[idx + 1] * frac) >> 8) & 0xFFFF)
+        p_axis.append(tuple(vals))
     second = _destination_stage(SRGB_COLORANTS)
-    identity = _identity_curve()
-    cube = []
-    for r16 in axis:
-        for g16 in axis:
-            for b16 in axis:
-                p = []
-                for ch, v16 in enumerate((r16, g16, b16)):
-                    d = v16 - (v16 >> 8)
-                    idx, frac = d >> 8, d & 0xFF
-                    v0, v1 = scaled_in[ch][idx], scaled_in[ch][idx + 1]
-                    p.append(((v0 * (256 - frac) + v1 * frac) >> 8) & 0xFFFF)
+    (sa0, sc0, sd0), (sa1, sc1, sd1), (sa2, sc2, sd2) = second
+    ident = _identity_curve()
+    ident_pad = ident + (ident[-1],)
+    ot0, ot1, ot2 = (c + (c[-1],) for c in out_curves_1024)
+    cube = [0] * 98304
+    out_i = 0
+    if is_pow2:
+        shift = 16 - k
+        w_scale = 1 << shift
+        f_mask = w_scale - 1
+        idx_mask = (g0 - 1) << shift
+        shr_extra = shift - 10
+        s_r = 1 << (2 * k); s_g = 1 << k; s_b = 1
+        r_info = [(((pv & idx_mask) >> shift) << (2 * k), pv & f_mask, s_r if pv < idx_mask else 0) for pv in p_axis[0]]
+        g_info = [(((pv & idx_mask) >> shift) << k, pv & f_mask, s_g if pv < idx_mask else 0) for pv in p_axis[1]]
+        b_info = [((pv & idx_mask) >> shift, pv & f_mask, s_b if pv < idx_mask else 0) for pv in p_axis[2]]
+    else:
+        w_scale = 65536
+        shr_extra = 6
+        str0, str1, str2 = g1 * g2 * 3, g2 * 3, 3
+        r_info = [(q >> 16, q & 0xFFFF, str0 if (q >> 16) < g0 - 1 else 0) for q in (pv * g0 for pv in p_axis[0])]
+        g_info = [(q >> 16, q & 0xFFFF, str1 if (q >> 16) < g1 - 1 else 0) for q in (pv * g1 for pv in p_axis[1])]
+        b_info = [(q >> 16, q & 0xFFFF, str2 if (q >> 16) < g2 - 1 else 0) for q in (pv * g2 for pv in p_axis[2])]
+
+    for rb, fr, sr in r_info:
+        for gb, fg, sg in g_info:
+            base_rg = (rb | gb) if is_pow2 else ((rb * g1 + gb) * g2)
+            for bb, fb, sb in b_info:
                 if is_pow2:
-                    shift = 16 - k
-                    w_scale = 1 << shift
-                    f_mask = w_scale - 1
-                    idx_mask = (g0 - 1) << shift
-                    base = (
-                        (((p[0] & idx_mask) >> shift) << (2 * k))
-                        | (((p[1] & idx_mask) >> shift) << k)
-                        | ((p[2] & idx_mask) >> shift)
-                    ) * 3
-                    f = (p[0] & f_mask, p[1] & f_mask, p[2] & f_mask)
-                    c_hi, c_mid = (0, 1) if f[0] >= f[1] else (1, 0)
-                    c_lo = 2
-                    if f[c_mid] < f[2]:
-                        c_lo = c_mid
-                        if f[c_hi] < f[2]:
-                            c_mid, c_hi = c_hi, 2
+                    base = (base_rg | bb) * 3
+                    if fr >= fg:
+                        if fg >= fb:
+                            f_hi, f_mid, f_lo, s0, s1, s2 = fr, fg, fb, sr, sr | sg, sr | sg | sb
+                        elif fr >= fb:
+                            f_hi, f_mid, f_lo, s0, s1, s2 = fr, fb, fg, sr, sr | sb, sr | sb | sg
                         else:
-                            c_mid = 2
-                    s0 = (1 << ((2 - c_hi) * k)) if p[c_hi] < idx_mask else 0
-                    s1 = s0 | ((1 << ((2 - c_mid) * k)) if p[c_mid] < idx_mask else 0)
-                    s2 = s1 | ((1 << ((2 - c_lo) * k)) if p[c_lo] < idx_mask else 0)
-                    w0, w1, w2, w3 = w_scale - f[c_hi], f[c_hi] - f[c_mid], f[c_mid] - f[c_lo], f[c_lo]
-                    n0, n1, n2, n3 = base, base + s0 * 3, base + s1 * 3, base + s2 * 3
-                    shr_extra = shift - 10
-                else:
-                    w_scale = 65536
-                    q0, q1, q2 = p[0] * g0, p[1] * g1, p[2] * g2
-                    idx3 = (q0 >> 16, q1 >> 16, q2 >> 16)
-                    f = (q0 & 0xFFFF, q1 & 0xFFFF, q2 & 0xFFFF)
-                    base = ((idx3[0] * g1 + idx3[1]) * g2 + idx3[2]) * 3
-                    strides = (g1 * g2 * 3, g2 * 3, 3)
-                    c_hi, c_mid = (0, 1) if f[0] >= f[1] else (1, 0)
-                    c_lo = 2
-                    if f[c_mid] < f[2]:
-                        c_lo = c_mid
-                        if f[c_hi] < f[2]:
-                            c_mid, c_hi = c_hi, 2
-                        else:
-                            c_mid = 2
-                    off0 = strides[c_hi] if idx3[c_hi] < grid_dims[c_hi] - 1 else 0
-                    off1 = off0 + (strides[c_mid] if idx3[c_mid] < grid_dims[c_mid] - 1 else 0)
-                    off2 = off1 + (strides[c_lo] if idx3[c_lo] < grid_dims[c_lo] - 1 else 0)
-                    w0, w1, w2, w3 = w_scale - f[c_hi], f[c_hi] - f[c_mid], f[c_mid] - f[c_lo], f[c_lo]
-                    n0, n1, n2, n3 = base, base + off0, base + off1, base + off2
-                    shr_extra = 6
-                pcs = []
-                for oc in range(3):
-                    acc = (clut[n0 + oc] * w0 + clut[n1 + oc] * w1
-                           + clut[n2 + oc] * w2 + clut[n3 + oc] * w3) & 0xFFFFFFFF
-                    if precision == 2:
-                        x = (acc + (acc >> 16)) & 0xFFFFFFFF
-                        x = (x - (x >> 10)) & 0xFFFFFFFF
-                        pos = x >> shr_extra
+                            f_hi, f_mid, f_lo, s0, s1, s2 = fb, fr, fg, sb, sb | sr, sb | sr | sg
                     else:
-                        x = (acc + (acc >> 8) + (acc >> 16)) & 0xFFFFFFFF
-                        x = (x - (x >> 10)) & 0xFFFFFFFF
-                        pos = (x << (8 - shr_extra)) if shr_extra <= 8 else (x >> (shr_extra - 8))
-                    oi, of = pos >> 16, pos & 0xFFFF
-                    ot = out_curves_1024[oc]
-                    pcs.append(((ot[oi] * (65536 - of) + ot[min(oi + 1, 1023)] * of) >> 16) & 0xFFFF)
-                cube.extend(_matrix_stage(pcs, second, identity))
+                        if fr >= fb:
+                            f_hi, f_mid, f_lo, s0, s1, s2 = fg, fr, fb, sg, sg | sr, sg | sr | sb
+                        elif fg >= fb:
+                            f_hi, f_mid, f_lo, s0, s1, s2 = fg, fb, fr, sg, sg | sb, sg | sb | sr
+                        else:
+                            f_hi, f_mid, f_lo, s0, s1, s2 = fb, fg, fr, sb, sb | sg, sb | sg | sr
+                    n0 = base; n1 = base + s0 * 3; n2 = base + s1 * 3; n3 = base + s2 * 3
+                else:
+                    base = (base_rg + bb) * 3
+                    if fr >= fg:
+                        if fg >= fb:
+                            f_hi, f_mid, f_lo, o0, o1, o2 = fr, fg, fb, sr, sr + sg, sr + sg + sb
+                        elif fr >= fb:
+                            f_hi, f_mid, f_lo, o0, o1, o2 = fr, fb, fg, sr, sr + sb, sr + sb + sg
+                        else:
+                            f_hi, f_mid, f_lo, o0, o1, o2 = fb, fr, fg, sb, sb + sr, sb + sr + sg
+                    else:
+                        if fr >= fb:
+                            f_hi, f_mid, f_lo, o0, o1, o2 = fg, fr, fb, sg, sg + sr, sg + sr + sb
+                        elif fg >= fb:
+                            f_hi, f_mid, f_lo, o0, o1, o2 = fg, fb, fr, sg, sg + sb, sg + sb + sr
+                        else:
+                            f_hi, f_mid, f_lo, o0, o1, o2 = fb, fg, fr, sb, sb + sg, sb + sg + sr
+                    n0 = base; n1 = base + o0; n2 = base + o1; n3 = base + o2
+                w0 = w_scale - f_hi; w1 = f_hi - f_mid; w2 = f_mid - f_lo; w3 = f_lo
+                if precision == 2:
+                    acc0 = (clut[n0] * w0 + clut[n1] * w1 + clut[n2] * w2 + clut[n3] * w3) & 0xFFFFFFFF
+                    x0 = (acc0 + (acc0 >> 16)) & 0xFFFFFFFF; pos0 = ((x0 - (x0 >> 10)) & 0xFFFFFFFF) >> shr_extra
+                    acc1 = (clut[n0 + 1] * w0 + clut[n1 + 1] * w1 + clut[n2 + 1] * w2 + clut[n3 + 1] * w3) & 0xFFFFFFFF
+                    x1 = (acc1 + (acc1 >> 16)) & 0xFFFFFFFF; pos1 = ((x1 - (x1 >> 10)) & 0xFFFFFFFF) >> shr_extra
+                    acc2 = (clut[n0 + 2] * w0 + clut[n1 + 2] * w1 + clut[n2 + 2] * w2 + clut[n3 + 2] * w3) & 0xFFFFFFFF
+                    x2 = (acc2 + (acc2 >> 16)) & 0xFFFFFFFF; pos2 = ((x2 - (x2 >> 10)) & 0xFFFFFFFF) >> shr_extra
+                else:
+                    sh = 8 - shr_extra
+                    acc0 = (clut[n0] * w0 + clut[n1] * w1 + clut[n2] * w2 + clut[n3] * w3) & 0xFFFFFFFF
+                    x0 = (acc0 + (acc0 >> 8) + (acc0 >> 16)) & 0xFFFFFFFF; x0 = (x0 - (x0 >> 10)) & 0xFFFFFFFF
+                    pos0 = (x0 << sh) if sh >= 0 else (x0 >> -sh)
+                    acc1 = (clut[n0 + 1] * w0 + clut[n1 + 1] * w1 + clut[n2 + 1] * w2 + clut[n3 + 1] * w3) & 0xFFFFFFFF
+                    x1 = (acc1 + (acc1 >> 8) + (acc1 >> 16)) & 0xFFFFFFFF; x1 = (x1 - (x1 >> 10)) & 0xFFFFFFFF
+                    pos1 = (x1 << sh) if sh >= 0 else (x1 >> -sh)
+                    acc2 = (clut[n0 + 2] * w0 + clut[n1 + 2] * w1 + clut[n2 + 2] * w2 + clut[n3 + 2] * w3) & 0xFFFFFFFF
+                    x2 = (acc2 + (acc2 >> 8) + (acc2 >> 16)) & 0xFFFFFFFF; x2 = (x2 - (x2 >> 10)) & 0xFFFFFFFF
+                    pos2 = (x2 << sh) if sh >= 0 else (x2 >> -sh)
+                oi = pos0 >> 16; of = pos0 & 0xFFFF
+                m0 = ((ot0[oi] * (65536 - of) + ot0[oi + 1] * of) >> 16) & 0xFFFF
+                m0 = (((m0 - (m0 >> 8)) * 257 >> 8) + 2) >> 2
+                oi = pos1 >> 16; of = pos1 & 0xFFFF
+                m1 = ((ot1[oi] * (65536 - of) + ot1[oi + 1] * of) >> 16) & 0xFFFF
+                m1 = (((m1 - (m1 >> 8)) * 257 >> 8) + 2) >> 2
+                oi = pos2 >> 16; of = pos2 & 0xFFFF
+                m2 = ((ot2[oi] * (65536 - of) + ot2[oi + 1] * of) >> 16) & 0xFFFF
+                m2 = (((m2 - (m2 >> 8)) * 257 >> 8) + 2) >> 2
+
+                y0 = (m0 * sa0 + m1 * sc0 + m2 * sd0 + 511) >> 10
+                y0 = 0 if y0 < 0 else (261888 if y0 > 261888 else y0)
+                idx = y0 >> 8; fr2 = y0 & 255
+                cube[out_i] = (ident[idx] * (256 - fr2) + ident_pad[idx + 1] * fr2) >> 8
+
+                y1 = (m0 * sa1 + m1 * sc1 + m2 * sd1 + 511) >> 10
+                y1 = 0 if y1 < 0 else (261888 if y1 > 261888 else y1)
+                idx = y1 >> 8; fr2 = y1 & 255
+                cube[out_i + 1] = (ident[idx] * (256 - fr2) + ident_pad[idx + 1] * fr2) >> 8
+
+                y2 = (m0 * sa2 + m1 * sc2 + m2 * sd2 + 511) >> 10
+                y2 = 0 if y2 < 0 else (261888 if y2 > 261888 else y2)
+                idx = y2 >> 8; fr2 = y2 & 255
+                cube[out_i + 2] = (ident[idx] * (256 - fr2) + ident_pad[idx + 1] * fr2) >> 8
+                out_i += 3
     return tuple(cube)
 
 
@@ -933,148 +1001,3 @@ def transform_for_profile(profile):
     if len(profile) <= 1024 * 1024:
         return generated_transform(profile)
     return None
-
-
-def checked_payload(entry, length, digest):
-    if (entry["status"] != "ok" or entry["length"] != length or entry["sha256"] != digest
-            or ("base64" in entry) == ("gzip_base64" in entry)):
-        raise ValueError("Unexpected native ICC payload identity")
-    if type(length) is not int or not 0 < length <= MAX_LINK_SIZE:
-        raise ValueError("Invalid native ICC payload length")
-    if "base64" in entry:
-        if len(entry["base64"]) != 4 * ((length + 2) // 3):
-            raise ValueError("Unexpected native ICC encoding length")
-        data = base64.b64decode(entry["base64"], validate=True)
-    else:
-        if len(entry["gzip_base64"]) > 4 * ((length + 65536 + 2) // 3):
-            raise ValueError("Oversized compressed ICC payload")
-        compressed = base64.b64decode(entry["gzip_base64"], validate=True)
-        with gzip.GzipFile(fileobj=BytesIO(compressed)) as stream:
-            data = stream.read(length + 1)
-    if len(data) != length or sha(data) != digest:
-        raise ValueError("Native ICC payload SHA-256 mismatch")
-    return data
-
-
-def digest_bytes(value):
-    if (not isinstance(value, str) or len(value) != 64
-            or any(c not in "0123456789ABCDEF" for c in value)):
-        raise ValueError("Expected a canonical SHA-256 identity")
-    return bytes.fromhex(value)
-
-
-def verify_full_rgb8(replay, full):
-    """Verify the actual scalar runtime, once at explicit local import."""
-    if (full["status"], full["color_count"], full["order"]) != ("ok", 1 << 24, "ascending-rgb24"):
-        raise ValueError("Missing full native RGB8 measurement")
-    expected = digest_bytes(full["sha256"])
-    slices = full["red_slice_sha256"]
-    if not isinstance(slices, list) or len(slices) != 256:
-        raise ValueError("Missing native red-slice hashes")
-    expected_slices = tuple(map(digest_bytes, slices))
-    overall = hashlib.sha256()
-    convert = replay.convert
-    for red in range(256):
-        output = bytes(channel for green in range(256) for blue in range(256)
-                       for channel in convert(red, green, blue))
-        if hashlib.sha256(output).digest() != expected_slices[red]:
-            raise ValueError(f"Native RGB8 replay differs at red slice {red}")
-        overall.update(output)
-    if overall.digest() != expected:
-        raise ValueError("Native full RGB8 output hash differs")
-    return expected
-
-
-def extract_full_bundle(report_path, selected=()):
-    with report_path.open("rb") as stream:
-        raw = stream.read(FULL_REPORT_LIMIT + 1)
-    if len(raw) > FULL_REPORT_LIMIT:
-        raise ValueError("Oversized full-domain ICC report")
-    report = json.loads(raw.decode("utf-8-sig"))
-    if (report["schema_version"], report["windows_build"], report["target_sha256"],
-            report["flags"], report["calibration_count"], report["mixed_count"]) != (
-            2, "26300.9974", TARGET_SHA, 3, 1024, 4096):
-        raise ValueError("Unexpected full-domain ICC reference identity")
-    controls = {name: source for name, source, _ in PROFILES}
-    sources = report["sources"]
-    if (not len(controls) <= len(sources) <= FULL_MAX_PROFILES
-            or any(sources.get(name) != digest for name, digest in controls.items())
-            or set(sources) != set(report["results"])
-            or len(set(sources.values())) != len(sources)):
-        raise ValueError("Unexpected full-domain ICC source set")
-    for name, digest in sources.items():
-        digest_bytes(digest)
-        if name not in controls and name != "custom-" + digest:
-            raise ValueError("Unexpected custom ICC identity")
-    chosen = set(selected) if selected else set(sources.values())
-    if not chosen or not chosen <= set(sources.values()):
-        raise ValueError("Requested ICC source is absent from the report")
-    colors = checked_payload(report["input_rgb"], 5120 * 3, INPUT_SHA)
-    # Always reproduce the established controls, even if the owner imports
-    # only one additional profile. The report itself remains local.
-    for name, expected in WIC_SHA.items():
-        checked_payload(report["results"][name]["wic"], len(colors), expected)
-    entries = []
-    for name, digest in sorted(sources.items(), key=lambda item: item[1]):
-        if digest not in chosen:
-            continue
-        item = report["results"][name]
-        entry = item["intents"]["1"]
-        if entry["status"] != "ok":
-            raise ValueError("Native relative-colorimetric transform failed: " + name)
-        link_entry = entry["link_profile"]
-        digest_bytes(link_entry["sha256"])
-        link = checked_payload(link_entry, link_entry["length"], link_entry["sha256"])
-        tables = read_rgb8_tables(link, full_domain=True)
-        replay = Rgb8Replay(tables)
-        wic = item["wic"]
-        digest_bytes(wic["sha256"])
-        reference = checked_payload(wic, len(colors), wic["sha256"])
-        if b"".join(bytes(replay.convert(*colors[i:i+3])) for i in range(0, len(colors), 3)) != reference:
-            raise ValueError("Scalar replay differs from the calibration and mixed samples: " + name)
-        native_digest = verify_full_rgb8(replay, item["full_rgb8"])
-        packed = struct.pack(f">{TABLE_WORDS}H", *tables[0], *tables[1], *tables[2])
-        entries.append(digest_bytes(digest) + native_digest + packed)
-    data = FULL_MAGIC + bytes.fromhex(TARGET_SHA) + bytes((len(entries),)) + b"".join(entries)
-    return data + hashlib.sha256(data).digest()
-
-
-def import_full_report(report_path, selected=()):
-    if os.geteuid() == 0:
-        raise ValueError("Import ICC replay data as the desktop user")
-    data = extract_full_bundle(report_path, selected)
-    path = full_bundle_path()
-    check_location(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    existing = read_full_bundle(path)
-    if existing is not None:
-        if existing != data:
-            raise ValueError("Different full-domain bundle already installed; remove it explicitly first")
-        return path
-    with tempfile.NamedTemporaryFile(prefix=".wm-icc-", dir=path.parent) as temp:
-        temp.write(data)
-        temp.flush()
-        os.fsync(temp.fileno())
-        try:
-            os.link(temp.name, path)
-        except FileExistsError:
-            if read_full_bundle(path) != data:
-                raise ValueError("Full-domain ICC bundle changed during import")
-    return path
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--import-full-report", type=Path, required=True)
-    parser.add_argument("--profile-sha256", action="append", default=[],
-                        help="Select exact source identities from the full-domain report")
-    args = parser.parse_args()
-    try:
-        path = import_full_report(args.import_full_report, args.profile_sha256)
-    except (OSError, ValueError, KeyError, TypeError, struct.error) as error:
-        parser.exit(1, f"ICC replay import: {error}\n")
-    print(f"Imported verified local RGB8 replay: {path}")
-
-
-if __name__ == "__main__":
-    main()

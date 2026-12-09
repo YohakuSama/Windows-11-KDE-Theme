@@ -124,8 +124,13 @@ def rgb(value):
     return "#" + "".join(f"{x:02X}" for x in channels[:3])
 
 
+_F32_STRUCT = struct.Struct("<f")
+_F32_PACK = _F32_STRUCT.pack
+_F32_UNPACK = _F32_STRUCT.unpack
+
+
 def _f32(value):
-    return struct.unpack("<f", struct.pack("<f", value))[0]
+    return _F32_UNPACK(_F32_PACK(value))[0]
 
 
 _F32_EPS = struct.unpack("<f", struct.pack("<I", 0x34800000))[0]
@@ -410,112 +415,6 @@ def derive_manual_palette(selection):
     return derive_custom_palette(color)
 
 
-def compare_manual_palette_reports(paths):
-    """Compare original manual inputs with verified target-build observations.
-
-    Merge partial batches, keep skipped colors unobserved, and retain
-    the operator-confirmed input separately from the measured output.
-    Never publish palettes or change desktop configuration here.
-    """
-    roles = (*PRESET_SHADE_ROLES[:3], "Accent", *PRESET_SHADE_ROLES[3:])
-    requested, observed, identities = {}, {}, []
-
-    def color_list(values):
-        if (not isinstance(values, list)
-                or any(not isinstance(value, str) or not COLOR.fullmatch(value)
-                       for value in values)):
-            raise ValueError("Invalid manual palette color list")
-        colors = [value.upper() for value in values]
-        if len(set(colors)) != len(colors):
-            raise ValueError("Duplicate manual palette color")
-        return colors
-
-    for path in paths:
-        with Path(path).open("rb") as stream:
-            raw = stream.read(8 * 1024 * 1024 + 1)
-        if len(raw) > 8 * 1024 * 1024:
-            raise ValueError("Oversized manual palette report")
-        report = json.loads(raw.decode("utf-8-sig"))
-        if (type(report["schema_version"]) is not int or report["schema_version"] != 1
-                or report["windows_build"] != "26300.9974"
-                or report["probe_set"] != "ManualPaletteBatch"
-                or type(report["completed"]) is not bool):
-            raise ValueError("Unexpected manual palette report identity")
-        targets = color_list(report["requested_colors"])
-        skipped = set(color_list(report["skipped_colors"]))
-        if not targets or not skipped.issubset(targets) or not isinstance(report["samples"], list):
-            raise ValueError("Invalid manual palette batch coverage")
-        requested.update(dict.fromkeys(targets))
-        seen = set()
-        for sample in report["samples"]:
-            selection = color_list([sample["requested_color"]])[0]
-            kind = "preset" if selection in PRESET_SHADES else "custom"
-            capture = sample["capture"]
-            if (selection not in targets or selection in seen or selection in skipped
-                    or sample["input_kind"] != kind
-                    or sample["input_confirmed_by_operator"] is not True
-                    or capture["schema_version"] != 5
-                    or capture["windows_build"] != report["windows_build"]
-                    or capture["accent_mode_argument"] != "Manual"
-                    or capture["accent_mode_registry"] != "Manual"
-                    or capture["accent_mode_registry_conflict"] is not False
-                    or color_list([capture["manual_color_argument"]])[0] != selection):
-                raise ValueError("Inconsistent manual palette sample identity")
-            appearance = capture["appearance"]
-            registry = appearance["registry"]
-            modes = (registry["control_panel_auto_colorization_raw"],
-                     registry["themes_history_auto_color_raw"])
-            if not any(type(value) is int and value == 0 for value in modes) or any(
-                    value is not None and (type(value) is not int or value != 0)
-                    for value in modes):
-                raise ValueError("Manual palette registry mode is not verified")
-            palette_hex = registry["accent_palette_hex"]
-            if (registry["accent_palette_length_bytes"] != 32
-                    or not isinstance(palette_hex, str)
-                    or not re.fullmatch(r"[0-9a-fA-F]{64}", palette_hex)):
-                raise ValueError("Invalid manual palette registry data")
-            ramp = {}
-            for index, role in enumerate(roles):
-                value = appearance["colors_argb"][role]
-                if (not isinstance(value, str) or not re.fullmatch(r"#FF[0-9a-fA-F]{6}", value)
-                        or value[3:].upper() != palette_hex[index * 8:index * 8 + 6].upper()):
-                    raise ValueError("Manual palette UISettings/registry disagreement")
-                ramp[role] = "#" + value[3:].upper()
-            base_argb = "#FF" + ramp["Accent"][1:]
-            if (capture["accent_observed_from_ui_settings"].upper() != base_argb
-                    or capture["manual_color_observed_from_ui_settings"].upper() != base_argb
-                    or capture["manual_color_matches_observed"] is not (ramp["Accent"] == selection)
-                    or (kind == "preset" and ramp["Accent"] != selection)):
-                raise ValueError("Inconsistent observed manual accent")
-            if selection in observed and observed[selection] != ramp:
-                raise ValueError("Conflicting manual palette observations for " + selection)
-            observed[selection] = ramp
-            seen.add(selection)
-        if report["completed"] and seen != set(targets):
-            raise ValueError("Incomplete manual palette report marked complete")
-        identities.append(hashlib.sha256(raw).hexdigest())
-
-    rows = {}
-    for selection, ramp in observed.items():
-        candidate = derive_manual_palette(selection)
-        differences = {role: {"observed": ramp[role], "candidate": candidate[role]}
-                       for role in roles if candidate[role] != ramp[role]}
-        rows[selection] = {
-            "input_kind": "preset" if selection in PRESET_SHADES else "custom",
-            "input_confirmed_by_operator": True,
-            "observed": ramp, "candidate": candidate, "differences": differences,
-        }
-    return {
-        "windows_build": "26300.9974", "report_sha256": identities,
-        "requested_count": len(requested), "observed_count": len(rows),
-        "matched_count": sum(not row["differences"] for row in rows.values()),
-        "mismatched_count": sum(bool(row["differences"]) for row in rows.values()),
-        "remaining_requested_colors": [color for color in requested if color not in rows],
-        "presets_not_observed_in_these_reports": sorted(set(PRESET_SHADES) - rows.keys()),
-        "samples": rows,
-    }
-
-
 def derive_wallpaper_alpha(range_sum, pixel_count):
     """Candidate colorization strength for already-preprocessed analysis pixels.
 
@@ -551,10 +450,8 @@ def _wallpaper_axis_samples(source, target):
 def _prepare_wallpaper_bitmap(pixels, width, height, channels, transform=None):
     """Resample packed RGB, premultiplied RGBa or ICC-tagged RGB/Gray.
 
-    With an ICC transform, convert contributing straight RGB or Gray
-    samples before premultiplying and interpolating. Without a transform,
-    four-channel input must already be premultiplied. Gray and GrayAlpha
-    input always requires a single-channel ICC transform.
+    Bit-exact integer pixel-center bilinear interpolation with specialized
+    closure-free fast loops for opaque RGB, premultiplied RGBa, and ICC paths.
     """
     if (any(type(n) is not int or n <= 0 for n in (width, height))
             or channels not in (1, 2, 3, 4)
@@ -564,62 +461,111 @@ def _prepare_wallpaper_bitmap(pixels, width, height, channels, transform=None):
     has_alpha = channels in (2, 4)
     color_channels = channels - int(has_alpha)
     w, h = min(width, WALLPAPER_ANALYSIS_LIMIT), min(height, WALLPAPER_ANALYSIS_LIMIT)
+    px = pixels
+    row_stride = width * channels
+    out = bytearray(w * h * 4)
+
+    # Fast identity path for <= 256x256 opaque RGB without transform (zero interpolation).
+    if transform is None and channels == 3 and w == width and h == height:
+        out[0::4] = px[2::3]
+        out[1::4] = px[1::3]
+        out[2::4] = px[0::3]
+        out[3::4] = b"\xff" * (w * h)
+        return w, h, bytes(out)
+
     xs = [(left * channels, right * channels, a, b)
           for left, right, a, b in _wallpaper_axis_samples(width, w)]
-    denominator = 4 * w * h
-    output = bytearray(w * h * 4)
+    ys = [(top * row_stride, bottom * row_stride, c, d)
+          for top, bottom, c, d in _wallpaper_axis_samples(height, h)]
+    denom = 4 * w * h
     offset = 0
-    for top, bottom, c, d in _wallpaper_axis_samples(height, h):
-        top *= width * channels
-        bottom *= width * channels
-        for left, right, a, b in xs:
-            weights = a * c, b * c, a * d, b * d
-            positions = top + left, top + right, bottom + left, bottom + right
 
-            # Color conversion is pointwise and precedes bilinear
-            # interpolation. Only the four contributing source taps are
-            # transformed, not the entire full-resolution image.
-            if transform is not None:
-                if has_alpha:
-                    samples = []
-                    for position, weight in zip(positions, weights):
-                        marker = pixels[position + color_channels]
-                        if weight and marker:
-                            converted = transform(*pixels[position:position + color_channels])
-                            samples.append(tuple((value * marker + 127) // 255
-                                                 for value in converted) + (marker,))
-                        else:
-                            # Hidden color is converted in the measured RGB cache,
-                            # but a zero-alpha tap contributes no premultiplied
-                            # color. Avoid needless ICC work on invisible taps.
-                            samples.append((0, 0, 0, marker))
-                else:
-                    samples = [transform(*pixels[position:position + channels]) if weight else (0, 0, 0)
-                               for position, weight in zip(positions, weights)]
+    if transform is None and channels == 3:
+        if denom == 262144:  # Standard >= 256x256 wallpaper (1 << 18)
+            for top, bottom, c, d in ys:
+                for left, right, a, b in xs:
+                    w0 = a * c; w1 = b * c; w2 = a * d; w3 = b * d
+                    p0 = top + left; p1 = top + right; p2 = bottom + left; p3 = bottom + right
+                    out[offset] = (px[p0 + 2] * w0 + px[p1 + 2] * w1 + px[p2 + 2] * w2 + px[p3 + 2] * w3) >> 18
+                    out[offset + 1] = (px[p0 + 1] * w0 + px[p1 + 1] * w1 + px[p2 + 1] * w2 + px[p3 + 1] * w3) >> 18
+                    out[offset + 2] = (px[p0] * w0 + px[p1] * w1 + px[p2] * w2 + px[p3] * w3) >> 18
+                    out[offset + 3] = 255
+                    offset += 4
+        else:
+            for top, bottom, c, d in ys:
+                for left, right, a, b in xs:
+                    w0 = a * c; w1 = b * c; w2 = a * d; w3 = b * d
+                    p0 = top + left; p1 = top + right; p2 = bottom + left; p3 = bottom + right
+                    out[offset] = (px[p0 + 2] * w0 + px[p1 + 2] * w1 + px[p2 + 2] * w2 + px[p3 + 2] * w3) // denom
+                    out[offset + 1] = (px[p0 + 1] * w0 + px[p1 + 1] * w1 + px[p2 + 1] * w2 + px[p3 + 1] * w3) // denom
+                    out[offset + 2] = (px[p0] * w0 + px[p1] * w1 + px[p2] * w2 + px[p3] * w3) // denom
+                    out[offset + 3] = 255
+                    offset += 4
+        return w, h, bytes(out)
 
-                def interpolate(channel):
-                    return sum(sample[channel] * weight
-                               for sample, weight in zip(samples, weights)) // denominator
-            else:
-                def interpolate(channel):
-                    return sum(pixels[position + channel] * weight
-                               for position, weight in zip(positions, weights)) // denominator
+    if transform is None:
+        # Premultiplied RGBA (channels == 4), Q16 reciprocal un-premultiplication.
+        for top, bottom, c, d in ys:
+            for left, right, a, b in xs:
+                w0 = a * c; w1 = b * c; w2 = a * d; w3 = b * d
+                p0 = top + left; p1 = top + right; p2 = bottom + left; p3 = bottom + right
+                alpha = (px[p0 + 3] * w0 + px[p1 + 3] * w1 + px[p2 + 3] * w2 + px[p3 + 3] * w3) // denom
+                if alpha:
+                    rec = (255 << 16) // alpha
+                    r = ((px[p0] * w0 + px[p1] * w1 + px[p2] * w2 + px[p3] * w3) // denom * rec) >> 16
+                    g = ((px[p0 + 1] * w0 + px[p1 + 1] * w1 + px[p2 + 1] * w2 + px[p3 + 1] * w3) // denom * rec) >> 16
+                    bv = ((px[p0 + 2] * w0 + px[p1 + 2] * w1 + px[p2 + 2] * w2 + px[p3 + 2] * w3) // denom * rec) >> 16
+                    out[offset] = 255 if bv > 255 else bv
+                    out[offset + 1] = 255 if g > 255 else g
+                    out[offset + 2] = 255 if r > 255 else r
+                out[offset + 3] = alpha
+                offset += 4
+        return w, h, bytes(out)
 
-            # Transformed samples always have RGB output, even for LA.
-            alpha = interpolate(3) if has_alpha else 255
-            if alpha:
-                # DecodeAlphaProfile matches a truncated fixed-point
-                # reciprocal, not exact integer division. Q16 matches
-                # all measured gradients and mixed-alpha RGB edges.
-                reciprocal = (255 << 16) // alpha if has_alpha else 0
-                for channel in range(3):
-                    value = interpolate(channel)
-                    if has_alpha:
-                        value = min(255, (value * reciprocal) >> 16)
-                    output[offset + 2 - channel] = value
-            output[offset + 3] = alpha
-            offset += 4
-    return w, h, bytes(output)
+    # ICC-transformed path (RGB/RGBA/Gray/GrayAlpha): transform only contributing taps.
+    if has_alpha:
+        for top, bottom, c, d in ys:
+            for left, right, a, b in xs:
+                w0 = a * c; w1 = b * c; w2 = a * d; w3 = b * d
+                p0 = top + left; p1 = top + right; p2 = bottom + left; p3 = bottom + right
+                m0 = px[p0 + color_channels]; m1 = px[p1 + color_channels]
+                m2 = px[p2 + color_channels]; m3 = px[p3 + color_channels]
+                alpha = (m0 * w0 + m1 * w1 + m2 * w2 + m3 * w3) // denom
+                if alpha:
+                    r_acc = g_acc = b_acc = 0
+                    for pos, wt, mk in ((p0, w0, m0), (p1, w1, m1), (p2, w2, m2), (p3, w3, m3)):
+                        if wt and mk:
+                            cr, cg, cb = transform(px[pos]) if color_channels == 1 else transform(px[pos], px[pos + 1], px[pos + 2])
+                            r_acc += ((cr * mk + 127) // 255) * wt
+                            g_acc += ((cg * mk + 127) // 255) * wt
+                            b_acc += ((cb * mk + 127) // 255) * wt
+                    rec = (255 << 16) // alpha
+                    rv = ((r_acc // denom) * rec) >> 16
+                    gv = ((g_acc // denom) * rec) >> 16
+                    bv = ((b_acc // denom) * rec) >> 16
+                    out[offset] = 255 if bv > 255 else bv
+                    out[offset + 1] = 255 if gv > 255 else gv
+                    out[offset + 2] = 255 if rv > 255 else rv
+                out[offset + 3] = alpha
+                offset += 4
+    else:
+        for top, bottom, c, d in ys:
+            for left, right, a, b in xs:
+                w0 = a * c; w1 = b * c; w2 = a * d; w3 = b * d
+                p0 = top + left; p1 = top + right; p2 = bottom + left; p3 = bottom + right
+                r_acc = g_acc = b_acc = 0
+                for pos, wt in ((p0, w0), (p1, w1), (p2, w2), (p3, w3)):
+                    if wt:
+                        cr, cg, cb = transform(px[pos]) if color_channels == 1 else transform(px[pos], px[pos + 1], px[pos + 2])
+                        r_acc += cr * wt
+                        g_acc += cg * wt
+                        b_acc += cb * wt
+                out[offset] = b_acc // denom
+                out[offset + 1] = g_acc // denom
+                out[offset + 2] = r_acc // denom
+                out[offset + 3] = 255
+                offset += 4
+    return w, h, bytes(out)
 
 
 def prepare_opaque_wallpaper_bitmap(pixels, width, height):
@@ -878,12 +824,69 @@ def _bitmap_wallpaper_statistics(width, height, bitmap):
     count = _wallpaper_analysis_count(width, height)
     if not isinstance(bitmap, bytes) or len(bitmap) != count * 4:
         raise ValueError("Expected a tightly packed 32-bit analysis bitmap")
-    # Top-down rows, B/G/R/fourth byte. The final byte is a validity
-    # check in the native loop. Measured untagged PNG buffers preserve
-    # resized alpha, but nonzero values are not additional weights.
-    pixels = (((r, g, b), marker != 0)
-              for b, g, r, marker in struct.iter_unpack("4B", bitmap))
-    return _weighted_wallpaper_statistics(pixels, count)
+    # Top-down rows, B/G/R/fourth byte. Avoid allocating 65,536 nested tuple pairs.
+    stride = max(1, count // 250)
+    range_sum = 0
+    totals = [0.0, 0.0, 0.0]
+    sums = [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]
+    all_valid = b"\x00" not in bitmap[3::4]
+    f32 = _f32
+    f01 = f32(0.01)
+    n_bytes = count * 4
+    if all_valid:
+        for off in range(0, n_bytes, 4):
+            bv = bitmap[off]; gv = bitmap[off + 1]; rv = bitmap[off + 2]
+            hi = rv if rv >= gv else gv
+            if bv > hi:
+                hi = bv
+            lo = rv if rv <= gv else gv
+            if bv < lo:
+                lo = bv
+            range_sum += hi - lo
+        for i in range(0, count, stride):
+            off = i * 4
+            r = f32(bitmap[off + 2] / 255)
+            g = f32(bitmap[off + 1] / 255)
+            b = f32(bitmap[off] / 255)
+            if r >= g and r >= b:
+                peak, group = r, 0
+            elif g >= b:
+                peak, group = g, 1
+            else:
+                peak, group = b, 2
+            distance = max(f01, f32(f32(f32(peak - g) + f32(peak - r)) + f32(peak - b)))
+            weight = f32(f32(f32(f32(r + g) + b) * distance) + f32(distance + distance))
+            totals[group] += weight
+            sg = sums[group]
+            sg[0] += f32(weight * r); sg[1] += f32(weight * g); sg[2] += f32(weight * b)
+    else:
+        for i in range(count):
+            off = i * 4
+            if not bitmap[off + 3]:
+                continue
+            bv = bitmap[off]; gv = bitmap[off + 1]; rv = bitmap[off + 2]
+            hi = rv if rv >= gv else gv
+            if bv > hi:
+                hi = bv
+            lo = rv if rv <= gv else gv
+            if bv < lo:
+                lo = bv
+            range_sum += hi - lo
+            if i % stride:
+                continue
+            r = f32(rv / 255); g = f32(gv / 255); b = f32(bv / 255)
+            if r >= g and r >= b:
+                peak, group = r, 0
+            elif g >= b:
+                peak, group = g, 1
+            else:
+                peak, group = b, 2
+            distance = max(f01, f32(f32(f32(peak - g) + f32(peak - r)) + f32(peak - b)))
+            weight = f32(f32(f32(f32(r + g) + b) * distance) + f32(distance + distance))
+            totals[group] += weight
+            sg = sums[group]
+            sg[0] += f32(weight * r); sg[1] += f32(weight * g); sg[2] += f32(weight * b)
+    return totals, sums, range_sum, count
 
 
 def derive_weighted_wallpaper_bitmaps(bitmaps):
