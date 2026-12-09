@@ -763,84 +763,172 @@ apply_mode_settings() {
     kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme "__aurorae__svg__windows-modern-${mode}-aurorae"
 }
 
+# Batch-apply KConfig INI key writes in a single Python process (replaces 30+
+# sequential kwriteconfig6/kreadconfig6 forks while preserving comments, section
+# layout, localized keys, and atomic replacement).
+kcfg_batch() {
+    python3 -I - "$CONFIG_HOME" <<'PYEOF'
+import os, sys, tempfile
+from pathlib import Path
+
+cfg_root = Path(sys.argv[1])
+ops_by_file = {}
+for raw in sys.stdin:
+    line = raw.rstrip("\n")
+    if not line:
+        continue
+    parts = line.split("\t", 4)
+    if len(parts) < 4:
+        continue
+    op, fname, group, key = parts[0], parts[1], parts[2], parts[3]
+    val = parts[4] if len(parts) > 4 else ""
+    ops_by_file.setdefault(fname, []).append((op, group, key, val))
+
+for fname, ops in ops_by_file.items():
+    path = cfg_root / fname
+    if path.is_symlink():
+        continue
+    orig = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+    lines = orig.splitlines(keepends=True)
+
+    def find_section(grp):
+        hdr = f"[{grp}]"
+        start = None
+        for idx, ln in enumerate(lines):
+            s = ln.strip()
+            if s.startswith("[") and s.endswith("]"):
+                if start is not None:
+                    return start, idx
+                if s == hdr:
+                    start = idx
+        if start is not None:
+            return start, len(lines)
+        return None, None
+
+    def get_key(s, e, k):
+        prefix = k + "="
+        for idx in range(s + 1, e):
+            if lines[idx].startswith(prefix):
+                return idx, lines[idx][len(prefix):].rstrip("\r\n")
+        return None, None
+
+    for op, grp, key, val in ops:
+        s, e = find_section(grp)
+        if op == "del_prefix":
+            if s is None:
+                continue
+            for idx in range(e - 1, s, -1):
+                ln = lines[idx]
+                if ln.startswith(key) and "=" in ln and ln.split("=", 1)[0].endswith("Enabled"):
+                    del lines[idx]
+            continue
+        if op == "if_missing":
+            if s is not None:
+                _, cur = get_key(s, e, key)
+                if cur:
+                    continue
+        elif op == "if_missing_or":
+            match_val, new_val = val.split("|", 1)
+            if s is not None:
+                _, cur = get_key(s, e, key)
+                if cur and cur != match_val:
+                    continue
+            val = new_val
+        if s is None:
+            if lines and not lines[-1].endswith("\n"):
+                lines[-1] += "\n"
+            if lines and lines[-1].strip():
+                lines.append("\n")
+            lines.append(f"[{grp}]\n")
+            lines.append(f"{key}={val}\n")
+        else:
+            idx, _ = get_key(s, e, key)
+            if idx is not None:
+                lines[idx] = f"{key}={val}\n"
+            else:
+                insert_at = e
+                while insert_at > s + 1 and not lines[insert_at - 1].strip():
+                    insert_at -= 1
+                lines.insert(insert_at, f"{key}={val}\n")
+
+    new_text = "".join(lines)
+    if new_text != orig:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(prefix=".wm-kcfg-", dir=str(path.parent))
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fp:
+                fp.write(new_text)
+            os.replace(tmp, path)
+        except Exception:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+PYEOF
+}
+
 apply_kde_core_config() {
     local mode="$1" reset_layout="$2" activate_sound="${3:-0}"
     local is_upgrade=0
     [ "$activate_sound" = "repair" ] && is_upgrade=1
 
-    kwriteconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage "org.kde.windowsmodern.dark"
-    kwriteconfig6 --file kdeglobals --group General --key font "Segoe UI,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular"
-    kwriteconfig6 --file kdeglobals --group General --key fixed "Cascadia Mono,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular"
-    kwriteconfig6 --file kdeglobals --group General --key menuFont "Segoe UI,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular"
-    kwriteconfig6 --file kdeglobals --group General --key smallestReadableFont "Segoe UI,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular"
-    kwriteconfig6 --file kdeglobals --group General --key toolBarFont "Segoe UI,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular"
-    kwriteconfig6 --file kdeglobals --group WM --key activeFont "Segoe UI,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular"
-    if [ -d "$SHARE_ROOT/icons/Windows-Modern-26H2" ] || [ -d "$DATA_HOME/icons/Windows-Modern-26H2" ]; then
-        kwriteconfig6 --file kcminputrc --group Mouse --key cursorTheme "Windows-Modern-26H2"
-        if [ "$is_upgrade" = 0 ] || [ -z "$(kreadconfig6 --file kcminputrc --group Mouse --key cursorSize 2>/dev/null || true)" ]; then
-            kwriteconfig6 --file kcminputrc --group Mouse --key cursorSize 24
-        fi
-    fi
-    local cur_popup_pos
-    cur_popup_pos="$(kreadconfig6 --file plasmanotifyrc --group Notifications --key PopupPosition 2>/dev/null || true)"
-    if [ -z "$cur_popup_pos" ] || [ "$cur_popup_pos" = "CloseToWidget" ]; then
-        kwriteconfig6 --file plasmanotifyrc --group Notifications --key PopupPosition "BottomRight"
-    fi
-    if [ -z "$(kreadconfig6 --file plasmanotifyrc --group Notifications --key ShowPopupTimeout 2>/dev/null || true)" ]; then
-        kwriteconfig6 --file plasmanotifyrc --group Notifications --key ShowPopupTimeout --type bool false
-    fi
-    if [ -z "$(kreadconfig6 --file plasmanotifyrc --group Notifications --key LowPriorityHistory 2>/dev/null || true)" ]; then
-        kwriteconfig6 --file plasmanotifyrc --group Notifications --key LowPriorityHistory --type bool true
-    fi
-
-    kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key BorderSize "None"
-    kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key BorderSizeAuto --type bool false
     local corners_target="true"
     if [ "$is_upgrade" = 1 ]; then
         local prev_corners
         prev_corners="$(kreadconfig6 --file kwinrc --group Plugins --key kwin_effect_windowsmodern_cornersEnabled 2>/dev/null || true)"
         [ "$prev_corners" = "false" ] && corners_target="false"
     fi
-    strip_corners_plugin_keys
-    kwriteconfig6 --file kwinrc --group Plugins --key kwin_effect_windowsmodern_cornersEnabled --type bool "$corners_target"
-    local cso cid sys_qt=""
+    local sys_qt=""
     if [ -n "$SCRIPTS_DIR" ] && [ -f "$SCRIPTS_DIR/distro-map.py" ]; then
         sys_qt="$(python3 -I "$SCRIPTS_DIR/distro-map.py" qt-plugin-dir --mode system 2>/dev/null || true)"
     fi
-    for cso in \
-        "$HOME/.local/lib/qt6/plugins/kwin/effects/plugins"/kwin_effect_windowsmodern_corners*.so \
-        "$HOME/.local/lib64/qt6/plugins/kwin/effects/plugins"/kwin_effect_windowsmodern_corners*.so \
-        "$HOME/.local/lib/qt-6/plugins/kwin/effects/plugins"/kwin_effect_windowsmodern_corners*.so \
-        ${sys_qt:+"$sys_qt/kwin/effects/plugins"/kwin_effect_windowsmodern_corners*.so}; do
-        [ -f "$cso" ] || continue
-        cid="$(basename "$cso" .so)"
-        kwriteconfig6 --file kwinrc --group Plugins --key "${cid}Enabled" --type bool "$corners_target"
-    done
-    kwriteconfig6 --file kwinrc --group Plugins --key minimizeallEnabled --type bool true
-    local ks
-    for ks in org.kde.windowsmodern.osd org.kde.windowsmodern.snapkeys org.kde.windowsmodern.snaplayouts; do
-        kwriteconfig6 --file kwinrc --group Plugins --key "${ks}Enabled" --type bool true
-    done
-    kwriteconfig6 --file kwinrc --group TabBox --key LayoutName "org.kde.windowsmodern.alttab"
-    kwriteconfig6 --file kwinrc --group TabBox --key MultiScreenMode "1"
+    local op_if="set"
+    [ "$is_upgrade" = 1 ] && op_if="if_missing"
 
-    if [ "$is_upgrade" = 0 ] || [ -z "$(kreadconfig6 --file plasma_workspace.notifyrc --group Event/startkde --key Action 2>/dev/null || true)" ]; then
-        kwriteconfig6 --file plasma_workspace.notifyrc --group Event/startkde --key Action "Sound"
-    fi
-    if [ "$is_upgrade" = 0 ] || [ -z "$(kreadconfig6 --file plasma_workspace.notifyrc --group Event/notification --key Action 2>/dev/null || true)" ]; then
-        kwriteconfig6 --file plasma_workspace.notifyrc --group Event/notification --key Action "Popup|Sound"
-        kwriteconfig6 --file plasma_workspace.notifyrc --group Event/notification --key Sound "message-new-instant"
-    fi
-
-    if [ "$is_upgrade" = 0 ] || [ -z "$(kreadconfig6 --file spectaclerc --group General --key useReleaseToCapture 2>/dev/null || true)" ]; then
-        kwriteconfig6 --file spectaclerc --group General --key useReleaseToCapture --type bool true
-    fi
-    if [ "$is_upgrade" = 0 ] || [ -z "$(kreadconfig6 --file spectaclerc --group General --key autoSaveImage 2>/dev/null || true)" ]; then
-        kwriteconfig6 --file spectaclerc --group General --key autoSaveImage --type bool true
-    fi
-    if [ "$is_upgrade" = 0 ] || [ -z "$(kreadconfig6 --file spectaclerc --group General --key clipboardGroup 2>/dev/null || true)" ]; then
-        kwriteconfig6 --file spectaclerc --group General --key clipboardGroup "PostScreenshotCopyImage"
-    fi
+    {
+        printf 'set\tkdeglobals\tKDE\tLookAndFeelPackage\torg.kde.windowsmodern.dark\n'
+        printf 'set\tkdeglobals\tGeneral\tfont\tSegoe UI,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular\n'
+        printf 'set\tkdeglobals\tGeneral\tfixed\tCascadia Mono,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular\n'
+        printf 'set\tkdeglobals\tGeneral\tmenuFont\tSegoe UI,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular\n'
+        printf 'set\tkdeglobals\tGeneral\tsmallestReadableFont\tSegoe UI,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular\n'
+        printf 'set\tkdeglobals\tGeneral\ttoolBarFont\tSegoe UI,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular\n'
+        printf 'set\tkdeglobals\tWM\tactiveFont\tSegoe UI,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular\n'
+        if [ -d "$SHARE_ROOT/icons/Windows-Modern-26H2" ] || [ -d "$DATA_HOME/icons/Windows-Modern-26H2" ]; then
+            printf 'set\tkcminputrc\tMouse\tcursorTheme\tWindows-Modern-26H2\n'
+            printf '%s\tkcminputrc\tMouse\tcursorSize\t24\n' "$op_if"
+        fi
+        printf 'if_missing_or\tplasmanotifyrc\tNotifications\tPopupPosition\tCloseToWidget|BottomRight\n'
+        printf 'if_missing\tplasmanotifyrc\tNotifications\tShowPopupTimeout\tfalse\n'
+        printf 'if_missing\tplasmanotifyrc\tNotifications\tLowPriorityHistory\ttrue\n'
+        printf 'set\tkwinrc\torg.kde.kdecoration2\tBorderSize\tNone\n'
+        printf 'set\tkwinrc\torg.kde.kdecoration2\tBorderSizeAuto\tfalse\n'
+        printf 'del_prefix\tkwinrc\tPlugins\tkwin_effect_windowsmodern_corners\n'
+        printf 'set\tkwinrc\tPlugins\tkwin_effect_windowsmodern_cornersEnabled\t%s\n' "$corners_target"
+        local cso cid
+        for cso in \
+            "$HOME/.local/lib/qt6/plugins/kwin/effects/plugins"/kwin_effect_windowsmodern_corners*.so \
+            "$HOME/.local/lib64/qt6/plugins/kwin/effects/plugins"/kwin_effect_windowsmodern_corners*.so \
+            "$HOME/.local/lib/qt-6/plugins/kwin/effects/plugins"/kwin_effect_windowsmodern_corners*.so \
+            ${sys_qt:+"$sys_qt/kwin/effects/plugins"/kwin_effect_windowsmodern_corners*.so}; do
+            [ -f "$cso" ] || continue
+            cid="$(basename "$cso" .so)"
+            printf 'set\tkwinrc\tPlugins\t%sEnabled\t%s\n' "$cid" "$corners_target"
+        done
+        printf 'set\tkwinrc\tPlugins\tminimizeallEnabled\ttrue\n'
+        local ks
+        for ks in org.kde.windowsmodern.osd org.kde.windowsmodern.snapkeys org.kde.windowsmodern.snaplayouts; do
+            printf 'set\tkwinrc\tPlugins\t%sEnabled\ttrue\n' "$ks"
+        done
+        printf 'set\tkwinrc\tTabBox\tLayoutName\torg.kde.windowsmodern.alttab\n'
+        printf 'set\tkwinrc\tTabBox\tMultiScreenMode\t1\n'
+        printf '%s\tplasma_workspace.notifyrc\tEvent/startkde\tAction\tSound\n' "$op_if"
+        printf '%s\tplasma_workspace.notifyrc\tEvent/notification\tAction\tPopup|Sound\n' "$op_if"
+        printf '%s\tplasma_workspace.notifyrc\tEvent/notification\tSound\tmessage-new-instant\n' "$op_if"
+        printf '%s\tspectaclerc\tGeneral\tuseReleaseToCapture\ttrue\n' "$op_if"
+        printf '%s\tspectaclerc\tGeneral\tautoSaveImage\ttrue\n' "$op_if"
+        printf '%s\tspectaclerc\tGeneral\tclipboardGroup\tPostScreenshotCopyImage\n' "$op_if"
+    } | kcfg_batch
 
     if [ "$INSTALL_SCOPE" = "user" ]; then
         mkdir -p "$CONFIG_HOME/environment.d"

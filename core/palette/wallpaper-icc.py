@@ -102,39 +102,6 @@ def reference_identity():
     return sha(full) if full is not None else None
 
 
-def read_rgb8_tables(data, *, full_domain=False, source_channels=3):
-    """Read the measured RGB8-output mft2 shapes, not a general ICC.
-
-    Three-channel RGB uses a 32-cube; single-channel Gray uses a 128-point
-    grid. The gray shape is also generated independently for the reviewed
-    v2 D50 single-gamma monitor profile branch.
-    """
-    if source_channels not in (1, 3):
-        raise ValueError("Unexpected ICC source channel count")
-    gray = source_channels == 1
-    header = b"linkGRAYRGB " if gray else b"linkRGB RGB "
-    link_size = 8340 if gray else LINK_SIZE
-    grid_size = 128 if gray else 32
-    if (not 132 <= len(data) <= MAX_LINK_SIZE or (not full_domain and len(data) != link_size)
-            or struct.unpack_from(">I", data)[0] != len(data)
-            or data[12:24] != header or data[36:40] != b"acsp"):
-        raise ValueError("Invalid RGB8-output device-link header")
-    count = struct.unpack_from(">I", data, 128)[0]
-    end = 132 + 12 * count
-    if end > len(data):
-        raise ValueError("Invalid device-link tag count")
-    matches = []
-    for i in range(count):
-        sig, offset, size = struct.unpack_from(">4sII", data, 132 + 12 * i)
-        if offset < end or size < 8 or offset + size > len(data):
-            raise ValueError("Invalid device-link tag extent")
-        if sig == b"A2B0":
-            matches.append(data[offset:offset + size])
-    if len(matches) != 1:
-        raise ValueError("Expected one A2B0 device-link table")
-    return read_mft2_tables(matches[0], source_channels, grid_size, 256, 1024)
-
-
 def read_mft2_tables(tag, source_channels, grid_size, input_count, output_count):
     """Read an explicitly selected, identity-matrix, 16-bit LUT layout."""
     source_words = source_channels * input_count

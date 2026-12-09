@@ -70,7 +70,12 @@ fi
 if [ "$1" = --migrate ] && [ "$active" != "$legacy_light" ]; then
     exit 0
 fi
+WM_ACCENT_PYTHON=""
 accent_python() {
+    if [ -n "$WM_ACCENT_PYTHON" ]; then
+        printf '%s\n' "$WM_ACCENT_PYTHON"
+        return 0
+    fi
     local python="${XDG_STATE_HOME:-$HOME/.local/state}/windows-modern-nixos-test/runtime/bin/python3" directory
     local -a dirs
     if [ ! -x "$python" ]; then
@@ -83,6 +88,7 @@ accent_python() {
     fi
     [ -x "$python" ] || python="$(command -v python3 || true)"
     [ -x "$python" ] || { echo "Python 3 is unavailable for accent synchronization." >&2; return 1; }
+    WM_ACCENT_PYTHON="$python"
     printf '%s\n' "$python"
 }
 
@@ -90,25 +96,30 @@ if [ "$1" = --status-json ]; then
     python="$(accent_python)" || exit 1
     exec "$python" -I -B "$(dirname -- "${BASH_SOURCE[0]}")/accent-control.py" --status-json
 fi
+lock_waited=0
 if [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "$XDG_RUNTIME_DIR" ]; then
     command -v flock >/dev/null || fail "Missing command: flock"
     exec 9>"$XDG_RUNTIME_DIR/windows-modern-appearance.lock"
-    # Exit 75 denotes a transient conflict; the tray retries it, not a
-    # permanent configuration/decoder error.
-    if flock -w 8 -E 75 9; then
-        :
-    else
-        status=$?
-        printf '%s\n' "Unable to acquire the appearance lock." >&2
-        exit "$status"
+    # Fast path: skip re-reading kdeglobals when the lock is immediately free.
+    if ! flock -n 9; then
+        lock_waited=1
+        # Exit 75 denotes a transient conflict; the tray retries it, not a
+        # permanent configuration/decoder error.
+        if ! flock -w 8 -E 75 9; then
+            status=$?
+            printf '%s\n' "Unable to acquire the appearance lock." >&2
+            exit "$status"
+        fi
     fi
 elif [ "$1" != --migrate ]; then
     fail "No desktop runtime directory."
 fi
 # The active package may have changed while waiting for the lock.
-active="$(read_key kdeglobals KDE LookAndFeelPackage)"
-if [ "$active" = "$missing" ] && [ -f "$config/kdedefaults/package" ]; then
-    active="$(cat "$config/kdedefaults/package")"
+if [ "$lock_waited" -eq 1 ]; then
+    active="$(read_key kdeglobals KDE LookAndFeelPackage)"
+    if [ "$active" = "$missing" ] && [ -f "$config/kdedefaults/package" ]; then
+        active="$(cat "$config/kdedefaults/package")"
+    fi
 fi
 if [ "$1" = --migrate ]; then
     # Move only an old Windows Modern Light identity to the shared package.
@@ -178,11 +189,13 @@ sync_renderer_accent() {
     esac
 }
 
+WM_CACHED_SCHEME=""
+WM_CACHED_STYLE=""
 sync_accent() {
     local action="$1" current_scheme current_style current_theme current_mode result kvantum_style=false
     shift
-    current_scheme="$(read_key kdeglobals General ColorScheme)"
-    current_style="$(read_key kdeglobals KDE widgetStyle)"
+    current_scheme="${WM_CACHED_SCHEME:-$(read_key kdeglobals General ColorScheme)}"
+    current_style="${WM_CACHED_STYLE:-$(read_key kdeglobals KDE widgetStyle)}"
     case "$current_scheme" in
         WindowsModernDark) current_mode=dark ;;
         WindowsModernLight) current_mode=light ;;
@@ -218,8 +231,8 @@ sync_accent() {
 
 sync_material() {
     local current_scheme current_style current_mode python result kvantum_style=false
-    current_scheme="$(read_key kdeglobals General ColorScheme)"
-    current_style="$(read_key kdeglobals KDE widgetStyle)"
+    current_scheme="${WM_CACHED_SCHEME:-$(read_key kdeglobals General ColorScheme)}"
+    current_style="${WM_CACHED_STYLE:-$(read_key kdeglobals KDE widgetStyle)}"
     case "$current_scheme" in
         WindowsModernDark) current_mode=dark ;;
         WindowsModernLight) current_mode=light ;;
@@ -263,10 +276,14 @@ publish_kvantum_reload() {
 
 sync_appearance() {
     local accent_status=0 material_status=0
+    WM_CACHED_SCHEME="$(read_key kdeglobals General ColorScheme)"
+    WM_CACHED_STYLE="$(read_key kdeglobals KDE widgetStyle)"
     # They share the appearance lock and Kvantum atlas. Finish both paths
     # even if one fails, then preserve the existing bounded stale retry.
     sync_accent sync || accent_status=$?
     sync_material || material_status=$?
+    WM_CACHED_SCHEME=""
+    WM_CACHED_STYLE=""
     if [ "$accent_status" -eq 75 ] || [ "$material_status" -eq 75 ]; then return 75; fi
     [ "$accent_status" -eq 0 ] || return "$accent_status"
     [ "$material_status" -eq 0 ] || return "$material_status"

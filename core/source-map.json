@@ -323,6 +323,9 @@
     "packaging/distro-map.py": [
       "scripts/distro-map.py"
     ],
+    "packaging/cli-ui.sh": [
+      "scripts/cli-ui.sh"
+    ],
     "packaging/install-components.sh": [
       "scripts/install-components.sh"
     ],
@@ -786,6 +789,7 @@
     "scripts/app-appearance.py",
     "scripts/build-source-tarball.py",
     "scripts/check-nixos-assets.py",
+    "scripts/cli-ui.sh",
     "scripts/config-backup.sh",
     "scripts/cursor-assets.sh",
     "scripts/desktop-contextmenu.py",
