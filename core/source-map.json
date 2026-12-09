@@ -80,6 +80,15 @@
       "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/splash/NativeGlyph.qml",
       "plasma/shells/org.kde.windowsmodern.lockscreen/contents/lockscreen/NativeGlyph.qml"
     ],
+    "core/controls/nativeAssetCache.js": [
+      "plasma/applets/org.kde.windowsmodern.digitalclock/contents/ui/nativeAssetCache.js",
+      "plasma/applets/org.kde.windowsmodern.search/contents/ui/nativeAssetCache.js",
+      "plasma/applets/org.kde.windowsmodern.startmenu/contents/ui/components/nativeAssetCache.js",
+      "plasma/applets/org.kde.windowsmodern.systemtray/contents/ui/components/nativeAssetCache.js",
+      "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen/nativeAssetCache.js",
+      "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/splash/nativeAssetCache.js",
+      "plasma/shells/org.kde.windowsmodern.lockscreen/contents/lockscreen/nativeAssetCache.js"
+    ],
     "core/controls/NetworkStatusIcon.qml": [
       "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen/NetworkStatusIcon.qml",
       "plasma/shells/org.kde.windowsmodern.lockscreen/contents/lockscreen/NetworkStatusIcon.qml"

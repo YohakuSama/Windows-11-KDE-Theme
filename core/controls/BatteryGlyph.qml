@@ -4,6 +4,7 @@ import QtQuick
 import QtCore
 import org.kde.kirigami as Kirigami
 import "batteryState.js" as BatteryState
+import "nativeAssetCache.js" as NativeAssets
 
 Item {
     id: root
@@ -36,8 +37,9 @@ Item {
         : saver ? "#eaa300" : foreground
 
     function shellSource(code) {
-        return String(StandardPaths.locate(StandardPaths.GenericDataLocation,
-            "windows-modern/shell-assets/battery/" + code.toString(16) + ".svg", StandardPaths.LocateFile));
+        return NativeAssets.locateCached(
+            "windows-modern/shell-assets/battery/" + code.toString(16) + ".svg",
+            rel => StandardPaths.locate(StandardPaths.GenericDataLocation, rel, StandardPaths.LocateFile));
     }
 
     implicitWidth: Math.ceil(glyphSize * 1.25)

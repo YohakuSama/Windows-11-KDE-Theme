@@ -8,6 +8,7 @@ import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PlasmaComponents3
 import "../js/colorType.js" as ColorType
 import "../js/trayMetrics.js" as TrayMetrics
+import "../components/nativeAssetCache.js" as NativeAssets
 import "../js/controlMetrics.js" as ControlMetrics
 import "../components" as Components
 
@@ -39,9 +40,10 @@ Item {
     property bool soundOutputDetails: false
     // Dedicated sound-output role (F4C3), distinct from speaker volume.
     // Use only the private Windows import; the chevron remains if absent.
-    readonly property url nativeSoundOutputAsset: soundOutputDetails
-        ? StandardPaths.locate(StandardPaths.GenericDataLocation,
-            "windows-modern/native-assets/icons/actions/wm-sound-output-symbolic.svg", StandardPaths.LocateFile)
+    readonly property string nativeSoundOutputAsset: soundOutputDetails
+        ? NativeAssets.locateCached(
+            "windows-modern/native-assets/icons/actions/wm-sound-output-symbolic.svg",
+            rel => StandardPaths.locate(StandardPaths.GenericDataLocation, rel, StandardPaths.LocateFile))
         : ""
     property string detailsIconSource: ""
     property string detailsAccessibleName: ""

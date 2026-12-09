@@ -23,6 +23,7 @@ import "code/popupGeometry.js" as PopupGeometry
 import "code/notificationPresentation.js" as NotificationPresentation
 import "code/colorType.js" as ColorType
 import "code/controlMetrics.js" as ControlMetrics
+import "nativeAssetCache.js" as NativeAssets
 
 MouseArea {
     id: main
@@ -75,8 +76,11 @@ MouseArea {
         Plasmoid.formFactor !== PlasmaCore.Types.Vertical,
         plasmoidItem.notificationsAvailable, plasmoidItem.totalNotifications,
         plasmoidItem.notificationsInhibited)
-    readonly property string filledDndAsset: String(StandardPaths.locate(StandardPaths.GenericDataLocation,
-        "windows-modern/native-assets/icons/status/wm-notification-snooze-filled-symbolic.svg", StandardPaths.LocateFile))
+    function locateAsset(rel) {
+        return StandardPaths.locate(StandardPaths.GenericDataLocation, rel, StandardPaths.LocateFile);
+    }
+    readonly property string filledDndAsset: NativeAssets.locateCached(
+        "windows-modern/native-assets/icons/status/wm-notification-snooze-filled-symbolic.svg", locateAsset)
     readonly property string panelNotificationIcon: NotificationPresentation.panelBellIcon(
         plasmoidItem.totalNotifications,
         plasmoidItem.notificationsInhibited,
@@ -521,18 +525,9 @@ MouseArea {
                     visible: String(source).length > 0
                     source: {
                         const name = main.panelNotificationIcon;
-                        const plain = name.replace(/-symbolic$/, "");
-                        for (const cand of [name, plain]) {
-                            const file = StandardPaths.locate(StandardPaths.GenericDataLocation,
-                                "windows-modern/native-assets/icons/status/" + cand + ".svg", StandardPaths.LocateFile);
-                            if (String(file).length > 0) return String(file);
-                        }
-                        for (const cand of [name, plain]) {
-                            const themeFile = StandardPaths.locate(StandardPaths.GenericDataLocation,
-                                "icons/windows-modern/status/" + cand + ".svg", StandardPaths.LocateFile);
-                            if (String(themeFile).length > 0) return String(themeFile);
-                        }
-                        return name;
+                        return NativeAssets.resolveDirectRole(name, main.locateAsset, ["status"])
+                            || NativeAssets.resolveDirectRole(name, main.locateAsset, ["status"], "icons/windows-modern/")
+                            || name;
                     }
                 }
             }

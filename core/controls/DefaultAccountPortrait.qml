@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Window
 import QtCore
 import Qt5Compat.GraphicalEffects
+import "nativeAssetCache.js" as NativeAssets
 
 // Renders the genuine Windows 11 26H2 default account portrait imported from
 // ProgramData/Microsoft/User Account Pictures/user.png, or the Segoe Fluent
@@ -15,9 +16,9 @@ Rectangle {
     readonly property real dpr: Math.max(1, Window.window ? Window.window.devicePixelRatio : 1)
     readonly property string importedSource: {
         if (!showImported) return "";
+        const locate = rel => StandardPaths.locate(StandardPaths.GenericDataLocation, rel, StandardPaths.LocateFile);
         for (const suffix of [".png", ".jpg", ".bmp"]) {
-            const path = String(StandardPaths.locate(StandardPaths.GenericDataLocation,
-                "windows-modern/shell-assets/account/default" + suffix, StandardPaths.LocateFile));
+            const path = NativeAssets.locateCached("windows-modern/shell-assets/account/default" + suffix, locate);
             if (path.length > 0) return path;
         }
         return "";

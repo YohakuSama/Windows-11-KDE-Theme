@@ -5,6 +5,7 @@ import QtCore
 import org.kde.plasma.components as PlasmaComponents
 import org.kde.kirigami as Kirigami
 import "code/clockMetrics.js" as ClockMetrics
+import "nativeAssetCache.js" as NativeAssets
 
 PlasmaComponents.Button {
     id: control
@@ -16,22 +17,10 @@ PlasmaComponents.Button {
     readonly property bool textFallback: missingIcon && display === PlasmaComponents.AbstractButton.IconOnly
     readonly property bool textTruncated: buttonLabel.visible && buttonLabel.truncated
     Accessible.name: text
-    readonly property string nativeIconSource: resolveNativeIcon(nativeIconName)
-    function resolveNativeIcon(role) {
-        if (!/^[A-Za-z0-9_.+-]+$/.test(role)) return "";
-        const names = role.endsWith("-symbolic")
-            ? [role, role.slice(0, -9)]
-            : [role + "-symbolic", role];
-        for (const name of names) {
-            for (const context of ["actions", "status"]) {
-                const file = StandardPaths.locate(StandardPaths.GenericDataLocation,
-                    "windows-modern/native-assets/icons/" + context + "/" + name + ".svg",
-                    StandardPaths.LocateFile);
-                if (String(file).length > 0) return String(file);
-            }
-        }
-        return "";
-    }
+    readonly property string nativeIconSource: NativeAssets.resolveDirectRole(
+        nativeIconName,
+        rel => StandardPaths.locate(StandardPaths.GenericDataLocation, rel, StandardPaths.LocateFile),
+        ["actions", "status"])
     icon.name: ""
     focusPolicy: Qt.TabFocus
     implicitHeight: ClockMetrics.flyoutButtonExtent

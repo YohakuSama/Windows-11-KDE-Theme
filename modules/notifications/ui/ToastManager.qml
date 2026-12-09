@@ -21,6 +21,7 @@ import "code/popupGeometry.js" as PopupGeometry
 import "code/clockMetrics.js" as ClockMetrics
 import "code/controlMetrics.js" as ControlMetrics
 import "code/notificationPresentation.js" as NotificationPresentation
+import "nativeAssetCache.js" as NativeAssets
 
 // 1:1 Windows 11 26H2 Live Desktop Toast Presenter (364 DIP wide, 8px rounded Acrylic,
 // bottom-right 12 DIP margin, Fluent ··· and ×, right-click menu, hover-pause, swipe-dismiss).
@@ -99,75 +100,25 @@ Item {
         clockApplet ? clockApplet.panelContainment : null, Plasmoid.screenGeometry)
 
     function isSystemDaemon(appName, iconName) {
-        const rawName = String(appName || "").trim().toLowerCase();
-        const rawIcon = String(iconName || "").trim().toLowerCase();
-        return rawName === "kded" || rawName === "kded5" || rawName === "kded6"
-            || rawName === "kde daemon" || rawName === "plasmashell"
-            || rawIcon === "kded" || rawIcon === "kded5" || rawIcon === "kded6"
-            || rawIcon === "show_table_column";
-    }
-
-    function normalizeIconIdentifier(raw) {
-        let s = String(raw || "").trim().toLowerCase();
-        if (s.length === 0) return "";
-        const slash = s.lastIndexOf("/");
-        if (slash >= 0) s = s.slice(slash + 1);
-        for (const ext of [".desktop", ".svgz", ".svg", ".png", ".xpm"]) {
-            if (s.endsWith(ext)) {
-                s = s.slice(0, -ext.length);
-                break;
-            }
-        }
-        if (s.endsWith("-symbolic")) s = s.slice(0, -9);
-        return s;
-    }
-
-    function iconIdentifierAliases(raw) {
-        const norm = normalizeIconIdentifier(raw);
-        if (norm.length === 0) return [];
-        const out = [norm];
-        if (norm.endsWith("rc") && norm.length > 2) out.push(norm.slice(0, -2));
-        const dot = norm.lastIndexOf(".");
-        if (dot >= 0 && dot + 1 < norm.length) {
-            const tail = norm.slice(dot + 1);
-            if (out.indexOf(tail) === -1) out.push(tail);
-        }
-        return out;
+        return NotificationPresentation.isSystemDaemon(appName, iconName);
     }
 
     function distinctNotificationIcon(iconName, appIconName, desktopEntry, notifyRcName, appName) {
-        const ic = String(iconName || "").trim();
-        if (ic.length === 0 || isSystemDaemon(appName, ic)) return "";
-        const icAliases = iconIdentifierAliases(ic);
-        if (icAliases.length === 0) return "";
-        if (icAliases[0] === "process-working" || icAliases[0] === "process-working-kde") return "";
-        const senderCandidates = [appIconName, desktopEntry, notifyRcName, appName];
-        for (const cand of senderCandidates) {
-            for (const senderAlias of iconIdentifierAliases(cand)) {
-                if (icAliases.indexOf(senderAlias) !== -1) return "";
-            }
-        }
-        return ic;
+        return NotificationPresentation.distinctNotificationIcon(
+            iconName, appIconName, desktopEntry, notifyRcName, appName);
     }
 
     function displaySenderName(appName, iconName) {
-        if (isSystemDaemon(appName, iconName))
+        if (NotificationPresentation.isSystemDaemon(appName, iconName))
             return i18n("System");
         return appName || i18n("Notification");
     }
 
     function resolveNativeIcon(role) {
-        if (!/^[A-Za-z0-9_.+-]+$/.test(role)) return "";
-        const names = role.endsWith("-symbolic") ? [role, role.slice(0, -9)] : [role + "-symbolic", role];
-        for (const name of names) {
-            for (const ctx of ["actions", "status"]) {
-                const file = StandardPaths.locate(StandardPaths.GenericDataLocation,
-                    "windows-modern/native-assets/icons/" + ctx + "/" + name + ".svg",
-                    StandardPaths.LocateFile);
-                if (String(file).length > 0) return String(file);
-            }
-        }
-        return "";
+        return NativeAssets.resolveDirectRole(
+            role,
+            rel => StandardPaths.locate(StandardPaths.GenericDataLocation, rel, StandardPaths.LocateFile),
+            ["actions", "status"]);
     }
 
     // The shared registry transfers presentation to a surviving clock when

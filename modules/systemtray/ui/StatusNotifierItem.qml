@@ -14,6 +14,7 @@ import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasmoid
 import "js/funcs.js" as Funcs
 import "js/trayMetrics.js" as TrayMetrics
+import "components/nativeAssetCache.js" as NativeAssets
 
 AbstractItem {
     id: taskIcon
@@ -38,12 +39,14 @@ AbstractItem {
         default: return "";
         }
     }
+    function locateAsset(rel) {
+        return StandardPaths.locate(StandardPaths.GenericDataLocation, rel, StandardPaths.LocateFile);
+    }
     readonly property string languageGlyphSource: {
         if (!languageGlyphRole.length) return "";
         const relative = "status/" + languageGlyphRole + ".svg";
         for (const prefix of ["windows-modern/native-assets/icons/", "icons/windows-modern/"]) {
-            const found = String(StandardPaths.locate(StandardPaths.GenericDataLocation,
-                prefix + relative, StandardPaths.LocateFile));
+            const found = NativeAssets.locateCached(prefix + relative, locateAsset);
             if (found.length) return found;
         }
         return "";
@@ -71,11 +74,9 @@ AbstractItem {
     readonly property string nativeSniGlyphSource: {
         if (!nativeSniGlyphRole.length) return "";
         for (const prefix of ["windows-modern/native-assets/icons/", "icons/windows-modern/"]) {
-            for (const context of ["status", "actions", "devices", "apps"]) {
-                const found = String(StandardPaths.locate(StandardPaths.GenericDataLocation,
-                    prefix + context + "/" + nativeSniGlyphRole + ".svg", StandardPaths.LocateFile));
-                if (found.length) return found;
-            }
+            const found = NativeAssets.resolveDirectRole(
+                nativeSniGlyphRole, locateAsset, ["status", "actions", "devices", "apps"], prefix);
+            if (found.length) return found;
         }
         return "";
     }

@@ -19,6 +19,7 @@ import org.kde.bluezqt as BluezQt
 import "components" as Components
 import "js/funcs.js" as Funcs
 import "js/trayMetrics.js" as TrayMetrics
+import "components/nativeAssetCache.js" as NativeAssets
 
 AbstractItem {
     id: plasmoidContainer
@@ -326,12 +327,11 @@ AbstractItem {
     }
 
     function panelGlyphFile(name, baseDir = "windows-modern/native-assets/icons/") {
-        for (const context of ["status", "actions", "devices", "apps", "categories"]) {
-            const file = StandardPaths.locate(StandardPaths.GenericDataLocation,
-                baseDir + context + "/" + name + ".svg", StandardPaths.LocateFile);
-            if (String(file).length > 0) return String(file);
-        }
-        return "";
+        return NativeAssets.resolveDirectRole(
+            name,
+            rel => StandardPaths.locate(StandardPaths.GenericDataLocation, rel, StandardPaths.LocateFile),
+            ["status", "actions", "devices", "apps", "categories"],
+            baseDir);
     }
 
     function panelGlyph(name) {

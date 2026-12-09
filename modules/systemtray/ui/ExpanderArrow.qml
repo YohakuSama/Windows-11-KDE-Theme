@@ -15,6 +15,7 @@ import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasmoid
 import "js/controlMetrics.js" as ControlMetrics
 import "js/trayMetrics.js" as TrayMetrics
+import "components/nativeAssetCache.js" as NativeAssets
 
 PlasmaCore.ToolTipArea {
     id: tooltip
@@ -127,10 +128,10 @@ PlasmaCore.ToolTipArea {
         }
 
         source: {
-            const nativeFile = StandardPaths.locate(StandardPaths.GenericDataLocation,
+            const nativeFile = NativeAssets.locateCached(
                 "windows-modern/native-assets/icons/actions/" + arrowRole + ".svg",
-                StandardPaths.LocateFile);
-            return String(nativeFile).length > 0 ? nativeFile : arrowRole;
+                rel => StandardPaths.locate(StandardPaths.GenericDataLocation, rel, StandardPaths.LocateFile));
+            return nativeFile.length > 0 ? nativeFile : arrowRole;
         }
     }
 }

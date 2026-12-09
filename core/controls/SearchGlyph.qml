@@ -3,6 +3,7 @@
 import QtQuick
 import QtCore
 import org.kde.kirigami as Kirigami
+import "nativeAssetCache.js" as NativeAssets
 
 Kirigami.Icon {
     id: glyph
@@ -15,7 +16,8 @@ Kirigami.Icon {
     readonly property string themeName: darkSurface ? "dark" : "light"
 
     function locate(relative) {
-        return String(StandardPaths.locate(StandardPaths.GenericDataLocation, relative, StandardPaths.LocateFile));
+        return NativeAssets.locateCached(relative,
+            rel => StandardPaths.locate(StandardPaths.GenericDataLocation, rel, StandardPaths.LocateFile));
     }
 
     readonly property string nativeOnSource: locate("windows-modern/shell-assets/search/" + themeName + "-on.png")
