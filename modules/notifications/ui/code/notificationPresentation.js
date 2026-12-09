@@ -70,6 +70,15 @@ function shouldRunToastTimer(dialogVisible, presenterReady, runningJob, resident
         && !hovered && !menuOpen && !replyFocused;
 }
 
+// KDE's active/expired counters are computed from the filtered source model.
+// Unlike Notifications.count, they do not depend on the later flattened proxy.
+function notificationCount(active, expired) {
+    const a = Number(active);
+    const e = Number(expired);
+    return (Number.isFinite(a) ? Math.max(0, a) : 0)
+        + (Number.isFinite(e) ? Math.max(0, e) : 0);
+}
+
 // Verified against 26H2 Build 26300.9974 SystemTray.dll (@0x18012597e..0x1801259db):
 // With ShowNotificationIcon=0 (26H2 default), the taskbar bell is hidden when
 // Notification Center has 0 notifications and Do Not Disturb is off.

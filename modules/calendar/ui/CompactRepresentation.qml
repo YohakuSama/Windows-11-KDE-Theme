@@ -73,12 +73,12 @@ MouseArea {
     readonly property bool showBell: NotificationPresentation.showBell(
         Plasmoid.configuration.showNotificationButton,
         Plasmoid.formFactor !== PlasmaCore.Types.Vertical,
-        plasmoidItem.notificationsAvailable, plasmoidItem.notificationModel.count,
+        plasmoidItem.notificationsAvailable, plasmoidItem.totalNotifications,
         plasmoidItem.notificationsInhibited)
     readonly property string filledDndAsset: String(StandardPaths.locate(StandardPaths.GenericDataLocation,
         "windows-modern/native-assets/icons/status/wm-notification-snooze-filled-symbolic.svg", StandardPaths.LocateFile))
     readonly property string panelNotificationIcon: NotificationPresentation.panelBellIcon(
-        plasmoidItem.notificationModel.count,
+        plasmoidItem.totalNotifications,
         plasmoidItem.notificationsInhibited,
         filledDndAsset.length > 0)
 

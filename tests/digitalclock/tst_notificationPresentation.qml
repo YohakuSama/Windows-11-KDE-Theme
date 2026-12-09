@@ -64,6 +64,19 @@ TestCase {
         compare(Policy.panelBellIcon(1, false, true), bellFilled);
         compare(Policy.panelBellIcon(0, false, true), bellOutline);
     }
+    function test_notificationCountUsesStableSourceCounters_data() {
+        return [
+            { tag: "first-active", active: 1, expired: 0, expected: 1 },
+            { tag: "first-expired", active: 0, expired: 1, expected: 1 },
+            { tag: "mixed-history", active: 2, expired: 3, expected: 5 },
+            { tag: "empty", active: 0, expired: 0, expected: 0 },
+            { tag: "invalid-counter", active: NaN, expired: 2, expected: 2 }
+        ];
+    }
+    function test_notificationCountUsesStableSourceCounters(row) {
+        compare(Policy.notificationCount(row.active, row.expired), row.expected);
+    }
+
     function test_transition() {
         compare(Policy.showBell(true, true, true, 0, false), false);
         compare(Policy.showBell(true, true, true, 1, false), true);

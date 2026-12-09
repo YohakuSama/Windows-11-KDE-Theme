@@ -86,7 +86,11 @@ PlasmoidItem {
     readonly property alias notificationModel: notificationModel
     readonly property alias notificationSettings: notificationSettings
     readonly property int unreadNotifications: notificationModel.unreadNotificationsCount
-    readonly property int totalNotifications: notificationModel.count
+    // KDE's flattened countChanged can fire before the grouping proxy chain
+    // has processed rowsInserted. These counters are computed from the
+    // filtered source model and update synchronously with notification arrival.
+    readonly property int totalNotifications: NotificationPresentation.notificationCount(
+        notificationModel.activeNotificationsCount, notificationModel.expiredNotificationsCount)
     readonly property bool notificationsAvailable: NotificationManager.Server.valid
     readonly property double manualDndRemaining: {
         const until = notificationSettings.notificationsInhibitedUntil;
