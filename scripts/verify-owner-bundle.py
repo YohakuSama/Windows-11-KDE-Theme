@@ -1,1 +1,0 @@
-../packaging/verify-owner-bundle.py

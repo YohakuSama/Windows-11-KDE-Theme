@@ -78,7 +78,7 @@ optdepends=(
 provides=('windows-11-kde-theme')
 conflicts=('windows-modern-kde-theme')
 source=("${pkgname}-${pkgver}.tar::${url}/releases/download/v${pkgver}/${pkgname}-${pkgver}.tar")
-sha256sums=('e1cab2f335407bd708833d107f2dd7978d068634d9264c18719e8b6ebb2108e0')
+sha256sums=('ce696d2d1a1515c9327732e17d918d8fb928d72c92e9ac7bcdf7e4aebdfebd43')
 
 build() {
   cd "${srcdir}/${pkgname}-${pkgver}"

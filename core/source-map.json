@@ -329,12 +329,6 @@
     "packaging/install-transparency.sh": [
       "scripts/install-transparency.sh"
     ],
-    "packaging/package-plugins.sh": [
-      "scripts/package-plugins.sh"
-    ],
-    "packaging/package.sh": [
-      "scripts/package.sh"
-    ],
     "packaging/qt-plugin-dir.sh": [
       "scripts/qt-plugin-dir.sh"
     ],
@@ -347,23 +341,8 @@
     "packaging/uninstall-greeter-system.sh": [
       "scripts/uninstall-greeter-system.sh"
     ],
-    "packaging/verify-integration-bundle.py": [
-      "scripts/verify-integration-bundle.py"
-    ],
-    "packaging/verify-owner-bundle.py": [
-      "scripts/verify-owner-bundle.py"
-    ],
     "packaging/windows-11-kde-theme.sh": [
       "scripts/windows-11-kde-theme"
-    ],
-    "platform/nixos/tools/check-nixos-assets.py": [
-      "scripts/check-nixos-assets.py"
-    ],
-    "platform/nixos/tools/nixos-test-state.py": [
-      "scripts/nixos-test-state.py"
-    ],
-    "platform/nixos/tools/verify-nixos-runtime.py": [
-      "scripts/verify-nixos-runtime.py"
     ],
     "platform/plasma/app-appearance.py": [
       "scripts/app-appearance.py"
@@ -767,7 +746,6 @@
   "linked_files": [
     "scripts/app-appearance.py",
     "scripts/build-source-tarball.py",
-    "scripts/check-nixos-assets.py",
     "scripts/cli-ui.sh",
     "scripts/config-backup.sh",
     "scripts/desktop-contextmenu.py",
@@ -781,9 +759,6 @@
     "scripts/install-transparency.sh",
     "scripts/keyboard-labels.py",
     "scripts/native-assets-map.json",
-    "scripts/nixos-test-state.py",
-    "scripts/package-plugins.sh",
-    "scripts/package.sh",
     "scripts/qt-plugin-dir.sh",
     "scripts/set-wallpaper.sh",
     "scripts/stage-install.py",
@@ -801,9 +776,6 @@
     "scripts/theme/wallpaper-icc.py",
     "scripts/theme/window-frames.py",
     "scripts/uninstall-greeter-system.sh",
-    "scripts/verify-integration-bundle.py",
-    "scripts/verify-nixos-runtime.py",
-    "scripts/verify-owner-bundle.py",
     "scripts/windows-11-kde-theme",
     "scripts/windows-shortcuts.py"
   ]

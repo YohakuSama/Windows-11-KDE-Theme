@@ -14,12 +14,9 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-# NixOS uses a complete reversible test install, not the old preview.
 if grep -Eq '^ID="?nixos"?$' /etc/os-release 2>/dev/null; then
-    case "${1:-menu}" in
-        --light|--dark|--with-konsole|--with-dolphin|--full|--clean) exec bash "$SCRIPT_DIR/install-nixos.sh" menu "$@" ;;
-        *) exec bash "$SCRIPT_DIR/install-nixos.sh" "$@" ;;
-    esac
+    echo "On NixOS, install declaratively via flake.nix (nixosModules.windows-modern / homeManagerModules.windows-modern)." >&2
+    exit 1
 fi
 # shellcheck source=scripts/install-lib.sh
 source "$SCRIPT_DIR/scripts/install-lib.sh"

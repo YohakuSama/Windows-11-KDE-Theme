@@ -1,1 +1,0 @@
-../platform/nixos/tools/verify-nixos-runtime.py

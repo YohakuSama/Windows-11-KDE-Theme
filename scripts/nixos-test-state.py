@@ -1,1 +1,0 @@
-../platform/nixos/tools/nixos-test-state.py

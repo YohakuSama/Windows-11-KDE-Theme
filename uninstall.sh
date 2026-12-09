@@ -9,7 +9,8 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 if grep -Eq '^ID="?nixos"?$' /etc/os-release 2>/dev/null; then
-    exec bash "$SCRIPT_DIR/install-nixos.sh" uninstall
+    echo "On NixOS, restore via 'windows-11-kde-theme restore' and remove the flake module from your configuration." >&2
+    exit 1
 fi
 # shellcheck source=scripts/install-lib.sh
 source "$SCRIPT_DIR/scripts/install-lib.sh"

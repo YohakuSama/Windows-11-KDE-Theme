@@ -1,1 +1,0 @@
-../platform/nixos/tools/check-nixos-assets.py
