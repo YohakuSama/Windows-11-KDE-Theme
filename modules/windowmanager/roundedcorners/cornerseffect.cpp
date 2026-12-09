@@ -1375,27 +1375,27 @@ bool WindowsModernCornersEffect::isClientSidePopupApp(const KWin::EffectWindow *
             QLatin1StringView("cursor"),
         };
         for (const QLatin1StringView token : kFamilies) {
-            if (ident.contains(token)) {
+            if (ident.contains(token, Qt::CaseInsensitive)) {
                 return true;
             }
         }
-        return ident == QLatin1StringView("code")
-            || ident.startsWith(QLatin1StringView("code "))
-            || ident.endsWith(QLatin1StringView(" code"))
-            || ident.contains(QLatin1StringView(".code"));
+        return ident.compare(QLatin1StringView("code"), Qt::CaseInsensitive) == 0
+            || ident.startsWith(QLatin1StringView("code "), Qt::CaseInsensitive)
+            || ident.endsWith(QLatin1StringView(" code"), Qt::CaseInsensitive)
+            || ident.contains(QLatin1StringView(".code"), Qt::CaseInsensitive);
     };
 
     auto windowMatchesFamily = [&matchesSelfDrawnPopupFamily](const KWin::EffectWindow *cand) -> bool {
         if (!cand) {
             return false;
         }
-        if (matchesSelfDrawnPopupFamily(cand->windowClass().toLower())) {
+        if (matchesSelfDrawnPopupFamily(cand->windowClass())) {
             return true;
         }
         if (const KWin::Window *kw = cand->window()) {
-            if (matchesSelfDrawnPopupFamily(kw->resourceClass().toLower())
-                || matchesSelfDrawnPopupFamily(kw->resourceName().toLower())
-                || matchesSelfDrawnPopupFamily(kw->desktopFileName().toLower())) {
+            if (matchesSelfDrawnPopupFamily(kw->resourceClass())
+                || matchesSelfDrawnPopupFamily(kw->resourceName())
+                || matchesSelfDrawnPopupFamily(kw->desktopFileName())) {
                 return true;
             }
         }
@@ -1406,20 +1406,21 @@ bool WindowsModernCornersEffect::isClientSidePopupApp(const KWin::EffectWindow *
         if (!cand) {
             return false;
         }
-        const QString c = cand->windowClass().toLower();
-        if (c.contains(u"plasmashell"_s)
-            || c.contains(u"krunner"_s)
-            || c.contains(u"kded"_s)
-            || c.contains(u"polkit"_s)
-            || c.contains(u"org.kde."_s)
-            || cand->isDock()
-            || cand->isDesktop()
-            || cand->isAppletPopup()) {
+        if (cand->isDock() || cand->isDesktop() || cand->isAppletPopup()) {
+            return true;
+        }
+        const QString c = cand->windowClass();
+        if (c.contains(QLatin1StringView("plasmashell"), Qt::CaseInsensitive)
+            || c.contains(QLatin1StringView("krunner"), Qt::CaseInsensitive)
+            || c.contains(QLatin1StringView("kded"), Qt::CaseInsensitive)
+            || c.contains(QLatin1StringView("polkit"), Qt::CaseInsensitive)
+            || c.contains(QLatin1StringView("org.kde."), Qt::CaseInsensitive)) {
             return true;
         }
         if (const KWin::Window *kw = cand->window()) {
-            const QString df = kw->desktopFileName().toLower();
-            if (df.contains(u"org.kde."_s) || df.contains(u"plasmashell"_s)) {
+            const QString df = kw->desktopFileName();
+            if (df.contains(QLatin1StringView("org.kde."), Qt::CaseInsensitive)
+                || df.contains(QLatin1StringView("plasmashell"), Qt::CaseInsensitive)) {
                 return true;
             }
         }
@@ -1468,10 +1469,12 @@ bool isPlasmaOsd(const KWin::EffectWindow *w)
 {
     const auto *kw = w && w->isOnScreenDisplay() ? w->window() : nullptr;
     if (!kw) return false;
-    const QString cls = kw->resourceClass().toLower();
-    const QString desktop = kw->desktopFileName().toLower();
-    return cls == u"plasmashell"_s || cls == u"org.kde.plasmashell"_s
-        || desktop == u"org.kde.plasmashell"_s || desktop == u"plasmashell"_s;
+    const QString cls = kw->resourceClass();
+    const QString desktop = kw->desktopFileName();
+    return cls.compare(QLatin1StringView("plasmashell"), Qt::CaseInsensitive) == 0
+        || cls.compare(QLatin1StringView("org.kde.plasmashell"), Qt::CaseInsensitive) == 0
+        || desktop.compare(QLatin1StringView("org.kde.plasmashell"), Qt::CaseInsensitive) == 0
+        || desktop.compare(QLatin1StringView("plasmashell"), Qt::CaseInsensitive) == 0;
 }
 
 // The Wayland input-panel role is distinct from Qt menus. Fcitx5's X11
@@ -1490,13 +1493,58 @@ bool isInputMethodPopup(const KWin::EffectWindow *w)
         const auto *kw = candidate ? candidate->window() : nullptr;
         if (!kw)
             return false;
-        const QString cls = kw->resourceClass().toLower();
-        return cls == u"fcitx"_s || cls == u"fcitx5"_s || cls == u"org.fcitx.fcitx5"_s;
+        const QString cls = kw->resourceClass();
+        return cls.compare(QLatin1StringView("fcitx"), Qt::CaseInsensitive) == 0
+            || cls.compare(QLatin1StringView("fcitx5"), Qt::CaseInsensitive) == 0
+            || cls.compare(QLatin1StringView("org.fcitx.fcitx5"), Qt::CaseInsensitive) == 0;
     };
     if (isFcitx(w))
         return true;
     const auto *owner = const_cast<KWin::EffectWindow *>(w)->transientFor();
     return owner && owner != w && (owner->isInputMethod() || isFcitx(owner));
+}
+
+// Merge connected scanline bands from a surface blurRegion (tolerating <= 1.5 DIP
+// rounded-corner raster steps while keeping >= 8 DIP gaps between cards separate).
+std::vector<KWin::RectF> mergeBlurClusters(const KWin::RegionF &blurReg, const QPointF &surfOffset)
+{
+    std::vector<KWin::RectF> clusters;
+    const auto bands = blurReg.rects();
+    if (bands.size() == 1) {
+        if (!bands.front().isEmpty()) {
+            clusters.push_back(bands.front().translated(surfOffset));
+        }
+        return clusters;
+    }
+    clusters.reserve(4);
+    for (const KWin::RectF &rawBand : bands) {
+        if (rawBand.isEmpty()) {
+            continue;
+        }
+        const KWin::RectF rect = rawBand.translated(surfOffset);
+        bool merged = false;
+        for (KWin::RectF &cluster : clusters) {
+            if (cluster.adjusted(-1.5, -1.5, 1.5, 1.5).intersects(rect)) {
+                cluster |= rect;
+                merged = true;
+                break;
+            }
+        }
+        if (!merged) {
+            clusters.push_back(rect);
+        }
+    }
+    for (size_t i = 0; i < clusters.size(); ++i) {
+        for (size_t j = i + 1; j < clusters.size();) {
+            if (clusters[i].adjusted(-1.5, -1.5, 1.5, 1.5).intersects(clusters[j])) {
+                clusters[i] |= clusters[j];
+                clusters.erase(clusters.begin() + ptrdiff_t(j));
+            } else {
+                ++j;
+            }
+        }
+    }
+    return clusters;
 }
 
 // In-process KWin QML script windows (PlasmaCore.Window / QQuickWindow, such as
@@ -1550,35 +1598,8 @@ bool WindowsModernCornersEffect::shouldManageFramelessPopup(const KWin::EffectWi
     if (const KWin::SurfaceInterface *surf = w->surface()) {
         const KWin::RegionF blurReg = surf->blurRegion();
         if (!blurReg.isEmpty()) {
-            const QPointF surfOffset = w->bufferGeometry().topLeft() - fg.topLeft();
-            std::vector<KWin::RectF> clusters;
-            for (const KWin::RectF &rawBand : blurReg.rects()) {
-                if (rawBand.isEmpty()) {
-                    continue;
-                }
-                const KWin::RectF rect = rawBand.translated(surfOffset);
-                bool merged = false;
-                for (KWin::RectF &cluster : clusters) {
-                    if (cluster.adjusted(-1.5, -1.5, 1.5, 1.5).intersects(rect)) {
-                        cluster |= rect;
-                        merged = true;
-                        break;
-                    }
-                }
-                if (!merged) {
-                    clusters.push_back(rect);
-                }
-            }
-            for (size_t i = 0; i < clusters.size(); ++i) {
-                for (size_t j = i + 1; j < clusters.size();) {
-                    if (clusters[i].adjusted(-1.5, -1.5, 1.5, 1.5).intersects(clusters[j])) {
-                        clusters[i] |= clusters[j];
-                        clusters.erase(clusters.begin() + ptrdiff_t(j));
-                    } else {
-                        ++j;
-                    }
-                }
-            }
+            const std::vector<KWin::RectF> clusters =
+                mergeBlurClusters(blurReg, w->bufferGeometry().topLeft() - fg.topLeft());
             if (clusters.size() > 1) {
                 return false;
             }
@@ -1605,23 +1626,21 @@ bool WindowsModernCornersEffect::shouldApplyAcrylicPass(const KWin::EffectWindow
         || isInternalQuickWindow(w)) {
         return false;
     }
-    if (m_windows.contains(const_cast<KWin::EffectWindow *>(w))) {
-        return false;
-    }
     if (w->isDesktop() || w->isSplash() || w->isLockScreen()
         || w->isOutline() || w->isDNDIcon()) {
         return false;
     }
-    if (!w->isDock() && (hasClientSideBufferMargin(w) || isClientSidePopupApp(w))) {
+    if (m_windows.contains(const_cast<KWin::EffectWindow *>(w))) {
         return false;
     }
-    // Use only the existing committed blur cards (or cached cards on close).
-    // Never force Acrylic over an arbitrary third-party OSD or its margins.
-    if (w->isOnScreenDisplay()) {
-        return isPlasmaOsd(w);
+    // Check cheap O(1) window-type predicates before walking transientFor() / app families.
+    if (w->isDock()) {
+        return true;
     }
-    if (w->isDock()
-        || w->isAppletPopup()
+    if (w->isOnScreenDisplay()) {
+        return isPlasmaOsd(w) && !hasClientSideBufferMargin(w);
+    }
+    const bool candidateSurface = w->isAppletPopup()
         || w->isNotification()
         || w->isCriticalNotification()
         || w->isPopupWindow()
@@ -1629,11 +1648,12 @@ bool WindowsModernCornersEffect::shouldApplyAcrylicPass(const KWin::EffectWindow
         || w->isDropdownMenu()
         || w->isMenu()
         || w->isComboBox()
-        || w->isTooltip()) {
-        return true;
+        || w->isTooltip()
+        || (!w->hasDecoration() && w->windowClass().contains(QLatin1StringView("plasmashell"), Qt::CaseInsensitive));
+    if (!candidateSurface) {
+        return false;
     }
-    const QString cls = w->windowClass().toLower();
-    return cls.contains(u"plasmashell"_s) && !w->hasDecoration();
+    return !hasClientSideBufferMargin(w) && !isClientSidePopupApp(w);
 }
 
 void WindowsModernCornersEffect::applyPopupForceBlurRole(KWin::EffectWindow *w) const
@@ -2282,12 +2302,14 @@ void WindowsModernCornersEffect::prePaintScreen(KWin::ScreenPrePaintData &data)
             continue;
         }
 
-        // XWayland / Wayland clients may attach their first ARGB8888 GraphicsBuffer after
-        // windowAdded without emitting a geometry signal; reconcile shadow/border state before painting.
-        const bool liveHasCorners = !radiiAllZero(it->targetRadiiDip) || !radiiAllZero(it->currentRadiiDip);
-        const bool liveWantShadow = !w->isFullScreen() && liveHasCorners && needsFramelessAnalyticalShadow(w);
-        if (liveWantShadow != it->hasFramelessShadow) {
-            syncWindowState(w, false);
+        // XWayland / Wayland frameless clients may attach their first ARGB8888 GraphicsBuffer
+        // after windowAdded without emitting a geometry signal; skip SSD windows (already have decoration).
+        if (!w->hasDecoration()) {
+            const bool liveHasCorners = !radiiAllZero(it->targetRadiiDip) || !radiiAllZero(it->currentRadiiDip);
+            const bool liveWantShadow = !w->isFullScreen() && liveHasCorners && needsFramelessAnalyticalShadow(w);
+            if (liveWantShadow != it->hasFramelessShadow) {
+                syncWindowState(w, false);
+            }
         }
 
         const bool radiiDiff = !radiiNearlyEqual(it->currentRadiiDip, it->targetRadiiDip);
@@ -2473,7 +2495,7 @@ bool WindowsModernCornersEffect::paintWindowImpl(
     KWin::WindowPaintData &data)
 {
     if (w && (!KWin::effects || !KWin::effects->hasActiveFullScreenEffect())) {
-        if (!w->isDeleted()) {
+        if (!w->isDeleted() && !w->hasDecoration() && !w->isDock() && !w->isDesktop()) {
             syncSlidePopupState(w);
         }
         const auto sit = m_slidePopups.constFind(w);
@@ -2563,9 +2585,6 @@ std::vector<KWin::RectF> WindowsModernCornersEffect::extractAcrylicCardsLocal(
     if (!w) {
         return cards;
     }
-    if (!w->isDock() && (hasClientSideBufferMargin(w) || isClientSidePopupApp(w))) {
-        return cards;
-    }
 
     const KWin::RectF fg = w->frameGeometry();
     const KWin::RectF localBounds(0.0, 0.0, fg.width(), fg.height());
@@ -2582,39 +2601,7 @@ std::vector<KWin::RectF> WindowsModernCornersEffect::extractAcrylicCardsLocal(
         if (const KWin::SurfaceInterface *surf = w->surface()) {
             const KWin::RegionF blurReg = surf->blurRegion();
             if (!blurReg.isEmpty()) {
-                const QPointF surfOffset = w->bufferGeometry().topLeft() - fg.topLeft();
-                const auto bands = blurReg.rects();
-
-                // Connected-component merge over scanline bands (tolerating <= 1.5 DIP raster steps
-                // while keeping >= 8 DIP gaps between Quick Settings / Notification / Toast cards separate).
-                for (const KWin::RectF &rawBand : bands) {
-                    if (rawBand.isEmpty()) {
-                        continue;
-                    }
-                    KWin::RectF rect = rawBand.translated(surfOffset);
-                    bool merged = false;
-                    for (KWin::RectF &cluster : cards) {
-                        if (cluster.adjusted(-1.5, -1.5, 1.5, 1.5).intersects(rect)) {
-                            cluster |= rect;
-                            merged = true;
-                            break;
-                        }
-                    }
-                    if (!merged) {
-                        cards.push_back(rect);
-                    }
-                }
-                // Second pass in case an intermediate band bridged two earlier clusters.
-                for (size_t i = 0; i < cards.size(); ++i) {
-                    for (size_t j = i + 1; j < cards.size();) {
-                        if (cards[i].adjusted(-1.5, -1.5, 1.5, 1.5).intersects(cards[j])) {
-                            cards[i] |= cards[j];
-                            cards.erase(cards.begin() + ptrdiff_t(j));
-                        } else {
-                            ++j;
-                        }
-                    }
-                }
+                cards = mergeBlurClusters(blurReg, w->bufferGeometry().topLeft() - fg.topLeft());
 
                 if (!w->isDock()) {
                     const KWin::RectF borderSafeBounds =
@@ -2753,8 +2740,10 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
     const bool useTaskbarWallpaper = w->isDock()
         && m_taskbarWallpaperTex && !m_taskbarWallpaperTex->isNull()
         && screenTransformed;
+    const bool isMenuOrTip = !w->isDock() && isFramelessMenuOrTipPopup(w);
+    const bool isOsd = !w->isDock() && isPlasmaOsd(w);
     const bool usePyramidBlur = !useTaskbarWallpaper
-        && (usedCachedCards || isFramelessMenuOrTipPopup(w) || isPlasmaOsd(w));
+        && (usedCachedCards || isMenuOrTip || isOsd);
     // Include a 48 DIP backdrop halo around pyramid-blurred popups/flyouts (clamped to the
     // output viewport) so edge diffusion matches KWin BlurEffect (BlurStrength = 15) and
     // Windows 11 26H2 DWM GaussianBlur(sigma = 30 DIP) with zero boundary step on slide-out.
@@ -2831,63 +2820,28 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
         const bool blitOk = m_backdropFbo->blitFromRenderTarget(
             renderTarget, viewport, blitLogical, KWin::Rect(0, 0, w2, h2));
         if (blitOk) {
-            // Downsample: 1/2 (A) -> 1/4 (B) -> 1/8 (A) -> 1/16 (B) -> 1/32 (A) -> 1/64 (B)
-            KWin::GLFramebuffer::pushFramebuffer(m_backdropFbo.get());
-            m_blurFallbackFbo->blitFromFramebuffer(
-                KWin::Rect(0, 0, w2, h2), KWin::Rect(0, 0, w4, h4), GL_LINEAR);
-            KWin::GLFramebuffer::popFramebuffer();
-
-            KWin::GLFramebuffer::pushFramebuffer(m_blurFallbackFbo.get());
-            m_backdropFbo->blitFromFramebuffer(
-                KWin::Rect(0, 0, w4, h4), KWin::Rect(0, 0, w8, h8), GL_LINEAR);
-            KWin::GLFramebuffer::popFramebuffer();
-
-            KWin::GLFramebuffer::pushFramebuffer(m_backdropFbo.get());
-            m_blurFallbackFbo->blitFromFramebuffer(
-                KWin::Rect(0, 0, w8, h8), KWin::Rect(0, 0, w16, h16), GL_LINEAR);
-            KWin::GLFramebuffer::popFramebuffer();
-
-            KWin::GLFramebuffer::pushFramebuffer(m_blurFallbackFbo.get());
-            m_backdropFbo->blitFromFramebuffer(
-                KWin::Rect(0, 0, w16, h16), KWin::Rect(0, 0, w32, h32), GL_LINEAR);
-            KWin::GLFramebuffer::popFramebuffer();
-
-            KWin::GLFramebuffer::pushFramebuffer(m_backdropFbo.get());
-            m_blurFallbackFbo->blitFromFramebuffer(
-                KWin::Rect(0, 0, w32, h32), KWin::Rect(0, 0, w64, h64), GL_LINEAR);
-            padClampBorder(m_blurFallbackFbo.get(), w32, h32, w64, h64);
-            KWin::GLFramebuffer::popFramebuffer();
-
-            // Two C^2 binomial smoothing cycles at 1/64 <-> 1/32 eliminate box-grid Mach bands.
-            for (int pass = 0; pass < 2; ++pass) {
-                KWin::GLFramebuffer::pushFramebuffer(m_blurFallbackFbo.get());
-                m_backdropFbo->blitFromFramebuffer(
-                    KWin::Rect(0, 0, w64, h64), KWin::Rect(0, 0, w32, h32), GL_LINEAR);
-                if (pass == 1) {
-                    padClampBorder(m_backdropFbo.get(), w64, h64, w32, h32);
+            const auto stepBlit = [&padClampBorder](KWin::GLFramebuffer *src, KWin::GLFramebuffer *dst,
+                                                    int sw, int sh, int dw, int dh, bool pad) {
+                KWin::GLFramebuffer::pushFramebuffer(src);
+                dst->blitFromFramebuffer(KWin::Rect(0, 0, sw, sh), KWin::Rect(0, 0, dw, dh), GL_LINEAR);
+                if (pad) {
+                    padClampBorder(dst, sw, sh, dw, dh);
                 }
                 KWin::GLFramebuffer::popFramebuffer();
-
-                if (pass == 0) {
-                    KWin::GLFramebuffer::pushFramebuffer(m_backdropFbo.get());
-                    m_blurFallbackFbo->blitFromFramebuffer(
-                        KWin::Rect(0, 0, w32, h32), KWin::Rect(0, 0, w64, h64), GL_LINEAR);
-                    padClampBorder(m_blurFallbackFbo.get(), w32, h32, w64, h64);
-                    KWin::GLFramebuffer::popFramebuffer();
-                }
-            }
-
-            // Progressive tent upsample: 1/32 (A) -> 1/16 (B) -> 1/8 (A = m_backdropTex)
-            KWin::GLFramebuffer::pushFramebuffer(m_backdropFbo.get());
-            m_blurFallbackFbo->blitFromFramebuffer(
-                KWin::Rect(0, 0, w32, h32), KWin::Rect(0, 0, w16, h16), GL_LINEAR);
-            padClampBorder(m_blurFallbackFbo.get(), w32, h32, w16, h16);
-            KWin::GLFramebuffer::popFramebuffer();
-
-            KWin::GLFramebuffer::pushFramebuffer(m_blurFallbackFbo.get());
-            m_backdropFbo->blitFromFramebuffer(
-                KWin::Rect(0, 0, w16, h16), KWin::Rect(0, 0, w8, h8), GL_LINEAR);
-            KWin::GLFramebuffer::popFramebuffer();
+            };
+            auto *fboA = m_backdropFbo.get();
+            auto *fboB = m_blurFallbackFbo.get();
+            // Downsample 1/2 -> 1/64, two C^2 smoothing cycles at 1/64 <-> 1/32, upsample -> 1/8.
+            stepBlit(fboA, fboB, w2, h2, w4, h4, false);
+            stepBlit(fboB, fboA, w4, h4, w8, h8, false);
+            stepBlit(fboA, fboB, w8, h8, w16, h16, false);
+            stepBlit(fboB, fboA, w16, h16, w32, h32, false);
+            stepBlit(fboA, fboB, w32, h32, w64, h64, true);
+            stepBlit(fboB, fboA, w64, h64, w32, h32, false);
+            stepBlit(fboA, fboB, w32, h32, w64, h64, true);
+            stepBlit(fboB, fboA, w64, h64, w32, h32, true);
+            stepBlit(fboA, fboB, w32, h32, w16, h16, true);
+            stepBlit(fboB, fboA, w16, h16, w8, h8, false);
         }
         if (scissorBeforeBlit) {
             glEnable(GL_SCISSOR_TEST);
@@ -2972,7 +2926,6 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
             au.noiseStrength = 0.020f;
         }
     } else {
-        const bool isMenuOrTip = isFramelessMenuOrTipPopup(w);
         if (w->isTooltip()) {
             radiusDip = m_popups.contains(w) ? kKvantumTooltipRadiusDip : kPlasmaTooltipRadiusDip;
         } else {
@@ -3012,7 +2965,7 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
     // client surface's base veil (alpha = v) also fades by op = winOpacity, setting
     // alpha_a = op * (1 - v) / (1 - v * op) makes [AcrylicPreVeil + FadingSurface] equal
     // op * TargetAcrylic + (1 - op) * Backdrop identically.
-    if (!w->isDock() && (isFramelessMenuOrTipPopup(w) || isPlasmaOsd(w))
+    if (!w->isDock() && (isMenuOrTip || isOsd)
         && winOpacity < 0.999f && au.baseVeilOpacity > 0.0f && au.baseVeilOpacity < 0.95f) {
         const float denom = 1.0f - au.baseVeilOpacity * winOpacity;
         au.opacity = (denom > 1e-4f)

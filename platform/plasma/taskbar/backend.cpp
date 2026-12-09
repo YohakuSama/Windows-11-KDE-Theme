@@ -53,6 +53,7 @@
 #include <QMenu>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QScreen>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QVersionNumber>
@@ -96,11 +97,16 @@ Backend::Backend(QObject *parent)
         !initialTheme.isEmpty() && QIcon::themeName() != initialTheme) {
         QIcon::setThemeName(initialTheme);
     }
+    auto bumpThemeRevision = [this]() {
+        QPixmapCache::clear();
+        ++m_iconThemeRevision;
+        Q_EMIT iconThemeRevisionChanged();
+    };
     m_iconThemeWatcher = KConfigWatcher::create(globals);
     connect(m_iconThemeWatcher.data(),
             &KConfigWatcher::configChanged,
             this,
-            [this](const KConfigGroup &group, const QByteArrayList &) {
+            [this, bumpThemeRevision](const KConfigGroup &group, const QByteArrayList &) {
                 if (group.name() == QLatin1String("Icons") || group.name() == QLatin1String("General")) {
                     auto cfg = KSharedConfig::openConfig(QStringLiteral("kdeglobals"), KConfig::CascadeConfig);
                     cfg->reparseConfiguration();
@@ -108,9 +114,17 @@ Backend::Backend(QObject *parent)
                     if (!theme.isEmpty() && QIcon::themeName() != theme) {
                         QIcon::setThemeName(theme);
                     }
-                    QPixmapCache::clear();
-                    ++m_iconThemeRevision;
-                    Q_EMIT iconThemeRevisionChanged();
+                    bumpThemeRevision();
+                }
+            });
+    auto plasmaCfg = KSharedConfig::openConfig(QStringLiteral("plasmarc"), KConfig::CascadeConfig);
+    m_plasmaThemeWatcher = KConfigWatcher::create(plasmaCfg);
+    connect(m_plasmaThemeWatcher.data(),
+            &KConfigWatcher::configChanged,
+            this,
+            [bumpThemeRevision](const KConfigGroup &group, const QByteArrayList &) {
+                if (group.name() == QLatin1String("Theme")) {
+                    bumpThemeRevision();
                 }
             });
 
@@ -130,9 +144,19 @@ QVariant Backend::normalizedPanelIcon(const QVariant &decoration,
     QIcon original;
     QString cacheIdentity;
     const QString activeTheme = QIcon::themeName();
-    const auto hasWindowsModernAppIcon = [&activeTheme](const QString &iconName) -> bool {
+    const auto hasWindowsModernAppIcon = [&activeTheme, revision](const QString &iconName) -> bool {
         if (iconName.isEmpty() || iconName.contains(QLatin1Char('/'))) {
             return false;
+        }
+        static int cachedRev = -1;
+        static QHash<QString, bool> appIconCache;
+        if (cachedRev != revision) {
+            appIconCache.clear();
+            cachedRev = revision;
+        }
+        const QString k = activeTheme + QLatin1Char(':') + iconName;
+        if (const auto it = appIconCache.constFind(k); it != appIconCache.constEnd()) {
+            return it.value();
         }
         QStringList themes;
         if (activeTheme.startsWith(QLatin1String("windows-modern"))) {
@@ -141,15 +165,22 @@ QVariant Backend::normalizedPanelIcon(const QVariant &decoration,
         themes.append(QStringLiteral("windows-modern-light"));
         themes.append(QStringLiteral("windows-modern"));
         themes.removeDuplicates();
+        bool found = false;
         for (const QString &theme : std::as_const(themes)) {
             for (const QString &ext : {QStringLiteral(".svg"), QStringLiteral(".png")}) {
                 const QString rel = QStringLiteral("icons/") + theme + QStringLiteral("/apps/") + iconName + ext;
                 if (!QStandardPaths::locate(QStandardPaths::GenericDataLocation, rel).isEmpty()) {
-                    return true;
+                    found = true;
+                    break;
                 }
             }
+            if (found) break;
         }
-        return false;
+        if (appIconCache.size() >= 256) {
+            appIconCache.clear();
+        }
+        appIconCache.insert(k, found);
+        return found;
     };
 
     if (!launcherUrl.isEmpty()) {
@@ -208,6 +239,23 @@ QVariant Backend::normalizedPanelIcon(const QVariant &decoration,
     return QVariant::fromValue(normalized);
 }
 
+static QVector<qreal> activeMenuDprs()
+{
+    QVector<qreal> dprs;
+    dprs.reserve(4);
+    for (const QScreen *screen : QGuiApplication::screens()) {
+        if (!screen) continue;
+        const qreal d = screen->devicePixelRatio();
+        if (d > 0.0 && !dprs.contains(d)) {
+            dprs.append(d);
+        }
+    }
+    if (!dprs.contains(1.0)) {
+        dprs.append(1.0);
+    }
+    return dprs;
+}
+
 // Use the same private importer as the desktop context menu. A QIcon
 // returned to PlasmaExtras is already tinted; no inherited theme lookup
 // can replace a missing Windows role with a KDE icon.
@@ -218,48 +266,70 @@ QVariant Backend::nativeMenuIcon(const QString &role) const
     if (!validRole.match(role).hasMatch())
         return QVariant::fromValue(QIcon());
 
-    const auto path = QStandardPaths::locate(QStandardPaths::GenericDataLocation,
-        QStringLiteral("windows-modern/native-assets/icons/") + role + QStringLiteral(".svg"));
-    const QFileInfo info(path);
-    if (!info.isFile() || info.isSymLink())
-        return QVariant::fromValue(QIcon());
-
-    QFile svgFile(path);
-    if (!svgFile.open(QIODevice::ReadOnly))
-        return QVariant::fromValue(QIcon());
-    const QByteArray svgHead = svgFile.read(64 * 1024);
-    if (svgHead.isEmpty() || !svgHead.contains("<path") || svgHead.contains("<image"))
-        return QVariant::fromValue(QIcon());
-
     const QPalette palette = QApplication::palette("QMenu");
-    const auto plasmaConfig = KSharedConfig::openConfig(QStringLiteral("plasmarc"), KConfig::CascadeConfig);
-    const QString plasmaTheme = KConfigGroup(plasmaConfig, QStringLiteral("Theme")).readEntry("name", QString());
-    const auto globalConfig = KSharedConfig::openConfig(QStringLiteral("kdeglobals"), KConfig::CascadeConfig);
-    const QString scheme = KConfigGroup(globalConfig, QStringLiteral("General")).readEntry("ColorScheme", QString());
-    bool dark = palette.color(QPalette::Active, QPalette::Window).lightness() < 128;
-    if (plasmaTheme == QStringLiteral("Windows-modern-light"))
-        dark = false;
-    else if (plasmaTheme == QStringLiteral("Windows-modern-dark"))
-        dark = true;
-    else if (scheme == QStringLiteral("WindowsModernLight"))
-        dark = false;
-    else if (scheme == QStringLiteral("WindowsModernDark"))
-        dark = true;
+    if (m_menuDarkRevision != m_iconThemeRevision) {
+        const auto plasmaConfig = KSharedConfig::openConfig(QStringLiteral("plasmarc"), KConfig::CascadeConfig);
+        const QString plasmaTheme = KConfigGroup(plasmaConfig, QStringLiteral("Theme")).readEntry("name", QString());
+        const auto globalConfig = KSharedConfig::openConfig(QStringLiteral("kdeglobals"), KConfig::CascadeConfig);
+        const QString scheme = KConfigGroup(globalConfig, QStringLiteral("General")).readEntry("ColorScheme", QString());
+        bool dark = palette.color(QPalette::Active, QPalette::Window).lightness() < 128;
+        if (plasmaTheme == QLatin1String("Windows-modern-light"))
+            dark = false;
+        else if (plasmaTheme == QLatin1String("Windows-modern-dark"))
+            dark = true;
+        else if (scheme == QLatin1String("WindowsModernLight"))
+            dark = false;
+        else if (scheme == QLatin1String("WindowsModernDark"))
+            dark = true;
+        m_menuDarkMode = dark;
+        m_menuDarkRevision = m_iconThemeRevision;
+    }
 
-    const QColor foreground(dark ? QStringLiteral("#FFFFFF") : QStringLiteral("#1E1E1E"));
-    QColor disabled = foreground;
-    disabled.setAlpha(96);
+    const QColor foreground(m_menuDarkMode ? QStringLiteral("#FFFFFF") : QStringLiteral("#1E1E1E"));
     const QColor selected = palette.color(QPalette::Active, QPalette::HighlightedText);
-    const QString key = path + QString::number(info.lastModified().toMSecsSinceEpoch())
-        + foreground.name(QColor::HexArgb) + disabled.name(QColor::HexArgb)
-        + selected.name(QColor::HexArgb);
-    static QHash<QString, QIcon> cache;
-    const auto cached = cache.constFind(key);
-    if (cached != cache.constEnd())
+    const QString key = role + QLatin1Char(':') + QString::number(m_iconThemeRevision)
+        + QLatin1Char(':') + (m_menuDarkMode ? QLatin1Char('d') : QLatin1Char('l'))
+        + QLatin1Char(':') + selected.name(QColor::HexArgb);
+    static QHash<QString, QIcon> iconCache;
+    if (const auto cached = iconCache.constFind(key); cached != iconCache.constEnd())
         return QVariant::fromValue(cached.value());
 
+    // Cache validated vector-SVG filesystem lookups per (role, revision) so missing
+    // context probes never re-stat or re-read 64 KB from disk.
+    static int pathCacheRev = -1;
+    static QHash<QString, QString> pathCache;
+    if (pathCacheRev != m_iconThemeRevision) {
+        pathCache.clear();
+        iconCache.clear();
+        pathCacheRev = m_iconThemeRevision;
+    }
+    QString path;
+    if (const auto pit = pathCache.constFind(role); pit != pathCache.constEnd()) {
+        path = pit.value();
+    } else {
+        const QString located = QStandardPaths::locate(QStandardPaths::GenericDataLocation,
+            QStringLiteral("windows-modern/native-assets/icons/") + role + QStringLiteral(".svg"));
+        const QFileInfo info(located);
+        if (info.isFile() && !info.isSymLink()) {
+            QFile svgFile(located);
+            if (svgFile.open(QIODevice::ReadOnly)) {
+                const QByteArray svgHead = svgFile.read(64 * 1024);
+                if (!svgHead.isEmpty() && svgHead.contains("<path") && !svgHead.contains("<image")) {
+                    path = located;
+                }
+            }
+        }
+        if (pathCache.size() >= 512)
+            pathCache.clear();
+        pathCache.insert(role, path);
+    }
+    if (path.isEmpty())
+        return QVariant::fromValue(QIcon());
+
+    QColor disabled = foreground;
+    disabled.setAlpha(96);
     QIcon icon;
-    for (const qreal dpr : {1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0}) {
+    for (const qreal dpr : activeMenuDprs()) {
         const int size = qRound(16 * dpr);
         QImageReader reader(path);
         reader.setScaledSize(QSize(size, size));
@@ -281,9 +351,9 @@ QVariant Backend::nativeMenuIcon(const QString &role) const
         add(selected, QIcon::Selected);
     }
     if (!icon.isNull()) {
-        if (cache.size() >= 128)
-            cache.clear();
-        cache.insert(key, icon);
+        if (iconCache.size() >= 256)
+            iconCache.clear();
+        iconCache.insert(key, icon);
     }
     return QVariant::fromValue(icon);
 }
@@ -464,6 +534,15 @@ QIcon Backend::resolveJumpListMenuIcon(const QString &iconName,
         if (raw.contains(QLatin1Char('/'))) {
             return nativeMenuIcon(raw).value<QIcon>();
         }
+        static int resolvedRev = -1;
+        static QHash<QString, QString> stemToRole;
+        if (resolvedRev != m_iconThemeRevision) {
+            stemToRole.clear();
+            resolvedRev = m_iconThemeRevision;
+        }
+        if (const auto it = stemToRole.constFind(raw); it != stemToRole.constEnd()) {
+            return it.value().isEmpty() ? QIcon() : nativeMenuIcon(it.value()).value<QIcon>();
+        }
         const QStringList stems = raw.endsWith(QStringLiteral("-symbolic"))
             ? QStringList{raw, raw.left(raw.size() - 9)}
             : QStringList{raw + QStringLiteral("-symbolic"), raw};
@@ -478,12 +557,17 @@ QIcon Backend::resolveJumpListMenuIcon(const QString &iconName,
         };
         for (const QString &stem : stems) {
             for (const QString &ctx : contexts) {
-                const QIcon ic = nativeMenuIcon(ctx + stem).value<QIcon>();
+                const QString fullRole = ctx + stem;
+                const QIcon ic = nativeMenuIcon(fullRole).value<QIcon>();
                 if (!ic.isNull()) {
+                    if (stemToRole.size() >= 256)
+                        stemToRole.clear();
+                    stemToRole.insert(raw, fullRole);
                     return ic;
                 }
             }
         }
+        stemToRole.insert(raw, QString());
         return {};
     };
 
@@ -494,83 +578,73 @@ QIcon Backend::resolveJumpListMenuIcon(const QString &iconName,
         if (combined.isEmpty()) {
             return QStringLiteral("window-new-symbolic");
         }
-        if (QRegularExpression(QStringLiteral("(record|screencast|录制|录像)")).match(combined).hasMatch()) {
-            if (QRegularExpression(QStringLiteral("(rectangular|region|矩形|区域)")).match(combined).hasMatch()) {
+        static const QRegularExpression reRecord(QStringLiteral("(record|screencast|录制|录像)"));
+        static const QRegularExpression reRegion(QStringLiteral("(rectangular|region|矩形|区域)"));
+        static const QRegularExpression reWindow(QStringLiteral("(window|窗口)"));
+        if (reRecord.match(combined).hasMatch()) {
+            if (reRegion.match(combined).hasMatch())
                 return QStringLiteral("media-record-symbolic");
-            }
-            if (QRegularExpression(QStringLiteral("(window|窗口)")).match(combined).hasMatch()) {
+            if (reWindow.match(combined).hasMatch())
                 return QStringLiteral("preferences-desktop-animations-symbolic");
-            }
             return QStringLiteral("camera-video-symbolic");
         }
-        static const struct {
-            const char *pattern;
-            const char *role;
-        } kRules[] = {
-            {"(private|incognito|inprivate|隐私|隐身|无痕|プライベート|시크릿|priv[éea]|приват)", "wm-inprivate-symbolic"},
-            {"(\\bcommunity\\b|社区|社群|论坛)", "preferences-desktop-feedback-symbolic"},
-            {"(\\bfriends?\\b|好友|朋友)", "preferences-system-users-symbolic"},
-            {"(profile|account|配置文件|配置方案|个人资料|账户|账号|プロファイル|프로필)", "user-identity-symbolic"},
-            {"(rectangular|region|crop|矩形|区域)", "transform-crop-symbolic"},
-            {"(cursor|pointer|光标|指针)", "preferences-desktop-cursors-symbolic"},
-            {"(active\\s*window|windowshot|活动窗口|当前窗口)", "window-symbolic"},
-            {"(entire\\s*desktop|whole\\s*desktop|fullscreenscreenshot|整个桌面|全桌面)", "view-fullscreen-symbolic"},
-            {"(fullscreen|full\\s*screen|current\\s*monitor|big\\s*picture|当前显示器|大屏幕|全屏)", "video-display-symbolic"},
-            {"(screenshot|capture|截图|捕获|拍照)", "camera-photo-symbolic"},
-            {"(\\bstore\\b|\\bshop\\b|商店|商城)", "applications-all-symbolic"},
-            {"(\\blibrary\\b|游戏库|^库$|\\s库$)", "preferences-desktop-gaming-symbolic"},
-            {"(\\bservers?\\b|服务器)", "network-wired-symbolic"},
-            {"(\\bnews\\b|新闻|资讯)", "view-list-details-symbolic"},
-            {"(\\btab\\b|new\\s*tab|标签页|分页|タブ|탭)", "tab-new-symbolic"},
-            {"(setting|preferenc|configure|设置|首选项)", "configure-symbolic"},
-            {"(update|更新)", "update-low-symbolic"},
+        struct CompiledRule {
+            QRegularExpression re;
+            QString role;
+        };
+        static const QVector<CompiledRule> kRules = {
+            {QRegularExpression(QStringLiteral("(private|incognito|inprivate|隐私|隐身|无痕|プライベート|시크릿|priv[éea]|приват)")), QStringLiteral("wm-inprivate-symbolic")},
+            {QRegularExpression(QStringLiteral("(\\bcommunity\\b|社区|社群|论坛)")), QStringLiteral("preferences-desktop-feedback-symbolic")},
+            {QRegularExpression(QStringLiteral("(\\bfriends?\\b|好友|朋友)")), QStringLiteral("preferences-system-users-symbolic")},
+            {QRegularExpression(QStringLiteral("(profile|account|配置文件|配置方案|个人资料|账户|账号|プロファイル|프로필)")), QStringLiteral("user-identity-symbolic")},
+            {QRegularExpression(QStringLiteral("(rectangular|region|crop|矩形|区域)")), QStringLiteral("transform-crop-symbolic")},
+            {QRegularExpression(QStringLiteral("(cursor|pointer|光标|指针)")), QStringLiteral("preferences-desktop-cursors-symbolic")},
+            {QRegularExpression(QStringLiteral("(active\\s*window|windowshot|活动窗口|当前窗口)")), QStringLiteral("window-symbolic")},
+            {QRegularExpression(QStringLiteral("(entire\\s*desktop|whole\\s*desktop|fullscreenscreenshot|整个桌面|全桌面)")), QStringLiteral("view-fullscreen-symbolic")},
+            {QRegularExpression(QStringLiteral("(fullscreen|full\\s*screen|current\\s*monitor|big\\s*picture|当前显示器|大屏幕|全屏)")), QStringLiteral("video-display-symbolic")},
+            {QRegularExpression(QStringLiteral("(screenshot|capture|截图|捕获|拍照)")), QStringLiteral("camera-photo-symbolic")},
+            {QRegularExpression(QStringLiteral("(\\bstore\\b|\\bshop\\b|商店|商城)")), QStringLiteral("applications-all-symbolic")},
+            {QRegularExpression(QStringLiteral("(\\blibrary\\b|游戏库|^库$|\\s库$)")), QStringLiteral("preferences-desktop-gaming-symbolic")},
+            {QRegularExpression(QStringLiteral("(\\bservers?\\b|服务器)")), QStringLiteral("network-wired-symbolic")},
+            {QRegularExpression(QStringLiteral("(\\bnews\\b|新闻|资讯)")), QStringLiteral("view-list-details-symbolic")},
+            {QRegularExpression(QStringLiteral("(\\btab\\b|new\\s*tab|标签页|分页|タブ|탭)")), QStringLiteral("tab-new-symbolic")},
+            {QRegularExpression(QStringLiteral("(setting|preferenc|configure|设置|首选项)")), QStringLiteral("configure-symbolic")},
+            {QRegularExpression(QStringLiteral("(update|更新)")), QStringLiteral("update-low-symbolic")},
         };
         for (const auto &rule : kRules) {
-            const QRegularExpression re(QString::fromUtf8(rule.pattern));
-            if (re.match(combined).hasMatch()) {
-                return QString::fromLatin1(rule.role);
+            if (rule.re.match(combined).hasMatch()) {
+                return rule.role;
             }
         }
         return QStringLiteral("window-new-symbolic");
     };
 
+    static const QHash<QString, QString> kKcmOverrides = {
+        {QStringLiteral("kcm_plasmakeyboard"), QStringLiteral("input-keyboard-virtual-symbolic")},
+        {QStringLiteral("kcm_virtualkeyboard"), QStringLiteral("input-keyboard-virtual-symbolic")},
+        {QStringLiteral("kcm_recentfiles"), QStringLiteral("document-open-recent-symbolic")},
+        {QStringLiteral("kcm_desktoptheme"), QStringLiteral("plasma-symbolic")},
+        {QStringLiteral("kcm_style"), QStringLiteral("preferences-desktop-default-applications-symbolic")},
+        {QStringLiteral("kcm_kwindecoration"), QStringLiteral("window-symbolic")},
+        {QStringLiteral("kcm_kwinxwayland"), QStringLiteral("window-symbolic")},
+        {QStringLiteral("kcm_wayland"), QStringLiteral("window-symbolic")},
+        {QStringLiteral("kcm_soundtheme"), QStringLiteral("wm-start-music-symbolic")},
+        {QStringLiteral("kcm_qtquicksettings"), QStringLiteral("preferences-desktop-effects-symbolic")},
+        {QStringLiteral("kcm_solid_actions"), QStringLiteral("drive-removable-media-symbolic")},
+    };
     QString kcmId = storageId.trimmed().toLower();
     if (kcmId.endsWith(QStringLiteral(".desktop"))) {
         kcmId.chop(8);
     }
-    if (kcmId == QLatin1String("kcm_plasmakeyboard") || kcmId == QLatin1String("kcm_virtualkeyboard")) {
-        return tryBareOrContextualRole(QStringLiteral("input-keyboard-virtual-symbolic"));
-    }
-    if (kcmId == QLatin1String("kcm_recentfiles")) {
-        return tryBareOrContextualRole(QStringLiteral("document-open-recent-symbolic"));
-    }
-    if (kcmId == QLatin1String("kcm_desktoptheme")) {
-        return tryBareOrContextualRole(QStringLiteral("plasma-symbolic"));
-    }
-    if (kcmId == QLatin1String("kcm_style")) {
-        return tryBareOrContextualRole(QStringLiteral("preferences-desktop-default-applications-symbolic"));
-    }
-    if (kcmId == QLatin1String("kcm_kwindecoration")
-        || kcmId == QLatin1String("kcm_kwinxwayland")
-        || kcmId == QLatin1String("kcm_wayland")) {
-        return tryBareOrContextualRole(QStringLiteral("window-symbolic"));
-    }
-    if (kcmId == QLatin1String("kcm_soundtheme")) {
-        return tryBareOrContextualRole(QStringLiteral("wm-start-music-symbolic"));
-    }
-    if (kcmId == QLatin1String("kcm_qtquicksettings")) {
-        return tryBareOrContextualRole(QStringLiteral("preferences-desktop-effects-symbolic"));
-    }
-    if (kcmId == QLatin1String("kcm_solid_actions")) {
-        return tryBareOrContextualRole(QStringLiteral("drive-removable-media-symbolic"));
+    if (const auto kit = kKcmOverrides.constFind(kcmId); kit != kKcmOverrides.constEnd()) {
+        return tryBareOrContextualRole(kit.value());
     }
 
     QString clean = iconName.trimmed();
     if (clean.endsWith(QStringLiteral(".svg"), Qt::CaseInsensitive)) {
         clean.chop(4);
     }
-    const qsizetype slash = clean.lastIndexOf(QLatin1Char('/'));
-    if (slash >= 0) {
+    if (const qsizetype slash = clean.lastIndexOf(QLatin1Char('/')); slash >= 0) {
         clean = clean.mid(slash + 1);
     }
 
@@ -578,66 +652,70 @@ QIcon Backend::resolveJumpListMenuIcon(const QString &iconName,
     label.remove(QLatin1Char('&'));
     const QString lowerLabel = label.trimmed().toLower();
 
+    static const QRegularExpression reVirtualKb(
+        QStringLiteral("(屏幕键盘|虚拟键盘|触控键盘|on-screen\\s*keyboard|virtual\\s*keyboard|touch\\s*keyboard|화면\\s*키보드|スクリーン\\s*キーボード|bildschirmtastatur|clavier\\s*visuel|teclado\\s*en\\s*pantalla)"));
+    static const QRegularExpression reRecentFiles(QStringLiteral("(最近文件|近期文件|recent\\s*files)"));
+    static const QHash<QString, QString> kDirectAliases = {
+        {QStringLiteral("krunner"), QStringLiteral("plasma-search-symbolic")},
+        {QStringLiteral("org.kde.krunner"), QStringLiteral("plasma-search-symbolic")},
+        {QStringLiteral("plasma-search"), QStringLiteral("plasma-search-symbolic")},
+        {QStringLiteral("baloo"), QStringLiteral("plasma-search-symbolic")},
+        {QStringLiteral("dolphin"), QStringLiteral("system-file-manager-symbolic")},
+        {QStringLiteral("org.kde.dolphin"), QStringLiteral("system-file-manager-symbolic")},
+        {QStringLiteral("system-file-manager"), QStringLiteral("system-file-manager-symbolic")},
+        {QStringLiteral("konsole"), QStringLiteral("utilities-terminal-symbolic")},
+        {QStringLiteral("org.kde.konsole"), QStringLiteral("utilities-terminal-symbolic")},
+        {QStringLiteral("yakuake"), QStringLiteral("utilities-terminal-symbolic")},
+        {QStringLiteral("org.kde.yakuake"), QStringLiteral("utilities-terminal-symbolic")},
+        {QStringLiteral("terminal"), QStringLiteral("utilities-terminal-symbolic")},
+        {QStringLiteral("utilities-terminal"), QStringLiteral("utilities-terminal-symbolic")},
+        {QStringLiteral("systemsettings"), QStringLiteral("preferences-system-symbolic")},
+        {QStringLiteral("org.kde.systemsettings"), QStringLiteral("preferences-system-symbolic")},
+        {QStringLiteral("preferences-system"), QStringLiteral("preferences-system-symbolic")},
+        {QStringLiteral("discover"), QStringLiteral("applications-all-symbolic")},
+        {QStringLiteral("org.kde.discover"), QStringLiteral("applications-all-symbolic")},
+        {QStringLiteral("plasmadiscover"), QStringLiteral("applications-all-symbolic")},
+        {QStringLiteral("software-store"), QStringLiteral("applications-all-symbolic")},
+        {QStringLiteral("system-software-install"), QStringLiteral("applications-all-symbolic")},
+        {QStringLiteral("plasma-systemmonitor"), QStringLiteral("speedometer-symbolic")},
+        {QStringLiteral("org.kde.plasma-systemmonitor"), QStringLiteral("speedometer-symbolic")},
+        {QStringLiteral("ksysguard"), QStringLiteral("speedometer-symbolic")},
+        {QStringLiteral("utilities-system-monitor"), QStringLiteral("speedometer-symbolic")},
+        {QStringLiteral("gwenview"), QStringLiteral("insert-image-symbolic")},
+        {QStringLiteral("org.kde.gwenview"), QStringLiteral("insert-image-symbolic")},
+        {QStringLiteral("multimedia-photo-viewer"), QStringLiteral("insert-image-symbolic")},
+        {QStringLiteral("accessories-image-viewer"), QStringLiteral("insert-image-symbolic")},
+        {QStringLiteral("preferences-desktop-theme-global"), QStringLiteral("preferences-desktop-theme-global-symbolic")},
+        {QStringLiteral("preferences-desktop-theme"), QStringLiteral("preferences-desktop-theme-symbolic")},
+        {QStringLiteral("preferences-desktop-plasma-theme"), QStringLiteral("plasma-symbolic")},
+        {QStringLiteral("preferences-desktop-theme-applications"), QStringLiteral("preferences-desktop-default-applications-symbolic")},
+        {QStringLiteral("preferences-desktop-theme-windowdecorations"), QStringLiteral("window-symbolic")},
+        {QStringLiteral("xorg"), QStringLiteral("window-symbolic")},
+        {QStringLiteral("wayland"), QStringLiteral("window-symbolic")},
+        {QStringLiteral("preferences-system-power-management"), QStringLiteral("preferences-system-power-management-symbolic")},
+        {QStringLiteral("ktip"), QStringLiteral("dialog-information-symbolic")},
+        {QStringLiteral("dialog-information"), QStringLiteral("dialog-information-symbolic")},
+        {QStringLiteral("redshift-status-on"), QStringLiteral("wm-night-light-symbolic")},
+        {QStringLiteral("lighttable"), QStringLiteral("lighttable-symbolic")},
+        {QStringLiteral("emblem-music-symbolic"), QStringLiteral("wm-start-music-symbolic")},
+        {QStringLiteral("emblem-music"), QStringLiteral("wm-start-music-symbolic")},
+        {QStringLiteral("update-low"), QStringLiteral("update-low-symbolic")},
+        {QStringLiteral("update-medium"), QStringLiteral("update-low-symbolic")},
+        {QStringLiteral("update-high"), QStringLiteral("update-low-symbolic")},
+        {QStringLiteral("update-none"), QStringLiteral("update-low-symbolic")},
+        {QStringLiteral("view-private"), QStringLiteral("wm-inprivate-symbolic")},
+        {QStringLiteral("view-private-symbolic"), QStringLiteral("wm-inprivate-symbolic")},
+        {QStringLiteral("fcitx"), QStringLiteral("input-keyboard-symbolic")},
+        {QStringLiteral("org.fcitx.fcitx5"), QStringLiteral("input-keyboard-symbolic")},
+    };
+
     QString mapped = clean;
-    if (clean == QLatin1String("input-keyboard")
-        && QRegularExpression(QStringLiteral("(屏幕键盘|虚拟键盘|触控键盘|on-screen\\s*keyboard|virtual\\s*keyboard|touch\\s*keyboard|화면\\s*키보드|スクリーン\\s*キーボード|bildschirmtastatur|clavier\\s*visuel|teclado\\s*en\\s*pantalla)"))
-               .match(lowerLabel)
-               .hasMatch()) {
+    if (clean == QLatin1String("input-keyboard") && reVirtualKb.match(lowerLabel).hasMatch()) {
         mapped = QStringLiteral("input-keyboard-virtual-symbolic");
-    } else if (clean == QLatin1String("preferences-system-time")
-               && QRegularExpression(QStringLiteral("(最近文件|近期文件|recent\\s*files)")).match(lowerLabel).hasMatch()) {
+    } else if (clean == QLatin1String("preferences-system-time") && reRecentFiles.match(lowerLabel).hasMatch()) {
         mapped = QStringLiteral("document-open-recent-symbolic");
-    } else if (clean == QLatin1String("krunner") || clean == QLatin1String("org.kde.krunner")
-               || clean == QLatin1String("plasma-search") || clean == QLatin1String("baloo")) {
-        mapped = QStringLiteral("plasma-search-symbolic");
-    } else if (clean == QLatin1String("dolphin") || clean == QLatin1String("org.kde.dolphin")
-               || clean == QLatin1String("system-file-manager")) {
-        mapped = QStringLiteral("system-file-manager-symbolic");
-    } else if (clean == QLatin1String("konsole") || clean == QLatin1String("org.kde.konsole")
-               || clean == QLatin1String("yakuake") || clean == QLatin1String("org.kde.yakuake")
-               || clean == QLatin1String("terminal") || clean == QLatin1String("utilities-terminal")) {
-        mapped = QStringLiteral("utilities-terminal-symbolic");
-    } else if (clean == QLatin1String("systemsettings") || clean == QLatin1String("org.kde.systemsettings")
-               || clean == QLatin1String("preferences-system")) {
-        mapped = QStringLiteral("preferences-system-symbolic");
-    } else if (clean == QLatin1String("discover") || clean == QLatin1String("org.kde.discover")
-               || clean == QLatin1String("plasmadiscover") || clean == QLatin1String("software-store")
-               || clean == QLatin1String("system-software-install")) {
-        mapped = QStringLiteral("applications-all-symbolic");
-    } else if (clean == QLatin1String("plasma-systemmonitor") || clean == QLatin1String("org.kde.plasma-systemmonitor")
-               || clean == QLatin1String("ksysguard") || clean == QLatin1String("utilities-system-monitor")) {
-        mapped = QStringLiteral("speedometer-symbolic");
-    } else if (clean == QLatin1String("gwenview") || clean == QLatin1String("org.kde.gwenview")
-               || clean == QLatin1String("multimedia-photo-viewer") || clean == QLatin1String("accessories-image-viewer")) {
-        mapped = QStringLiteral("insert-image-symbolic");
-    } else if (clean == QLatin1String("preferences-desktop-theme-global")) {
-        mapped = QStringLiteral("preferences-desktop-theme-global-symbolic");
-    } else if (clean == QLatin1String("preferences-desktop-theme")) {
-        mapped = QStringLiteral("preferences-desktop-theme-symbolic");
-    } else if (clean == QLatin1String("preferences-desktop-plasma-theme")) {
-        mapped = QStringLiteral("plasma-symbolic");
-    } else if (clean == QLatin1String("preferences-desktop-theme-applications")) {
-        mapped = QStringLiteral("preferences-desktop-default-applications-symbolic");
-    } else if (clean == QLatin1String("preferences-desktop-theme-windowdecorations")
-               || clean == QLatin1String("xorg") || clean == QLatin1String("wayland")) {
-        mapped = QStringLiteral("window-symbolic");
-    } else if (clean == QLatin1String("preferences-system-power-management")) {
-        mapped = QStringLiteral("preferences-system-power-management-symbolic");
-    } else if (clean == QLatin1String("ktip") || clean == QLatin1String("dialog-information")) {
-        mapped = QStringLiteral("dialog-information-symbolic");
-    } else if (clean == QLatin1String("redshift-status-on")) {
-        mapped = QStringLiteral("wm-night-light-symbolic");
-    } else if (clean == QLatin1String("lighttable")) {
-        mapped = QStringLiteral("lighttable-symbolic");
-    } else if (clean == QLatin1String("emblem-music-symbolic") || clean == QLatin1String("emblem-music")) {
-        mapped = QStringLiteral("wm-start-music-symbolic");
-    } else if (clean == QLatin1String("update-low") || clean == QLatin1String("update-medium")
-               || clean == QLatin1String("update-high") || clean == QLatin1String("update-none")) {
-        mapped = QStringLiteral("update-low-symbolic");
-    } else if (clean == QLatin1String("view-private") || clean == QLatin1String("view-private-symbolic")) {
-        mapped = QStringLiteral("wm-inprivate-symbolic");
-    } else if (clean == QLatin1String("fcitx") || clean == QLatin1String("org.fcitx.fcitx5")) {
-        mapped = QStringLiteral("input-keyboard-symbolic");
+    } else if (const auto ait = kDirectAliases.constFind(clean); ait != kDirectAliases.constEnd()) {
+        mapped = ait.value();
     }
 
     if (!mapped.isEmpty()) {

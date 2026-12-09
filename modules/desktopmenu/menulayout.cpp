@@ -7,6 +7,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QFontMetrics>
+#include <QGuiApplication>
 #include <QHash>
 #include <QIcon>
 #include <QImageReader>
@@ -18,6 +19,7 @@
 #include <QPixmap>
 #include <QPointer>
 #include <QProxyStyle>
+#include <QScreen>
 #include <QSet>
 #include <QStandardPaths>
 #include <QStyleFactory>
@@ -73,10 +75,32 @@ QColor shellTwoToneAccent(const QColor &accent, bool dark)
     const float liftedL = qBound(0.64f, l + 0.24f, 0.76f);
     return QColor::fromHslF(h, liftedS, liftedL, 1.0f);
 }
+QVector<qreal> activeMenuScreenDprs()
+{
+    QVector<qreal> dprs;
+    dprs.reserve(4);
+    for (const QScreen *screen : QGuiApplication::screens()) {
+        if (!screen) continue;
+        const qreal d = screen->devicePixelRatio();
+        if (d > 0.0 && !dprs.contains(d))
+            dprs.append(d);
+    }
+    if (!dprs.contains(1.0))
+        dprs.append(1.0);
+    return dprs;
+}
 QIcon renderShellMenuSvg(const QString &shellAsset, bool dark, const QColor &accent)
 {
     if (shellAsset.isEmpty() || shellAsset.contains(QLatin1Char('/')) || shellAsset.contains(QStringLiteral("..")))
         return {};
+    const QColor effectiveAccent = shellTwoToneAccent(accent, dark);
+    const QByteArray accentHex = effectiveAccent.isValid() ? effectiveAccent.name(QColor::HexRgb).toLatin1() : QByteArray();
+    const auto cacheKey = (dark ? QStringLiteral("d:") : QStringLiteral("l:"))
+        + shellAsset + QLatin1Char(':') + QString::fromLatin1(accentHex);
+    static QHash<QString, QIcon> cache;
+    if (const auto it = cache.constFind(cacheKey); it != cache.constEnd())
+        return it.value();
+
     const auto path = QStandardPaths::locate(
         QStandardPaths::GenericDataLocation,
         QStringLiteral("windows-modern/shell-assets/context-menu/")
@@ -87,12 +111,6 @@ QIcon renderShellMenuSvg(const QString &shellAsset, bool dark, const QColor &acc
     const QFileInfo info(path);
     if (!info.isFile() || info.isSymLink() || info.size() <= 0 || info.size() > maxMenuSvgBytes)
         return {};
-    const QColor effectiveAccent = shellTwoToneAccent(accent, dark);
-    const QByteArray accentHex = effectiveAccent.isValid() ? effectiveAccent.name(QColor::HexRgb).toLatin1() : QByteArray();
-    const auto key = path + QLatin1Char(':') + QString::fromLatin1(accentHex)
-        + QLatin1Char(':') + QString::number(info.lastModified().toMSecsSinceEpoch());
-    static QHash<QString, QIcon> cache;
-    if (cache.contains(key)) return cache.value(key);
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) return {};
     QByteArray svg = file.readAll();
@@ -102,7 +120,7 @@ QIcon renderShellMenuSvg(const QString &shellAsset, bool dark, const QColor &acc
         svg.replace(stockAccent.toLower(), accentHex);
     }
     QIcon result;
-    for (const qreal dpr : {1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0}) {
+    for (const qreal dpr : activeMenuScreenDprs()) {
         const int size = qRound(16 * dpr);
         QBuffer buffer(&svg);
         if (!buffer.open(QIODevice::ReadOnly)) continue;
@@ -116,7 +134,7 @@ QIcon renderShellMenuSvg(const QString &shellAsset, bool dark, const QColor &acc
         result.addPixmap(dimmedMenuPixmap(image, dpr), QIcon::Disabled);
     }
     if (cache.size() >= 128) cache.clear();
-    if (!result.isNull()) cache.insert(key, result);
+    if (!result.isNull()) cache.insert(cacheKey, result);
     return result;
 }
 bool isVectorGlyphSvg(const QString &path)
@@ -126,6 +144,28 @@ bool isVectorGlyphSvg(const QString &path)
         return false;
     const QByteArray head = file.read(maxMenuSvgBytes);
     return !head.isEmpty() && head.contains("<path") && !head.contains("<image");
+}
+QString locateVectorGlyphSvg(const QString &role)
+{
+    if (role.isEmpty()) return {};
+    static QHash<QString, QString> pathCache;
+    if (const auto it = pathCache.constFind(role); it != pathCache.constEnd())
+        return it.value();
+    QString validPath;
+    const QString path = QStandardPaths::locate(
+        QStandardPaths::GenericDataLocation,
+        QStringLiteral("windows-modern/native-assets/icons/") + role + QStringLiteral(".svg"),
+        QStandardPaths::LocateFile);
+    if (!path.isEmpty()) {
+        const QFileInfo info(path);
+        if (info.isFile() && !info.isSymLink() && info.size() > 0
+            && info.size() <= maxMenuSvgBytes && isVectorGlyphSvg(path)) {
+            validPath = path;
+        }
+    }
+    if (pathCache.size() >= 512) pathCache.clear();
+    pathCache.insert(role, validPath);
+    return validPath;
 }
 QString resolveNativeGlyphRoleForIconName(const QString &rawName)
 {
@@ -137,6 +177,9 @@ QString resolveNativeGlyphRoleForIconName(const QString &rawName)
         clean = clean.mid(slash + 1);
     if (clean.isEmpty())
         return {};
+    static QHash<QString, QString> nameToRole;
+    if (const auto it = nameToRole.constFind(clean); it != nameToRole.constEnd())
+        return it.value();
     const QStringList candidates = clean.endsWith(QStringLiteral("-symbolic"))
         ? QStringList{clean, clean.left(clean.size() - 9)}
         : QStringList{clean + QStringLiteral("-symbolic"), clean};
@@ -149,23 +192,21 @@ QString resolveNativeGlyphRoleForIconName(const QString &rawName)
         QStringLiteral("places/"),
         QStringLiteral("emblems/"),
     };
+    QString found;
     for (const QString &name : candidates) {
         if (name.isEmpty()) continue;
         for (const QString &ctx : contexts) {
             const QString role = ctx + name;
-            const QString path = QStandardPaths::locate(
-                QStandardPaths::GenericDataLocation,
-                QStringLiteral("windows-modern/native-assets/icons/") + role + QStringLiteral(".svg"),
-                QStandardPaths::LocateFile);
-            if (path.isEmpty()) continue;
-            const QFileInfo info(path);
-            if (info.isFile() && !info.isSymLink() && info.size() > 0
-                && info.size() <= maxMenuSvgBytes && isVectorGlyphSvg(path)) {
-                return role;
+            if (!locateVectorGlyphSvg(role).isEmpty()) {
+                found = role;
+                break;
             }
         }
+        if (!found.isEmpty()) break;
     }
-    return {};
+    if (nameToRole.size() >= 256) nameToRole.clear();
+    nameToRole.insert(clean, found);
+    return found;
 }
 QIcon nativeMenuIcon(const QString &role, const QString &fallbackRole,
                      const QString &shellAsset, bool dark, const QColor &accent,
@@ -175,30 +216,20 @@ QIcon nativeMenuIcon(const QString &role, const QString &fallbackRole,
         return twoTone;
     QString resolvedPath;
     for (const auto &candidate : {role, fallbackRole}) {
-        if (candidate.isEmpty()) continue;
-        const QString path = QStandardPaths::locate(
-            QStandardPaths::GenericDataLocation,
-            QStringLiteral("windows-modern/native-assets/icons/") + candidate + QStringLiteral(".svg"),
-            QStandardPaths::LocateFile);
-        if (path.isEmpty()) continue;
-        const QFileInfo info(path);
-        if (info.isFile() && !info.isSymLink() && info.size() > 0
-            && info.size() <= maxMenuSvgBytes && isVectorGlyphSvg(path)) {
-            resolvedPath = path;
+        resolvedPath = locateVectorGlyphSvg(candidate);
+        if (!resolvedPath.isEmpty())
             break;
-        }
     }
     if (resolvedPath.isEmpty()) return {};
-    const QFileInfo info(resolvedPath);
     const QColor glyphColor = desktopNeutralTone
         ? QColor(dark ? "#E0DFDF" : "#555555")
         : QColor(dark ? "#FFFFFF" : "#1E1E1E");
-    const auto key = resolvedPath + QLatin1Char(':') + glyphColor.name(QColor::HexRgb)
-        + QLatin1Char(':') + QString::number(info.lastModified().toMSecsSinceEpoch());
+    const auto key = resolvedPath + QLatin1Char(':') + glyphColor.name(QColor::HexRgb);
     static QHash<QString, QIcon> cache;
-    if (cache.contains(key)) return cache.value(key);
+    if (const auto it = cache.constFind(key); it != cache.constEnd())
+        return it.value();
     QIcon result;
-    for (const qreal dpr : {1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0}) {
+    for (const qreal dpr : activeMenuScreenDprs()) {
         const int size = qRound(16 * dpr);
         QImageReader reader(resolvedPath);
         reader.setScaledSize(QSize(size, size));
@@ -213,7 +244,7 @@ QIcon nativeMenuIcon(const QString &role, const QString &fallbackRole,
         result.addPixmap(pixmap, QIcon::Normal);
         result.addPixmap(dimmedMenuPixmap(image, dpr), QIcon::Disabled);
     }
-    if (cache.size() >= 128) cache.clear();
+    if (cache.size() >= 256) cache.clear();
     if (!result.isNull()) cache.insert(key, result);
     return result;
 }

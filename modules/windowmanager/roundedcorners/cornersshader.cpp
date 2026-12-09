@@ -18,13 +18,21 @@
 #include <opengl/glvertexbuffer.h>
 
 #include <epoxy/gl.h>
+#include <algorithm>
 #include <array>
+#include <cmath>
 
 namespace WindowsModern
 {
 
 namespace
 {
+
+inline float srgbChannelToLinear(float c)
+{
+    c = std::clamp(c, 0.0f, 1.0f);
+    return (c <= 0.04045f) ? (c / 12.92f) : std::pow((c + 0.055f) / 1.055f, 2.4f);
+}
 
 constexpr const char kWindowFragmentShader[] = R"GLSL(#version 140
 #include "sdf.glsl"
@@ -104,19 +112,25 @@ void main(void)
     // border ring over transparent pixels or faint CSS shadow tails.
     float innerMask = shapeMask;
     float borderBand = 0.0;
-    if (u_borderThickness > 0.0 && u_borderColor.a > 0.0) {
+    if (u_borderThickness > 0.0 && u_borderColor.a > 0.0 && shapeMask > 0.0001) {
         innerMask = 1.0 - clamp(0.5 + (d + u_borderThickness) / aa, 0.0, 1.0);
         borderBand = clamp(shapeMask - innerMask, 0.0, 1.0);
     }
-    bool isServerDecorated = (u_shadowParams.z > 0.5 && u_shadowParams.z < 1.5);
-    float csdCoverage = isServerDecorated ? 1.0 : smoothstep(0.50, 0.85, texNits.a);
-    float effectiveBorder = borderBand * csdCoverage;
-    float effectiveInner = shapeMask - effectiveBorder;
-    vec3 borderLin = srgbToLinear(clamp(u_borderColor.rgb, 0.0, 1.0));
-    vec4 borderNits = vec4(borderLin * refNits * u_borderColor.a, u_borderColor.a);
+    vec4 result;
+    if (borderBand > 0.0001) {
+        bool isServerDecorated = (u_shadowParams.z > 0.5 && u_shadowParams.z < 1.5);
+        float csdCoverage = isServerDecorated ? 1.0 : smoothstep(0.50, 0.85, texNits.a);
+        float effectiveBorder = borderBand * csdCoverage;
+        float effectiveInner = shapeMask - effectiveBorder;
+        // u_borderColor.rgb is pre-linearized on CPU in applyWindowUniforms().
+        vec4 borderNits = vec4(u_borderColor.rgb * refNits * u_borderColor.a, u_borderColor.a);
+        result = texNits * effectiveInner + borderNits * effectiveBorder;
+    } else {
+        result = texNits * shapeMask;
+    }
 
-    vec4 shadowNits = vec4(0.0);
     if (shapeMask < 0.999) {
+        vec4 shadowNits = vec4(0.0);
         bool outsideFrame = position0.x < 0.0 || position0.y < 0.0
             || position0.x > u_frameSize.x
             || position0.y > u_frameSize.y;
@@ -146,9 +160,8 @@ void main(void)
                 shadowNits = probeNits * auroraeShadowFalloff(t);
             }
         }
+        result += shadowNits * (1.0 - shapeMask);
     }
-
-    vec4 result = texNits * effectiveInner + borderNits * effectiveBorder + shadowNits * (1.0 - shapeMask);
 
     result.rgb = (colorimetryTransform * vec4(result.rgb, 1.0)).rgb;
     result = adjustSaturation(result);
@@ -293,8 +306,8 @@ void main(void)
     // so normal desktop compositing produces 100% pure GPU AcrylicLuminosity + full grain with
     // zero double-tinting and zero fixed-opacity faking.
     if (u_acrylicBaseVeil.a > 0.001 && u_acrylicBaseVeil.a < 0.95) {
-        vec3 veilLin = srgbToLinear(clamp(u_acrylicBaseVeil.rgb, 0.0, 1.0));
-        targetLin = clamp((targetLin - u_acrylicBaseVeil.a * veilLin) / (1.0 - u_acrylicBaseVeil.a), 0.0, 1.0);
+        // u_acrylicBaseVeil.rgb is pre-linearized on CPU in drawAcrylicRect().
+        targetLin = clamp((targetLin - u_acrylicBaseVeil.a * u_acrylicBaseVeil.rgb) / (1.0 - u_acrylicBaseVeil.a), 0.0, 1.0);
     }
 
     vec3 outLin = targetLin * refNits;
@@ -383,9 +396,9 @@ void CornersShaderManager::applyWindowUniforms(const WindowCornerUniforms &u) co
     m_windowShader->setUniform(m_locFrameSize, u.frameSizePx);
     m_windowShader->setUniform(m_locRadius, u.cornerRadiusPx);
     m_windowShader->setUniform(m_locBorderColor,
-                               QVector4D(float(u.borderColor.redF()),
-                                         float(u.borderColor.greenF()),
-                                         float(u.borderColor.blueF()),
+                               QVector4D(srgbChannelToLinear(float(u.borderColor.redF())),
+                                         srgbChannelToLinear(float(u.borderColor.greenF())),
+                                         srgbChannelToLinear(float(u.borderColor.blueF())),
                                          float(u.borderColor.alphaF())));
     m_windowShader->setUniform(m_locBorderThickness, u.borderThicknessPx);
     m_windowShader->setUniform(m_locShadowParams,
@@ -547,9 +560,9 @@ void CornersShaderManager::drawAcrylicRect(
                                           u.noiseStrength,
                                           u.backdropIsSrgb ? 1.0f : 0.0f));
     m_acrylicShader->setUniform(m_acrylicLocBaseVeil,
-                                QVector4D(float(u.baseVeilColor.redF()),
-                                          float(u.baseVeilColor.greenF()),
-                                          float(u.baseVeilColor.blueF()),
+                                QVector4D(srgbChannelToLinear(float(u.baseVeilColor.redF())),
+                                          srgbChannelToLinear(float(u.baseVeilColor.greenF())),
+                                          srgbChannelToLinear(float(u.baseVeilColor.blueF())),
                                           u.baseVeilOpacity));
 
     vbo->reset();

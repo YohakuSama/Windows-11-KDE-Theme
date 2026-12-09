@@ -146,4 +146,7 @@ private:
     KActivityManagerdPluginsSettings m_activityManagerPluginsSettings;
     KConfigWatcher::Ptr m_activityManagerPluginsSettingsWatcher;
     KConfigWatcher::Ptr m_iconThemeWatcher;
+    KConfigWatcher::Ptr m_plasmaThemeWatcher;
+    mutable int m_menuDarkRevision = -1;
+    mutable bool m_menuDarkMode = false;
 };
