@@ -29,26 +29,30 @@ SOURCE_METADATA = {"core/README.md", "core/source-map.json", "modules/README.md"
                    "platform/nixos/README.md"}
 
 
-def checked_path(relative, prefixes, root, *, allow_leaf_link=False):
+def checked_path(relative, prefixes, root, *, allow_leaf_link=False, _safe_dirs=None):
     path = PurePosixPath(relative)
     if (path.is_absolute() or not path.parts or path.parts[0] not in prefixes
             or len(path.parts) < 2 or ".." in path.parts
             or str(path) != relative):
         raise ValueError(f"Invalid source-map path: {relative}")
     result = root.joinpath(*path.parts)
-    for part in (result, *result.parents):
-        if part == root:
+    if not allow_leaf_link and result.is_symlink():
+        raise ValueError(f"Symlink in source-map path: {result}")
+    for part in result.parents:
+        if part == root or (_safe_dirs is not None and part in _safe_dirs):
             break
-        if part.is_symlink() and not (allow_leaf_link and part == result):
+        if part.is_symlink():
             raise ValueError(f"Symlink in source-map path: {part}")
+        if _safe_dirs is not None:
+            _safe_dirs.add(part)
     return result
 
 
-def regular_files(directory, prefixes, root):
+def regular_files(directory, prefixes, root, _safe_dirs=None):
     if not directory.is_dir() or directory.is_symlink():
         raise ValueError(f"Missing or invalid directory: {directory.relative_to(root)}")
     for entry in sorted(directory.rglob("*")):
-        path = checked_path(entry.relative_to(root).as_posix(), prefixes, root)
+        path = checked_path(entry.relative_to(root).as_posix(), prefixes, root, _safe_dirs=_safe_dirs)
         # Importing an editable Python module through its source alias can
         # create bytecode here; it is never a canonical source or an output.
         if prefixes == SOURCE_ROOTS and "__pycache__" in path.relative_to(root).parts:
@@ -65,18 +69,20 @@ def file_mode(path):
 
 
 def source_plan(root=ROOT, *, validate_links=True):
-    manifest = checked_path("core/source-map.json", SOURCE_ROOTS, root)
+    safe_dirs = set()
+    manifest = checked_path("core/source-map.json", SOURCE_ROOTS, root, _safe_dirs=safe_dirs)
     mapping = json.loads(manifest.read_text(encoding="utf-8"))
     if mapping["schema_version"] != 4:
         raise ValueError("Unsupported source map")
     link_names = mapping["linked_files"]
     if not isinstance(link_names, list) or len(link_names) != len(set(link_names)):
         raise ValueError("Invalid source-only aliases")
-    linked = {checked_path(name, OUTPUT_ROOTS, root, allow_leaf_link=True)
+    linked = {checked_path(name, OUTPUT_ROOTS, root, allow_leaf_link=True, _safe_dirs=safe_dirs)
               for name in link_names}
     expected = {}
     owned_trees = set()
     used_sources = set()
+    source_cache = {}
 
     def add(destination, source, payload, mode):
         if destination in expected:
@@ -87,25 +93,29 @@ def source_plan(root=ROOT, *, validate_links=True):
         used_sources.add(source)
 
     def copy(source, destination):
-        if not source.is_file():
-            raise ValueError(f"Missing editable source: {source.relative_to(root)}")
-        add(destination, source, source.read_bytes(), file_mode(source))
+        cached = source_cache.get(source)
+        if cached is None:
+            if not source.is_file():
+                raise ValueError(f"Missing editable source: {source.relative_to(root)}")
+            cached = (source.read_bytes(), file_mode(source))
+            source_cache[source] = cached
+        add(destination, source, cached[0], cached[1])
 
     for relative, output in mapping["trees"].items():
-        source = checked_path(relative, SOURCE_ROOTS, root)
-        destination = checked_path(output, OUTPUT_ROOTS, root)
+        source = checked_path(relative, SOURCE_ROOTS, root, _safe_dirs=safe_dirs)
+        destination = checked_path(output, OUTPUT_ROOTS, root, _safe_dirs=safe_dirs)
         owned_trees.add(destination)
-        for item in regular_files(source, SOURCE_ROOTS, root):
+        for item in regular_files(source, SOURCE_ROOTS, root, _safe_dirs=safe_dirs):
             target = destination / item.relative_to(source)
-            copy(item, checked_path(target.relative_to(root).as_posix(), OUTPUT_ROOTS, root))
+            copy(item, checked_path(target.relative_to(root).as_posix(), OUTPUT_ROOTS, root, _safe_dirs=safe_dirs))
 
     for relative, outputs in mapping["files"].items():
-        source = checked_path(relative, SOURCE_ROOTS, root)
+        source = checked_path(relative, SOURCE_ROOTS, root, _safe_dirs=safe_dirs)
         if not isinstance(outputs, list) or not outputs:
             raise ValueError(f"Missing outputs for {relative}")
         for output in outputs:
             destination = checked_path(output, OUTPUT_ROOTS, root,
-                                       allow_leaf_link=output in link_names)
+                                       allow_leaf_link=output in link_names, _safe_dirs=safe_dirs)
             if destination in linked and validate_links:
                 target = os.path.relpath(source, destination.parent)
                 if not destination.is_symlink() or os.readlink(destination) != target:
@@ -287,13 +297,18 @@ def main():
         if args.revision is not None or args.prefix is not None:
             parser.error("--revision/--prefix require --append-archive")
         expected, generated, linked = source_plan()
-        drift = [
-            (destination, source, payload, permissions)
-            for destination, (source, payload, permissions) in sorted(expected.items())
-            if destination in generated and (
-                not destination.is_file() or destination.read_bytes() != payload
-                or file_mode(destination) != permissions)
-        ]
+        drift = []
+        for destination, (source, payload, permissions) in sorted(expected.items()):
+            if destination not in generated:
+                continue
+            try:
+                st = destination.stat()
+            except OSError:
+                drift.append((destination, source, payload, permissions))
+                continue
+            mode = 0o755 if st.st_mode & stat.S_IXUSR else 0o644
+            if not stat.S_ISREG(st.st_mode) or st.st_size != len(payload) or mode != permissions or destination.read_bytes() != payload:
+                drift.append((destination, source, payload, permissions))
         if args.check and drift:
             for destination, source, _, _ in drift:
                 print(f"Out of date: {destination.relative_to(ROOT)} <- {source.relative_to(ROOT)}")

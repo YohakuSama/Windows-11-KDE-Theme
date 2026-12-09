@@ -41,6 +41,11 @@
       "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen/SignInProgress.qml",
       "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/splash/SignInProgress.qml"
     ],
+    "core/controls/AccountAvatar.qml": [
+      "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen/WinAvatar.qml",
+      "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/splash/WinAvatar.qml",
+      "plasma/shells/org.kde.windowsmodern.lockscreen/contents/lockscreen/AccountAvatar.qml"
+    ],
     "core/controls/BatteryGlyph.qml": [
       "plasma/applets/org.kde.windowsmodern.systemtray/contents/ui/components/BatteryGlyph.qml",
       "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen/BatteryGlyph.qml",
@@ -94,6 +99,10 @@
     "core/controls/TaskbarGlyph.qml": [
       "plasma/applets/org.kde.windowsmodern.search/contents/ui/Glyph.qml",
       "plasma/applets/org.kde.windowsmodern.taskview/contents/ui/Glyph.qml"
+    ],
+    "core/controls/VirtualKeyboardButton.qml": [
+      "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen/VirtualKeyboardButton.qml",
+      "plasma/shells/org.kde.windowsmodern.lockscreen/contents/lockscreen/VirtualKeyboardButton.qml"
     ],
     "core/controls/Win11Palette.qml": [
       "plasma/applets/org.kde.windowsmodern.digitalclock/contents/ui/Win11Palette.qml"
@@ -305,23 +314,8 @@
     "packaging/distro-map.py": [
       "scripts/distro-map.py"
     ],
-    "packaging/install-alttab.sh": [
-      "scripts/install-alttab.sh"
-    ],
-    "packaging/install-apps.sh": [
-      "scripts/install-apps.sh"
-    ],
-    "packaging/install-contextmenu.sh": [
-      "scripts/install-contextmenu.sh"
-    ],
-    "packaging/install-deps.sh": [
-      "scripts/install-deps.sh"
-    ],
-    "packaging/install-digitalclock.sh": [
-      "scripts/install-digitalclock.sh"
-    ],
-    "packaging/install-fonts.sh": [
-      "scripts/install-fonts.sh"
+    "packaging/install-components.sh": [
+      "scripts/install-components.sh"
     ],
     "packaging/install-greeter-live.sh": [
       "scripts/install-greeter-live.sh"
@@ -329,44 +323,11 @@
     "packaging/install-greeter.sh": [
       "scripts/install-greeter.sh"
     ],
-    "packaging/install-icons.sh": [
-      "scripts/install-icons.sh"
-    ],
-    "packaging/install-icontasks.sh": [
-      "scripts/install-icontasks.sh"
-    ],
-    "packaging/install-layout.sh": [
-      "scripts/install-layout.sh"
-    ],
     "packaging/install-lib.sh": [
       "scripts/install-lib.sh"
     ],
-    "packaging/install-lookfeel.sh": [
-      "scripts/install-lookfeel.sh"
-    ],
     "packaging/install-sessionlock.sh": [
       "scripts/install-sessionlock.sh"
-    ],
-    "packaging/install-shortcuts.sh": [
-      "scripts/install-shortcuts.sh"
-    ],
-    "packaging/install-showdesk.sh": [
-      "scripts/install-showdesk.sh"
-    ],
-    "packaging/install-sounds.sh": [
-      "scripts/install-sounds.sh"
-    ],
-    "packaging/install-startmenu.sh": [
-      "scripts/install-startmenu.sh"
-    ],
-    "packaging/install-systray.sh": [
-      "scripts/install-systray.sh"
-    ],
-    "packaging/install-taskbarbuttons.sh": [
-      "scripts/install-taskbarbuttons.sh"
-    ],
-    "packaging/install-themes.sh": [
-      "scripts/install-themes.sh"
     ],
     "packaging/install-translations.py": [
       "scripts/install-translations.py"
@@ -660,15 +621,6 @@
     ],
     "platform/plasma/taskbar/smartlauncheritem.h": [
       "plasma/applets/org.kde.windowsmodern.icontasks/smartlauncheritem.h"
-    ],
-    "core/controls/AccountAvatar.qml": [
-      "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen/WinAvatar.qml",
-      "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/splash/WinAvatar.qml",
-      "plasma/shells/org.kde.windowsmodern.lockscreen/contents/lockscreen/AccountAvatar.qml"
-    ],
-    "core/controls/VirtualKeyboardButton.qml": [
-      "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen/VirtualKeyboardButton.qml",
-      "plasma/shells/org.kde.windowsmodern.lockscreen/contents/lockscreen/VirtualKeyboardButton.qml"
     ]
   },
   "rendered": {
@@ -814,23 +766,7 @@
     "plasma/shells/org.kde.windowsmodern.lockscreen/contents/lockscreen",
     "plasma/shells/org.kde.windowsmodern.lockscreen/metadata.json",
     "plasma/windowswitcher/org.kde.windowsmodern.alttab",
-    "scripts/install-alttab.sh",
-    "scripts/install-apps.sh",
-    "scripts/install-contextmenu.sh",
-    "scripts/install-digitalclock.sh",
-    "scripts/install-fonts.sh",
-    "scripts/install-icons.sh",
-    "scripts/install-icontasks.sh",
-    "scripts/install-layout.sh",
-    "scripts/install-lookfeel.sh",
     "scripts/install-sessionlock.sh",
-    "scripts/install-shortcuts.sh",
-    "scripts/install-showdesk.sh",
-    "scripts/install-sounds.sh",
-    "scripts/install-startmenu.sh",
-    "scripts/install-systray.sh",
-    "scripts/install-taskbarbuttons.sh",
-    "scripts/install-themes.sh",
     "scripts/install-translations.py",
     "scripts/theme/panel-frames.py",
     "scripts/theme/popup-frame.svg.in",
@@ -850,7 +786,7 @@
     "scripts/import-cursor-assets.py",
     "scripts/import-shell-assets.py",
     "scripts/import-windows-assets.py",
-    "scripts/install-deps.sh",
+    "scripts/install-components.sh",
     "scripts/install-greeter-live.sh",
     "scripts/install-greeter.sh",
     "scripts/install-lib.sh",

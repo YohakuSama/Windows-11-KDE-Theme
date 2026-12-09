@@ -109,7 +109,8 @@ def write_deterministic_tarball(root: Path, version: str, out_stream) -> str:
     sink = HashingWriter(out_stream)
     # Deterministic content-addressed aliases for immutable native icon/audio
     # data. Git stores identical blobs once; the uncompressed tar should too.
-    asset_members = {}
+    asset_members: dict[tuple[int, int, bytes], str] = {}
+    asset_inodes: dict[tuple[int, int, int], str] = {}
     with tarfile.open(mode="w:", fileobj=sink, format=tarfile.PAX_FORMAT) as tf:
         for rel in paths:
             full = root / rel
@@ -129,21 +130,34 @@ def write_deterministic_tarball(root: Path, version: str, out_stream) -> str:
                 info.linkname = os.readlink(full)
                 tf.addfile(info)
             elif stat.S_ISREG(st.st_mode):
-                data = full.read_bytes()
                 info.type = tarfile.REGTYPE
                 info.mode = 0o755 if (st.st_mode & stat.S_IXUSR) else 0o644
                 if rel.startswith(("native-assets/core/icons/", "native-assets/core/icons-light/",
                                    "native-assets/core/sounds/")):
+                    ino_key = (info.mode, st.st_dev, st.st_ino)
+                    original = asset_inodes.get(ino_key)
+                    if original is not None:
+                        info.type = tarfile.LNKTYPE
+                        info.linkname = original
+                        info.size = 0
+                        tf.addfile(info)
+                        continue
+                    data = full.read_bytes()
                     key = (info.mode, len(data), hashlib.sha256(data).digest())
                     original = asset_members.setdefault(key, info.name)
+                    asset_inodes[ino_key] = original
                     if original != info.name:
                         info.type = tarfile.LNKTYPE
                         info.linkname = original
                         info.size = 0
                         tf.addfile(info)
                         continue
-                info.size = len(data)
-                tf.addfile(info, io.BytesIO(data))
+                    info.size = len(data)
+                    tf.addfile(info, io.BytesIO(data))
+                    continue
+                info.size = st.st_size
+                with open(full, "rb") as fp:
+                    tf.addfile(info, fp)
             else:
                 raise RuntimeError(f"Unsupported tracked file type in source tarball: {rel}")
     sink.flush()

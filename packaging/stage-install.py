@@ -10,6 +10,7 @@ during privileged/system staging.
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import hashlib
 import importlib.util
 import json
@@ -131,6 +132,21 @@ def _run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None 
     subprocess.run(cmd, cwd=str(cwd) if cwd else None, env=env, check=True)
 
 
+def _fast_copy(src: str | os.PathLike, dst: str | os.PathLike, *, follow_symlinks: bool = True) -> str | os.PathLike:
+    """Link immutable staging inputs on the same filesystem, falling back to copy2."""
+    src_p = Path(src)
+    dst_p = Path(dst)
+    if follow_symlinks or not src_p.is_symlink():
+        try:
+            target = src_p.resolve() if follow_symlinks and src_p.is_symlink() else src_p
+            if target.is_file():
+                os.link(target, dst_p)
+                return dst
+        except OSError:
+            pass
+    return shutil.copy2(src, dst, follow_symlinks=follow_symlinks)
+
+
 def ensure_materialized_root(src_root: Path, build_dir: Path) -> Path:
     src_root = src_root.resolve()
     build_dir = build_dir.resolve()
@@ -169,10 +185,11 @@ def ensure_materialized_root(src_root: Path, build_dir: Path) -> Path:
                 child,
                 dst,
                 symlinks=True,
+                copy_function=_fast_copy,
                 ignore=shutil.ignore_patterns("__pycache__", "wm-build"),
             )
         else:
-            shutil.copy2(child, dst, follow_symlinks=False)
+            _fast_copy(child, dst, follow_symlinks=False)
 
     if (src_root / "native-assets").is_dir():
         (mat_root / "native-assets").symlink_to(src_root / "native-assets")
@@ -284,103 +301,55 @@ def cmd_build(args: argparse.Namespace) -> int:
     mat_root = ensure_materialized_root(src_root, build_dir)
     components = [c.strip() for c in args.components.split(",") if c.strip()]
 
-    if not args.skip_plugins:
-        for comp in components:
-            build_single_plugin(
-                mat_root,
-                build_dir,
-                comp,
-                jobs=jobs,
-                prebuilt_dir=prebuilt_dir,
-                run_ctest=args.run_ctest,
-                check_links=not args.skip_link_check,
-            )
-
-    if not args.plugins_only:
-        appearance_out = build_dir / "appearance"
-        if appearance_out.exists():
-            shutil.rmtree(appearance_out)
-        _info("Generating Light and Dark runtime appearance packages")
-        _run(
-            [
-                sys.executable,
-                "-I",
-                str(mat_root / "scripts/theme/appearance-packages.py"),
-                str(appearance_out),
-                "--component",
-                "runtime",
-            ],
-            cwd=mat_root,
-        )
-
-        locale_out = build_dir / "locale"
-        if locale_out.exists():
-            shutil.rmtree(locale_out)
-        locale_out.mkdir(parents=True, exist_ok=True)
-        _info("Compiling localization catalogs (.mo)")
-        _run(
-            [
-                sys.executable,
-                "-I",
-                str(mat_root / "scripts/install-translations.py"),
-                "--locale-dir",
-                str(locale_out),
-            ],
-            cwd=mat_root,
-        )
-
+    def _run_asset_tasks() -> None:
         native_root = src_root / "native-assets"
         if not (native_root / "core/manifest.json").is_file():
             raise RuntimeError(f"Missing bundled native-assets in {native_root}")
-        _info("Verifying bundled Windows 11 26H2 native assets")
-        _run(
-            [
-                sys.executable,
-                "-I",
-                str(mat_root / "scripts/check-native-icon-import.py"),
-                "--check-light",
-                str(native_root / "core"),
-                str(mat_root / "scripts/native-assets-map.json"),
-            ],
-            cwd=mat_root,
-        )
-        for wp_name in ("Windows-modern", "Windows-modern-lock"):
-            _run(
-                [
-                    sys.executable,
-                    "-I",
-                    str(mat_root / "scripts/check-native-wallpaper.py"),
-                    str(native_root / "core"),
-                    str(native_root / "core/wallpapers" / wp_name),
-                    wp_name,
-                ],
-                cwd=mat_root,
-            )
-        _run(
-            [
-                sys.executable,
-                "-I",
-                str(mat_root / "scripts/import-shell-assets.py"),
-                "--verify",
-                str(native_root / "shell-assets"),
-            ],
-            cwd=mat_root,
-        )
-
+        appearance_out = build_dir / "appearance"
+        locale_out = build_dir / "locale"
         cursors_out = build_dir / "cursors"
-        if cursors_out.exists():
-            shutil.rmtree(cursors_out)
-        shutil.copytree(native_root / "cursors", cursors_out, symlinks=True)
-        _run(
-            [
-                sys.executable,
-                "-I",
-                str(mat_root / "scripts/import-cursor-assets.py"),
-                "--repair-symlinks",
-                str(cursors_out),
-            ],
-            cwd=mat_root,
-        )
+        for d in (appearance_out, locale_out, cursors_out):
+            if d.exists():
+                shutil.rmtree(d)
+        locale_out.mkdir(parents=True, exist_ok=True)
+
+        def _prep_cursors():
+            shutil.copytree(native_root / "cursors", cursors_out, symlinks=True, copy_function=_fast_copy)
+            _run([sys.executable, "-I", str(mat_root / "scripts/import-cursor-assets.py"), "--repair-symlinks", str(cursors_out)], cwd=mat_root)
+
+        asset_fns = [
+            lambda: _run([sys.executable, "-I", str(mat_root / "scripts/theme/appearance-packages.py"), str(appearance_out), "--component", "runtime"], cwd=mat_root),
+            lambda: _run([sys.executable, "-I", str(mat_root / "scripts/install-translations.py"), "--locale-dir", str(locale_out)], cwd=mat_root),
+            lambda: _run([sys.executable, "-I", str(mat_root / "scripts/check-native-icon-import.py"), "--check-light", str(native_root / "core"), str(mat_root / "scripts/native-assets-map.json")], cwd=mat_root),
+            lambda: _run([sys.executable, "-I", str(mat_root / "scripts/check-native-wallpaper.py"), str(native_root / "core"), str(native_root / "core/wallpapers/Windows-modern"), "Windows-modern"], cwd=mat_root),
+            lambda: _run([sys.executable, "-I", str(mat_root / "scripts/check-native-wallpaper.py"), str(native_root / "core"), str(native_root / "core/wallpapers/Windows-modern-lock"), "Windows-modern-lock"], cwd=mat_root),
+            lambda: _run([sys.executable, "-I", str(mat_root / "scripts/import-shell-assets.py"), "--verify", str(native_root / "shell-assets")], cwd=mat_root),
+            _prep_cursors,
+        ]
+        _info("Generating appearance packages, locales, cursors, and verifying 26H2 assets in parallel")
+        with ThreadPoolExecutor(max_workers=min(len(asset_fns), max(2, jobs))) as pool:
+            for fut in as_completed([pool.submit(fn) for fn in asset_fns]):
+                fut.result()
+
+    plugin_jobs = max(1, jobs // max(1, len(components))) if len(components) > 1 else jobs
+    tasks = []
+    with ThreadPoolExecutor(max_workers=max(2, len(components) + 1)) as pool:
+        if not args.skip_plugins:
+            for comp in components:
+                tasks.append(pool.submit(
+                    build_single_plugin,
+                    mat_root,
+                    build_dir,
+                    comp,
+                    jobs=plugin_jobs,
+                    prebuilt_dir=prebuilt_dir,
+                    run_ctest=args.run_ctest,
+                    check_links=not args.skip_link_check,
+                ))
+        if not args.plugins_only:
+            tasks.append(pool.submit(_run_asset_tasks))
+        for fut in as_completed(tasks):
+            fut.result()
 
     version = DISTRO_MAP.resolve_version(mat_root)
     meta = {
@@ -436,34 +405,54 @@ def _stage_file(src: Path, dst: Path, mode: int = 0o644, *, dereference: bool = 
 
 def _deduplicate_static_assets(roots) -> int:
     """Link only identical staged, immutable icon/audio payloads, never source files."""
-    seen = {}
-    saved = 0
+    by_size: dict[tuple[int, int], list[Path]] = {}
     for root in roots:
         if root.is_symlink() or not root.is_dir():
             continue
-        for path in sorted(root.rglob("*")):
-            if path.is_symlink() or not path.is_file() or path.suffix not in (".svg", ".wav", ".ogg"):
+        root_resolved = root.resolve()
+        for dirpath, _, filenames in os.walk(root):
+            dp = Path(dirpath)
+            if dp.is_symlink():
                 continue
-            st = path.stat()
-            if not path.resolve().is_relative_to(root.resolve()):
+            for fn in sorted(filenames):
+                if not fn.endswith((".svg", ".wav", ".ogg")):
+                    continue
+                path = dp / fn
+                if path.is_symlink():
+                    continue
+                st = path.lstat()
+                if not stat.S_ISREG(st.st_mode):
+                    continue
+                if not path.resolve().is_relative_to(root_resolved):
+                    continue
+                by_size.setdefault((stat.S_IMODE(st.st_mode), st.st_size), []).append(path)
+
+    saved = 0
+    pid = os.getpid()
+    seq = 0
+    for (_, size), paths in by_size.items():
+        if len(paths) < 2:
+            continue
+        seen: dict[bytes, tuple[Path, tuple[int, int]]] = {}
+        for path in paths:
+            st = path.lstat()
+            ino_key = (st.st_dev, st.st_ino)
+            digest = hashlib.sha256(path.read_bytes()).digest()
+            entry = seen.get(digest)
+            if entry is None:
+                seen[digest] = (path, ino_key)
                 continue
-            # The mode is part of the identity; don't share executable or
-            # differently permissioned files. All paths remain regular files.
-            key = (stat.S_IMODE(st.st_mode), st.st_size,
-                   hashlib.sha256(path.read_bytes()).digest())
-            original = seen.setdefault(key, path)
-            if original == path or original.samefile(path):
+            original, orig_ino = entry
+            if orig_ino == ino_key:
                 continue
+            seq += 1
+            tmp_link = path.parent / f".wm-link-{pid}-{seq}"
             try:
-                # Replace atomically only after creating a valid local link.
-                with tempfile.TemporaryDirectory(prefix=".wm-link-", dir=path.parent) as tmp:
-                    link = Path(tmp) / path.name
-                    os.link(original, link)
-                    os.replace(link, path)
-                saved += st.st_size
+                os.link(original, tmp_link)
+                os.replace(tmp_link, path)
+                saved += size
             except OSError:
-                # Preserve the verified original when hardlinks are unavailable.
-                continue
+                tmp_link.unlink(missing_ok=True)
     return saved
 
 

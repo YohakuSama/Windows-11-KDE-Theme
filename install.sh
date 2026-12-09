@@ -23,6 +23,8 @@ if grep -Eq '^ID="?nixos"?$' /etc/os-release 2>/dev/null; then
 fi
 # shellcheck source=scripts/install-lib.sh
 source "$SCRIPT_DIR/scripts/install-lib.sh"
+# shellcheck source=scripts/install-components.sh
+source "$SCRIPT_DIR/scripts/install-components.sh"
 # shellcheck source=scripts/config-backup.sh
 source "$SCRIPT_DIR/scripts/config-backup.sh"
 
@@ -38,8 +40,9 @@ trap 'rm -rf -- "$WM_PREBUILT_CACHE"' EXIT
 
 install_component() {
     local name="$1"
+    local fn="wm_install_${name}"
     local script="$SCRIPT_DIR/scripts/install-${name}.sh"
-    if [ -x "$script" ]; then
+    if declare -F "$fn" >/dev/null || [ -x "$script" ]; then
         # Install the applet-domain catalogs before any applet reloads.
         if [ "$name" != deps ] && [ "$WM_TRANSLATIONS_INSTALLED" -eq 0 ]; then
             if ! python3 -I "$SRC_DIR/scripts/install-translations.py"; then
@@ -49,15 +52,21 @@ install_component() {
             fi
             WM_TRANSLATIONS_INSTALLED=1
         fi
-        bash "$script" || {
+        local ok=0
+        if declare -F "$fn" >/dev/null; then
+            ( set -e; "$fn" ) || ok=$?
+        else
+            bash "$script" || ok=$?
+        fi
+        if [ "$ok" -ne 0 ]; then
             FAILED_COMPONENTS+=("$name")
             err "Component '$name' failed — continuing with remaining components."
             err "If this is a C++ applet (systray/icontasks), install build deps and re-run:"
             err "  ./install.sh $name"
-        }
+        fi
     else
         FAILED_COMPONENTS+=("$name")
-        err "Unknown component: $name (no script at $script)"
+        err "Unknown component: $name"
         return 1
     fi
 }
