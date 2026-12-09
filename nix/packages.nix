@@ -211,6 +211,13 @@ let
 
       printf '%s\n' "${themeVersion}" > "$out/share/windows-modern/VERSION"
       cp -rL scripts "$out/share/windows-modern/scripts"
+      # Source-map aliases in scripts/ point back into the editable source tree.
+      # Nix runtime outputs must contain regular files, never those source links.
+      remaining_script_link="$(find "$out/share/windows-modern/scripts" -type l -print -quit)"
+      if [ -n "$remaining_script_link" ]; then
+        echo "Nix runtime scripts contain a source symlink: $remaining_script_link" >&2
+        exit 1
+      fi
       cp -rL color-schemes "$out/share/windows-modern/color-schemes"
       cp -rL config "$out/share/windows-modern/config"
       mkdir -p "$out/share/windows-modern/runtime-bin"
