@@ -242,6 +242,7 @@ ecm_target_qml_sources(org.kde.windowsmodern.systemtray
     SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/contents/ui/components/volume/VolumeModels.qml
         ${CMAKE_CURRENT_SOURCE_DIR}/contents/ui/components/volume/OutputSink.qml
+        ${CMAKE_CURRENT_SOURCE_DIR}/contents/ui/components/volume/AudioDeviceSection.qml
         ${CMAKE_CURRENT_SOURCE_DIR}/contents/ui/components/volume/OutputDeviceSection.qml
         ${CMAKE_CURRENT_SOURCE_DIR}/contents/ui/components/volume/InputDeviceSection.qml
         ${CMAKE_CURRENT_SOURCE_DIR}/contents/ui/components/volume/VolumeMixerSection.qml

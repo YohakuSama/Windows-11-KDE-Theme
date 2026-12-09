@@ -30,11 +30,6 @@ source "$SCRIPT_DIR/scripts/config-backup.sh"
 FAILED_COMPONENTS=()
 WM_TRANSLATIONS_INSTALLED=0
 
-# One private download cache for this invocation and all child installers.
-WM_PREBUILT_CACHE="$(mktemp -d)"
-export WM_PREBUILT_CACHE
-trap 'rm -rf -- "$WM_PREBUILT_CACHE"' EXIT
-
 install_component() {
     local name="$1"
     local fn="wm_install_${name}"

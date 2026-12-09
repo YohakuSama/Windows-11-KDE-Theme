@@ -163,19 +163,17 @@ install_native_cpp_plugin() {
     local tmp_stage
     tmp_stage="$(mktemp -d)" || return 1
     local built_so="$tmp_stage/$plugin_id.so"
-    if ! fetch_prebuilt_plugin "$plugin_id" "$built_so"; then
-        if ! command -v cmake &>/dev/null; then
-            rm -rf -- "$tmp_stage"
-            err "cmake not found; cannot build $component."
-            return 1
-        fi
-        if ! python3 -I "$SRC_DIR/scripts/stage-install.py" build-plugin "$component" \
-                --source-dir "$SRC_DIR" \
-                --build-dir "$tmp_stage/build" \
-                --output "$built_so"; then
-            rm -rf -- "$tmp_stage"
-            return 1
-        fi
+    if ! command -v cmake &>/dev/null; then
+        rm -rf -- "$tmp_stage"
+        err "cmake not found; cannot build $component."
+        return 1
+    fi
+    if ! python3 -I "$SRC_DIR/scripts/stage-install.py" build-plugin "$component" \
+            --source-dir "$SRC_DIR" \
+            --build-dir "$tmp_stage/build" \
+            --output "$built_so"; then
+        rm -rf -- "$tmp_stage"
+        return 1
     fi
 
     local base_plug_dir dst_dir dst_name="$plugin_id.so"
@@ -454,133 +452,6 @@ for sub in ("normal", "large", "x-large", "xx-large", "fail"):
 PY
     fi
 }
-
-# ── Prebuilt C++ plugins ───────────────────────────────────────────
-# Releases carry the System Tray and Icon Tasks plugins built per distro,
-# Plasma and Qt version (scripts/package-plugins.sh, CI). A plugin only
-# works with the exact versions it was built against, and only matches the
-# source when this checkout *is* that release, so both are checked; in any
-# other case the applets are built from source.
-#
-# Testing: WM_PREBUILT_URL=<URL of a folder with the assets, file:// works>
-# selects a different download location, but still requires the exact source revision.
-PREBUILT_REPO_URL="https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/download"
-
-# e.g. fedora45-plasma6.8.3-kwin6.8.3-qt6.12.0-x86_64; empty when unknown.
-plugin_platform_key() {
-    if command -v python3 &>/dev/null && [ -f "$SRC_DIR/scripts/distro-map.py" ]; then
-        python3 -I "$SRC_DIR/scripts/distro-map.py" platform-key 2>/dev/null || true
-        return 0
-    fi
-    command -v rpm &>/dev/null || return 0
-    local id ver plasma qt
-    id="$(. /etc/os-release && echo "${ID:-}")"; ver="$(. /etc/os-release && echo "${VERSION_ID:-}")"
-    plasma="$(rpm -q --qf '%{VERSION}' plasma-workspace-libs 2>/dev/null)" || return 0
-    qt="$(rpm -q --qf '%{VERSION}' qt6-qtbase 2>/dev/null)" || return 0
-    [ -n "$id" ] && [ -n "$ver" ] && echo "${id}${ver}-plasma${plasma}-qt${qt}-$(uname -m)"
-}
-
-# A version string in an exported source archive is not a source identity.
-source_revision() {
-    local revision root
-    if [ -f "$SRC_DIR/INTEGRATION-BUILD" ]; then
-        revision="$(cat "$SRC_DIR/INTEGRATION-BUILD")"
-    else
-        root="$(git -C "$SRC_DIR" rev-parse --show-toplevel 2>/dev/null)" || return 1
-        [ "$root" = "$SRC_DIR" ] || return 1
-        [ -z "$(git -C "$SRC_DIR" status --porcelain --untracked-files=no)" ] || return 1
-        revision="$(git -C "$SRC_DIR" rev-parse HEAD)" || return 1
-    fi
-    [[ "$revision" =~ ^[0-9a-f]{40}$ ]] || return 1
-    printf '%s\n' "$revision"
-}
-
-# Only a clean, exactly tagged checkout may select a remote release.
-release_tag() {
-    [ ! -f "$SRC_DIR/INTEGRATION-BUILD" ] || return 0
-    source_revision >/dev/null || return 0
-    git -C "$SRC_DIR" describe --exact-match --tags --match 'v[0-9]*' HEAD 2>/dev/null || true
-}
-
-# Matching local integration plugins take precedence over release downloads.
-prebuilt_base() {
-    local tag
-    if [ -n "${WM_PREBUILT_URL:-}" ]; then
-        printf '%s\n' "$WM_PREBUILT_URL"
-    elif [ -f "$SRC_DIR/INTEGRATION-BUILD" ] && [ -f "$SRC_DIR/prebuilt/SHA256SUMS" ]; then
-        printf '%s\n' "$SRC_DIR/prebuilt"
-    else
-        tag="$(release_tag)"; [ -n "$tag" ] || return 1
-        printf '%s\n' "$PREBUILT_REPO_URL/$tag"
-    fi
-}
-
-# Prepare all four required plugins together, before deciding whether build
-# dependencies can be omitted. The parent installer owns the private cache.
-prepare_prebuilt_plugins() {
-    local dir="$1" key base file member checksum revision packed_revision
-    [ -d "$dir" ] && [ ! -L "$dir" ] && [ -O "$dir" ] || return 1
-    if [ -f "$dir/ready" ]; then
-        return 0
-    fi
-    [ ! -f "$dir/unavailable" ] || return 1
-    touch "$dir/unavailable" || return 1
-    revision="$(source_revision)" || return 1
-    key="$(plugin_platform_key)"; [ -n "$key" ] || return 1
-    base="$(prebuilt_base)" || return 1
-    file="windows-modern-plugins-${key}.tar.gz"
-    if [ -d "${base#file://}" ]; then
-        cp "${base#file://}/$file" "${base#file://}/SHA256SUMS" "$dir/" || return 1
-    else
-        curl -sfL -o "$dir/$file" "$base/$file" &&
-            curl -sfL -o "$dir/SHA256SUMS" "$base/SHA256SUMS" || return 1
-    fi
-    checksum="$(awk -v file="$file" '$2 == file {print $1}' "$dir/SHA256SUMS")"
-    [[ "$checksum" =~ ^[0-9a-fA-F]{64}$ ]] || return 1
-    if ! (cd "$dir" && printf '%s  %s\n' "$checksum" "$file" | sha256sum -c --status); then
-        warn "Prebuilt $file does not match its checksum — building from source instead."
-        return 1
-    fi
-    packed_revision="$(tar -xOzf "$dir/$file" SOURCE-REVISION 2>/dev/null)" || return 1
-    if [ "$packed_revision" != "$revision" ]; then
-        warn "Prebuilt plugin source revision differs — building from source instead."
-        return 1
-    fi
-    for member in org.kde.windowsmodern.systemtray.so org.kde.windowsmodern.icontasks.so org.kde.windowsmodern.contextmenu.so kwin_effect_windowsmodern_corners.so; do
-        # Extract to a known regular file, never honor archive paths or links.
-        if ! tar -xOzf "$dir/$file" "$member" > "$dir/$member" 2>/dev/null; then
-            tar -xOzf "$dir/$file" "./$member" > "$dir/$member" 2>/dev/null || return 1
-        fi
-        [ -s "$dir/$member" ] || return 1
-    done
-    rm -f -- "$dir/$file" "$dir/SHA256SUMS"
-    touch "$dir/ready"
-}
-
-prebuilt_available() (
-    local dir="${WM_PREBUILT_CACHE:-}"
-    if [ -z "$dir" ]; then
-        dir="$(mktemp -d)" || return 1
-        trap 'rm -rf -- "$dir"' EXIT
-    fi
-    prepare_prebuilt_plugins "$dir"
-)
-
-fetch_prebuilt_plugin() (
-    local applet="$1" dest="$2" dir="${WM_PREBUILT_CACHE:-}"
-    case "$applet" in
-        org.kde.windowsmodern.systemtray|org.kde.windowsmodern.icontasks|org.kde.windowsmodern.contextmenu|kwin_effect_windowsmodern_corners) ;;
-        *) return 1 ;;
-    esac
-    if [ -z "$dir" ]; then
-        dir="$(mktemp -d)" || return 1
-        trap 'rm -rf -- "$dir"' EXIT
-    fi
-    prepare_prebuilt_plugins "$dir" || return 1
-    mkdir -p "$(dirname "$dest")" || return 1
-    cp "$dir/$applet.so" "$dest" || return 1
-    step "Using the verified prebuilt plugin: $applet"
-)
 
 # Stop Plasma Shell (for config it rewrites on exit). restart_plasmashell
 # starts it again.

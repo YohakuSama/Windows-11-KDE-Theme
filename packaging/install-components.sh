@@ -64,13 +64,8 @@ wm_install_deps() {
         warn "Unknown package manager or distro: install Kvantum, Python 3 (Pillow, FontTools, PyGObject), and KF6/Plasma6/KWin6 C++ build headers."
         return 0
     fi
-    if prebuilt_available; then
-        info "Dependencies (runtime only; verified prebuilt C++ plugins matched)..."
-        install_packages "${runtime_pkgs[@]}" || { err "Required runtime dependencies could not be installed."; return 1; }
-    else
-        info "Dependencies (runtime + C++ plugin build headers)..."
-        install_packages "${runtime_pkgs[@]}" "${build_pkgs[@]}" || { err "Required runtime or build dependencies could not be installed."; return 1; }
-    fi
+    info "Dependencies (runtime + C++ plugin build headers)..."
+    install_packages "${runtime_pkgs[@]}" "${build_pkgs[@]}" || { err "Required runtime or build dependencies could not be installed."; return 1; }
 }
 
 wm_install_showdesk()     { _wm_install_qml_applet org.kde.windowsmodern.showdesktop "Show Desktop"; }
