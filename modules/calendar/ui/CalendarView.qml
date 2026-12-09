@@ -53,10 +53,32 @@ ColumnLayout {
     property date selectedDate: today
     property bool inputBlocked: false
     property int inputRevision: 0
+    property bool pointerShiftGuarded: false
+    property point guardedScenePos: Qt.point(-1000, -1000)
     onInputBlockedChanged: {
         if (inputBlocked) {
             ++inputRevision;
             resetWheelInput();
+        }
+    }
+    function armPointerShiftGuard(scenePos) {
+        ++inputRevision;
+        resetWheelInput();
+        pointerShiftGuarded = true;
+        if (scenePos && Number.isFinite(scenePos.x) && Number.isFinite(scenePos.y))
+            guardedScenePos = scenePos;
+    }
+    function clearPointerShiftGuard() {
+        pointerShiftGuarded = false;
+    }
+    HoverHandler {
+        id: calendarPointerObserver
+        onPointChanged: {
+            if (!calendarView.pointerShiftGuarded || calendarView.inputBlocked)
+                return;
+            const pt = calendarView.mapToItem(null, point.position.x, point.position.y);
+            if (Math.hypot(pt.x - calendarView.guardedScenePos.x, pt.y - calendarView.guardedScenePos.y) >= 2)
+                calendarView.clearPointerShiftGuard();
         }
     }
     function showMonth(year, month) {
@@ -211,6 +233,7 @@ ColumnLayout {
 
     function resetToToday() {
         resetWheelInput();
+        clearPointerShiftGuard();
         selectDate(today);
         zoom = CalendarView.Zoom.Month;
     }

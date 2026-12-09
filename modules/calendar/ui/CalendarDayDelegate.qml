@@ -33,6 +33,14 @@ MouseArea {
         // Consume stale gestures during native window repositioning.
         if (calendarController.inputBlocked)
             return;
+        if (calendarController.pointerShiftGuarded) {
+            const scenePt = mapToItem(null, mouse.x, mouse.y);
+            const dx = scenePt.x - calendarController.guardedScenePos.x;
+            const dy = scenePt.y - calendarController.guardedScenePos.y;
+            if (Math.hypot(dx, dy) <= 16)
+                return;
+            calendarController.clearPointerShiftGuard();
+        }
         pressedOrigin = mapToGlobal(0, 0);
         pressedDate = dayData.date.getTime();
         pressedRevision = calendarController.inputRevision;

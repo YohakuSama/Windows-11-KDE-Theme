@@ -297,19 +297,18 @@ void main(void)
     vec3 compSrgb = mix(lumSrgb, tintSrgb, clamp(u_acrylicTint.a, 0.0, 1.0));
     float grain = acrylicGrain(gl_FragCoord.xy) + 0.5;
     vec3 outSrgb = mix(compSrgb, vec3(grain), clamp(u_acrylicParams.y, 0.0, 1.0));
-    vec3 targetLin = srgbToLinear(outSrgb);
 
     // When compositing beneath a surface that carries a non-zero base SVG fill (such as Dock
-    // panel-background.svg, which keeps Win+Tab QuickSceneEffect WindowThumbnails flash-free),
-    // algebraically invert OpenGL's subsequent SrcOver blend:
-    //   veilAlpha * veilLin + (1 - veilAlpha) * preVeilLin == targetLin
-    // so normal desktop compositing produces 100% pure GPU AcrylicLuminosity + full grain with
-    // zero double-tinting and zero fixed-opacity faking.
+    // panel-background.svg or Kvantum QMenu #FFFFFF@0.50 / #242424@0.55), KWin blends the
+    // translucent client surface in destination-encoded sRGB on SDR outputs:
+    //   veilAlpha * veilSrgb + (1 - veilAlpha) * preVeilSrgb == outSrgb
+    // Invert in sRGB (matching computeTaskbarOverviewPreVeil) rather than linear light so
+    // Light-mode menus do not over-subtract the lower RGB channel and amplify backdrop chroma.
     if (u_acrylicBaseVeil.a > 0.001 && u_acrylicBaseVeil.a < 0.95) {
-        // u_acrylicBaseVeil.rgb is pre-linearized on CPU in drawAcrylicRect().
-        targetLin = clamp((targetLin - u_acrylicBaseVeil.a * u_acrylicBaseVeil.rgb) / (1.0 - u_acrylicBaseVeil.a), 0.0, 1.0);
+        outSrgb = clamp((outSrgb - u_acrylicBaseVeil.a * u_acrylicBaseVeil.rgb) / (1.0 - u_acrylicBaseVeil.a), 0.0, 1.0);
     }
 
+    vec3 targetLin = srgbToLinear(outSrgb);
     vec3 outLin = targetLin * refNits;
     vec4 result = vec4(outLin * mask, mask) * modulation;
     result.rgb = (colorimetryTransform * vec4(result.rgb, 1.0)).rgb;
@@ -560,9 +559,9 @@ void CornersShaderManager::drawAcrylicRect(
                                           u.noiseStrength,
                                           u.backdropIsSrgb ? 1.0f : 0.0f));
     m_acrylicShader->setUniform(m_acrylicLocBaseVeil,
-                                QVector4D(srgbChannelToLinear(float(u.baseVeilColor.redF())),
-                                          srgbChannelToLinear(float(u.baseVeilColor.greenF())),
-                                          srgbChannelToLinear(float(u.baseVeilColor.blueF())),
+                                QVector4D(float(u.baseVeilColor.redF()),
+                                          float(u.baseVeilColor.greenF()),
+                                          float(u.baseVeilColor.blueF()),
                                           u.baseVeilOpacity));
 
     vbo->reset();

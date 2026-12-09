@@ -9,6 +9,7 @@ import QtQuick.Layouts
 import QtQuick.Window
 import QtQuick.Controls as QQC2
 import QtQml.Models
+import QtCore
 
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasmoid
@@ -19,6 +20,7 @@ import "code/dateformat.js" as DateFormat
 import "code/clockMetrics.js" as ClockMetrics
 import "code/controlMetrics.js" as ControlMetrics
 import "code/notificationPresentation.js" as NotificationPresentation
+import "nativeAssetCache.js" as NativeAssets
 
 // 1:1 Windows 11 26H2 Notification Center over Plasma's shared notification history.
 ColumnLayout {
@@ -109,6 +111,13 @@ ColumnLayout {
         if (NotificationPresentation.isSystemDaemon(appName, iconName))
             return i18n("System");
         return appName || i18n("Notification");
+    }
+
+    function resolveNativeIcon(role) {
+        return NativeAssets.resolveDirectRole(
+            role,
+            rel => StandardPaths.locate(StandardPaths.GenericDataLocation, rel, StandardPaths.LocateFile),
+            ["actions", "status"]);
     }
 
     property int modelRevision: 0
@@ -944,8 +953,8 @@ ColumnLayout {
                                 && systemFallbackAppIcon.valid
                                 && systemFallbackAppIcon.paintedWidth > 0
                                 && systemFallbackAppIcon.paintedHeight > 0
-                            readonly property string nativeFallbackSource: dndToggle.resolveNativeIcon("settings-symbolic")
-                                || dndToggle.resolveNativeIcon("notifications-symbolic")
+                            readonly property string nativeFallbackSource: history.resolveNativeIcon("settings-symbolic")
+                                || history.resolveNativeIcon("notifications-symbolic")
                             source: useRequested ? requestedAppIcon.source
                                 : (useSystemThemeIcon ? "org.kde.systemsettings" : nativeFallbackSource)
                             fallback: ""

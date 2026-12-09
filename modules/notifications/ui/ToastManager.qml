@@ -39,11 +39,62 @@ Item {
     readonly property bool inhibited: clockApplet.notificationsInhibited
     property bool effectiveInhibited: inhibited
     readonly property bool flyoutOpen: clockApplet.flyoutOpen
-    readonly property Window anchorWindow: anchorItem ? anchorItem.Window.window : null
+    readonly property var anchorWindow: anchorItem ? anchorItem.Window.window : null
     readonly property var splitBlurProvider: clockApplet.splitBlurProvider
     readonly property bool allowSplitAcrylic: clockApplet.allowSplitAcrylic
     readonly property int visibleToastLimit: 3
     readonly property bool queueWaiting: popupModel.count > visibleToastLimit
+    property var seenUpdatedById: ({})
+    property var selfDismissedIds: ({})
+    property double lastFallbackSoundMs: 0
+
+    function playToastSound(idx, senderName) {
+        if (toastHost.settings.notificationSoundsInhibited
+                || (toastHost.inhibited && !toastHost.effectiveInhibited)
+                || !idx || !idx.valid)
+            return;
+        if (Number(popupModel.data(idx, NotificationManager.Notifications.TypeRole))
+                === Number(NotificationManager.Notifications.JobType))
+            return;
+        const hints = popupModel.data(idx, NotificationManager.Notifications.HintsRole) || ({});
+        if (hints["suppress-sound"] === true)
+            return;
+        const soundName = String(hints["sound-name"] || "").trim();
+        const soundFile = String(hints["sound-file"] || "").trim();
+        if (soundName.length > 0 || soundFile.length > 0) {
+            popupModel.playSoundHint(idx);
+            return;
+        }
+        // KDE KNotification clients already evaluate their .notifyrc sound rules.
+        const notifyRcName = String(popupModel.data(idx, NotificationManager.Notifications.NotifyRcNameRole) || "").trim();
+        if (notifyRcName.length > 0)
+            return;
+        const urgency = Number(popupModel.data(idx, NotificationManager.Notifications.UrgencyRole));
+        if (urgency === Number(NotificationManager.Notifications.LowUrgency))
+            return;
+        const now = Date.now();
+        if (now - toastHost.lastFallbackSoundMs < 350)
+            return;
+        const audioHost = toastHost.splitBlurProvider || toastHost.clockApplet?.popupCoordinator;
+        if (audioHost && typeof audioHost.playNotificationSound === "function") {
+            toastHost.lastFallbackSoundMs = now;
+            audioHost.playNotificationSound("message-new-instant", String(senderName || ""));
+        }
+    }
+
+    function seedReplacementCache() {
+        const next = ({});
+        for (let r = 0; r < replacementWatcher.count; ++r) {
+            const idx = replacementWatcher.index(r, 0);
+            if (!idx.valid) continue;
+            const id = replacementWatcher.data(idx, NotificationManager.Notifications.IdRole);
+            if (id === undefined || id === null) continue;
+            const updated = replacementWatcher.data(idx, NotificationManager.Notifications.UpdatedRole);
+            const ms = updated && typeof updated.getTime === "function" ? updated.getTime() : 0;
+            next[String(id)] = Number.isFinite(ms) ? ms : 0;
+        }
+        toastHost.seenUpdatedById = next;
+    }
 
     function normalizePriorityEntries(rawList, kind) {
         const out = [];
@@ -204,6 +255,87 @@ Item {
         && toastHost.anchorItem.width > 0 && toastHost.anchorItem.height > 0
         && popupModel.count > 0
 
+    // Watch the ungrouped notification model for in-place replacements
+    // (Notify with replaces_id). LibNotificationManager copies expired,
+    // dismissed and read flags from the old notification onto its replacement,
+    // which otherwise hides refreshed app notifications from popupModel.
+    NotificationManager.Notifications {
+        id: replacementWatcher
+        limit: 0
+        showExpired: true
+        showDismissed: true
+        showAddedDuringInhibition: true
+        showNotifications: toastHost.ownsPresenter && toastHost.clockApplet.notificationsAvailable
+        showJobs: false
+        groupMode: NotificationManager.Notifications.GroupDisabled
+        urgencies: NotificationManager.Notifications.CriticalUrgency
+            | NotificationManager.Notifications.NormalUrgency
+            | NotificationManager.Notifications.LowUrgency
+        Component.onCompleted: toastHost.seedReplacementCache()
+        onShowNotificationsChanged: toastHost.seedReplacementCache()
+    }
+
+    Connections {
+        target: replacementWatcher
+        function onModelReset() { toastHost.seedReplacementCache(); }
+        function onRowsInserted(parent, first, last) {
+            for (let r = first; r <= last; ++r) {
+                const idx = replacementWatcher.index(r, 0);
+                if (!idx.valid) continue;
+                const id = replacementWatcher.data(idx, NotificationManager.Notifications.IdRole);
+                if (id === undefined || id === null) continue;
+                const updated = replacementWatcher.data(idx, NotificationManager.Notifications.UpdatedRole);
+                const ms = updated && typeof updated.getTime === "function" ? updated.getTime() : 0;
+                toastHost.seenUpdatedById[String(id)] = Number.isFinite(ms) ? ms : 0;
+            }
+        }
+        function onRowsRemoved() {
+            if (Object.keys(toastHost.seenUpdatedById).length > replacementWatcher.count + 16)
+                toastHost.seedReplacementCache();
+        }
+        function onDataChanged(topLeft, bottomRight, roles) {
+            if (!toastHost.ownsPresenter)
+                return;
+            if (roles && roles.length > 0
+                    && !roles.includes(NotificationManager.Notifications.UpdatedRole))
+                return;
+            for (let row = topLeft.row; row <= bottomRight.row; ++row) {
+                const idx = replacementWatcher.index(row, 0);
+                if (!idx.valid || Number(replacementWatcher.data(idx, NotificationManager.Notifications.TypeRole))
+                        !== Number(NotificationManager.Notifications.NotificationType))
+                    continue;
+                const id = replacementWatcher.data(idx, NotificationManager.Notifications.IdRole);
+                if (id === undefined || id === null)
+                    continue;
+                const updated = replacementWatcher.data(idx, NotificationManager.Notifications.UpdatedRole);
+                const updatedMs = updated && typeof updated.getTime === "function" ? updated.getTime() : NaN;
+                if (!Number.isFinite(updatedMs))
+                    continue;
+                const idKey = String(id);
+                const prevMs = toastHost.seenUpdatedById[idKey];
+                if (prevMs !== undefined && updatedMs <= prevMs)
+                    continue;
+                toastHost.seenUpdatedById[idKey] = updatedMs;
+
+                const expired = !!replacementWatcher.data(idx, NotificationManager.Notifications.ExpiredRole);
+                const dismissed = !!replacementWatcher.data(idx, NotificationManager.Notifications.DismissedRole);
+                const read = !!replacementWatcher.data(idx, NotificationManager.Notifications.ReadRole);
+                const wasInhibited = !!replacementWatcher.data(idx, NotificationManager.Notifications.WasAddedDuringInhibitionRole);
+                if (read && !toastHost.flyoutOpen)
+                    replacementWatcher.setData(idx, false, NotificationManager.Notifications.ReadRole);
+                if (!wasInhibited && !toastHost.inhibited && !toastHost.flyoutOpen && (expired || dismissed)) {
+                    delete toastHost.selfDismissedIds[idKey];
+                    if (expired)
+                        replacementWatcher.setData(idx, false, NotificationManager.Notifications.ExpiredRole);
+                    if (dismissed)
+                        replacementWatcher.setData(idx, false, NotificationManager.Notifications.DismissedRole);
+                } else if (expired || dismissed) {
+                    replacementWatcher.stopTimeout(idx);
+                }
+            }
+        }
+    }
+
     // KDE restarts its native timeout when a notification is replaced.
     // Keep queued rows paused and restart the visible card's own timeout.
     Connections {
@@ -232,6 +364,7 @@ Item {
                         if (card && !card.isJob && card.currentTarget()
                                 && NotificationPresentation.sameId(card.notificationId, notificationId)) {
                             card.restartExpireTimer();
+                            card.presentToast();
                             break;
                         }
                     }
@@ -426,7 +559,10 @@ Item {
             Layout.minimumHeight: implicitHeight
             Layout.preferredHeight: implicitHeight
             Layout.maximumHeight: implicitHeight
-            onHeightChanged: if (toastDialog.visible) Qt.callLater(toastHost.applyToastEffects)
+            onHeightChanged: if (toastDialog.visible) {
+                toastAnchor.sync();
+                Qt.callLater(toastHost.applyToastEffects);
+            }
 
             function targetForIndex(idx) {
                 if (!idx || !idx.valid) return null;
@@ -553,8 +689,10 @@ Item {
                 const dismissable = running || (!job && resident
                     && Number(popupModel.data(idx, NotificationManager.Notifications.TimeoutRole)) === 0);
                 if (dismissable) {
+                    toastHost.selfDismissedIds[String(target.id)] = true;
                     if (popupModel.setData(idx, true, NotificationManager.Notifications.DismissedRole))
                         return;
+                    delete toastHost.selfDismissedIds[String(target.id)];
                     if (running) {
                         console.warn("Windows Modern: native job dismissal was rejected", target.id);
                         return;
@@ -568,20 +706,25 @@ Item {
                         || (!!actionNames && actionNames.length > 0);
                     if (!isTransient && (resident || hasInteractiveActions)) {
                         // Hide the banner without delivering NotificationClosed.
-                        // If the source refuses a presentation role, do not
-                        // fall through to expire(): history actions would be lost.
+                        // Mark self-dismissed so onItemRemoved does not restart KDE's
+                        // native timeout and wipe Notification Center actions 5s later.
+                        toastHost.selfDismissedIds[String(target.id)] = true;
                         if (!popupModel.setData(idx, true, NotificationManager.Notifications.ExpiredRole)) {
                             const currentRow = rowForTarget(target);
-                            if (currentRow >= 0)
-                                popupModel.setData(popupModel.index(currentRow, 0), true,
-                                                   NotificationManager.Notifications.DismissedRole);
+                            if (currentRow < 0
+                                    || !popupModel.setData(popupModel.index(currentRow, 0), true,
+                                                           NotificationManager.Notifications.DismissedRole)) {
+                                delete toastHost.selfDismissedIds[String(target.id)];
+                            }
                         }
                         return;
                     }
                 }
                 const remainingRow = rowForTarget(target);
-                if (remainingRow >= 0)
+                if (remainingRow >= 0) {
+                    toastHost.selfDismissedIds[String(target.id)] = true;
                     popupModel.expire(popupModel.index(remainingRow, 0));
+                }
             }
 
             NotificationActionMenu {
@@ -640,11 +783,16 @@ Item {
                             Qt.callLater(toastHost.syncToastDialog);
                     }
                     onItemRemoved: (index, item) => {
-                        // KDE owns the fallback timeout again when a row leaves
-                        // the presenter (including DND/filter/owner changes).
+                        // Restart KDE's fallback timeout only when a row leaves unexpectedly
+                        // (e.g. DND/filter/owner transfer), not after our own banner dismissal.
                         if (popupModel && item && item.managedNotificationId !== null
-                                && Number.isFinite(item.managedNotificationId))
-                            popupModel.startTimeout(item.managedNotificationId);
+                                && Number.isFinite(item.managedNotificationId)) {
+                            const idKey = String(item.managedNotificationId);
+                            if (toastHost.selfDismissedIds[idKey])
+                                delete toastHost.selfDismissedIds[idKey];
+                            else
+                                popupModel.startTimeout(item.managedNotificationId);
+                        }
                         Qt.callLater(toastHost.syncToastDialog);
                     }
 
@@ -653,7 +801,7 @@ Item {
                         required property int index
                         required property var model
                         property var managedNotificationId: null
-                        active: index < toastHost.visibleToastLimit
+                        active: index >= 0 && index < toastHost.visibleToastLimit && !!model
                         visible: active
                         Layout.fillWidth: true
                         Layout.preferredHeight: item ? item.implicitHeight : 0
@@ -662,31 +810,31 @@ Item {
                         sourceComponent: Item {
                         id: toastCard
                         readonly property int index: slot.index
-                        readonly property var model: slot.model || ({})
+                        readonly property var model: slot.model
                         readonly property alias cardSurfaceItem: surface
-                        readonly property bool isJob: model.type === NotificationManager.Notifications.JobType
-                        readonly property bool runningJob: isJob && model.jobState !== NotificationManager.Notifications.JobStateStopped
+                        readonly property bool isJob: (model?.type ?? -1) === NotificationManager.Notifications.JobType
+                        readonly property bool runningJob: isJob && (model?.jobState ?? -1) !== NotificationManager.Notifications.JobStateStopped
                         // KDE exposes IdRole as notificationId; id is reserved by QML.
-                        readonly property var notificationId: model.notificationId
+                        readonly property var notificationId: model?.notificationId
                         readonly property bool persistentPopup: NotificationPresentation.persistentToast(
-                            runningJob, model.resident, model.timeout)
+                            runningJob, !!model?.resident, model?.timeout)
                         readonly property bool queueWaiting: toastHost.queueWaiting
                         onQueueWaitingChanged: if (expireTimer && cardHover && replyField) resumeExpireTimer()
                         onPersistentPopupChanged: if (expireTimer && cardHover && replyField) resumeExpireTimer()
                         readonly property string senderDisplayName: toastHost.displaySenderName(
-                            model.applicationName, model.applicationIconName)
+                            model?.applicationName, model?.applicationIconName)
                         readonly property string distinctIconName: toastHost.distinctNotificationIcon(
-                            model.iconName, model.applicationIconName, model.desktopEntry, model.notifyRcName, model.applicationName)
+                            model?.iconName, model?.applicationIconName, model?.desktopEntry, model?.notifyRcName, model?.applicationName)
                         readonly property bool menuOpenForThis: toastActionMenu.menuOpen
                             && !!toastActionMenu.actionTarget && toastActionMenu.actionTarget.card === toastCard
                             && toastActionMenu.actionTarget.id === notificationId
                         property bool bodyExpanded: false
                         property real swipeOffset: 0
                         property bool swipingOut: false
-                        property var playedNotificationId: null
+                        property string playedRevisionKey: ""
 
-                        readonly property bool hasValidImage: model.image !== undefined
-                            && model.image !== null && model.image !== ""
+                        readonly property bool hasValidImage: model?.image !== undefined
+                            && model?.image !== null && model?.image !== ""
                             && toastImageProbe.valid
                             && toastImageProbe.paintedWidth > 0
                             && toastImageProbe.paintedHeight > 0
@@ -714,8 +862,8 @@ Item {
                                 width: 16
                                 height: 16
                                 source: !toastHost.isSystemDaemon(
-                                    toastCard.model.applicationName, toastCard.model.applicationIconName)
-                                    ? String(toastCard.model.applicationIconName || "") : ""
+                                    toastCard.model?.applicationName, toastCard.model?.applicationIconName)
+                                    ? String(toastCard.model?.applicationIconName || "") : ""
                                 fallback: ""
                             }
                             Kirigami.Icon {
@@ -729,7 +877,7 @@ Item {
                                 id: toastImageProbe
                                 width: 48
                                 height: 48
-                                source: (toastCard.model.image !== undefined && toastCard.model.image !== null)
+                                source: (toastCard.model?.image !== undefined && toastCard.model?.image !== null)
                                     ? toastCard.model.image : ""
                                 fallback: ""
                                 roundToIconSize: false
@@ -751,7 +899,7 @@ Item {
                         function currentTarget() {
                             const target = toastRoot.targetForIndex(popupModel.index(index, 0));
                             return target && NotificationPresentation.sameId(target.id, notificationId)
-                                && target.type === Number(model.type) ? target : null;
+                                && target.type === Number(model?.type) ? target : null;
                         }
 
                         function syncLifecycle() {
@@ -768,10 +916,13 @@ Item {
                             }
                             const idx = popupModel.index(index, 0);
                             if (!idx || !idx.valid || !currentTarget()) return;
-                            if (playedNotificationId !== notificationId) {
-                                playedNotificationId = notificationId;
-                                if (!toastHost.inhibited && !toastHost.settings.notificationSoundsInhibited)
-                                    popupModel.playSoundHint(idx);
+                            const revKey = String(notificationId) + ":"
+                                + NotificationPresentation.revisionTimestamp(
+                                    popupModel.data(idx, NotificationManager.Notifications.CreatedRole),
+                                    popupModel.data(idx, NotificationManager.Notifications.UpdatedRole));
+                            if (playedRevisionKey !== revKey) {
+                                playedRevisionKey = revKey;
+                                toastHost.playToastSound(idx, senderDisplayName);
                             }
                             resumeExpireTimer();
                         }
@@ -784,12 +935,12 @@ Item {
                         }
 
                         function resumeExpireTimer() {
-                            if (!expireTimer || !cardHover || !replyField || !toastDrag)
+                            if (!expireTimer || !cardHover || !replyField || !toastDrag || !toastCard.model)
                                 return;
-                            const rawTimeout = Number(model.timeout);
+                            const rawTimeout = Number(model?.timeout);
                             if (!NotificationPresentation.shouldRunToastTimer(
                                     toastDialog.visible, toastHost.shouldShowDialog,
-                                    runningJob, model.resident, rawTimeout,
+                                    runningJob, !!model?.resident, rawTimeout,
                                     cardHover.hovered || toastDrag.active || swipingOut,
                                     menuOpenForThis, replyField.activeFocus, queueWaiting)) {
                                 pauseExpireTimer();
@@ -869,7 +1020,7 @@ Item {
                         }
 
                         function actionIndex() {
-                            if (isJob || model.expired || !currentTarget())
+                            if (isJob || !!model?.expired || !currentTarget())
                                 return null;
                             return popupModel.index(index, 0);
                         }
@@ -919,14 +1070,14 @@ Item {
                             pauseExpireTimer();
                             const canExpand = summaryLabel.truncated || bodyLabel.truncated || toastCard.bodyExpanded;
                             toastActionMenu.openFor(anchor, lx, ly, {
-                                target: { card: toastCard, id: toastCard.notificationId, type: toastCard.model.type },
+                                target: { card: toastCard, id: toastCard.notificationId, type: toastCard.model?.type },
                                 senderName: toastCard.senderDisplayName,
-                                desktopEntry: toastCard.model.desktopEntry || "",
-                                notifyRcName: toastCard.model.notifyRcName || "",
+                                desktopEntry: toastCard.model?.desktopEntry || "",
+                                notifyRcName: toastCard.model?.notifyRcName || "",
                                 canDisableSender: !toastHost.isSystemDaemon(
-                                    toastCard.model.applicationName, toastCard.model.applicationIconName)
-                                    && (String(toastCard.model.desktopEntry || "").length > 0
-                                        || String(toastCard.model.notifyRcName || "").length > 0),
+                                    toastCard.model?.applicationName, toastCard.model?.applicationIconName)
+                                    && (String(toastCard.model?.desktopEntry || "").length > 0
+                                        || String(toastCard.model?.notifyRcName || "").length > 0),
                                 canToggleExpand: canExpand,
                                 isExpanded: toastCard.bodyExpanded
                             });
@@ -1201,7 +1352,7 @@ Item {
                                     spacing: 12
 
                                     TapHandler {
-                                        enabled: !!toastCard.model.hasDefaultAction && !toastCard.isJob
+                                        enabled: !!toastCard.model?.hasDefaultAction && !toastCard.isJob
                                         acceptedButtons: Qt.LeftButton
                                         onTapped: toastCard.invoke("default")
                                     }
@@ -1212,7 +1363,7 @@ Item {
                                         Layout.preferredWidth: 48
                                         Layout.preferredHeight: 48
                                         Layout.alignment: Qt.AlignTop
-                                        source: toastCard.hasValidImage ? toastCard.model.image
+                                        source: toastCard.hasValidImage ? (toastCard.model?.image ?? "")
                                             : (toastCard.hasValidDistinctIcon ? toastCard.distinctIconName : "")
                                         fallback: ""
                                         roundToIconSize: false
@@ -1225,7 +1376,7 @@ Item {
                                         PlasmaComponents.Label {
                                             id: summaryLabel
                                             Layout.fillWidth: true
-                                            text: toastCard.model.summary || ""
+                                            text: toastCard.model?.summary || ""
                                             textFormat: Text.PlainText
                                             font.pixelSize: 14
                                             font.weight: Font.DemiBold
@@ -1239,7 +1390,7 @@ Item {
                                         PlasmaComponents.Label {
                                             id: bodyLabel
                                             Layout.fillWidth: true
-                                            text: toastCard.model.body || ""
+                                            text: toastCard.model?.body || ""
                                             textFormat: Text.StyledText
                                             onLinkActivated: link => Qt.openUrlExternally(link)
                                             font.pixelSize: 14
@@ -1264,7 +1415,7 @@ Item {
                                         padding: 0
                                         from: 0
                                         to: 100
-                                        value: Math.max(0, Math.min(100, Number(toastCard.model.percentage) || 0))
+                                        value: Math.max(0, Math.min(100, Number(toastCard.model?.percentage) || 0))
                                         background: Rectangle {
                                             radius: 2
                                             color: toastHost.themePalette.progressTrack
@@ -1279,7 +1430,7 @@ Item {
                                         }
                                     }
                                     PlasmaComponents.Label {
-                                        text: Math.round(Number(toastCard.model.percentage) || 0) + "%"
+                                        text: Math.round(Number(toastCard.model?.percentage) || 0) + "%"
                                         color: toastHost.themePalette.textSecondary
                                         font.pixelSize: 12
                                     }
@@ -1291,15 +1442,15 @@ Item {
                                     Layout.fillWidth: true
                                     Layout.rightMargin: 4
                                     spacing: 6
-                                    readonly property bool showDefault: !!toastCard.model.hasDefaultAction
-                                        && !(toastCard.model.actionLabels || []).includes(toastDefaultAction.actionLabel)
+                                    readonly property bool showDefault: !!toastCard.model?.hasDefaultAction
+                                        && !(toastCard.model?.actionLabels || []).includes(toastDefaultAction.actionLabel)
                                     readonly property int actionCount: (showDefault ? 1 : 0)
-                                        + (toastCard.model.actionNames || []).length
-                                    visible: !toastCard.isJob && !toastCard.model.expired && actionCount > 0
+                                        + (toastCard.model?.actionNames || []).length
+                                    visible: !toastCard.isJob && !toastCard.model?.expired && actionCount > 0
 
                                     FlyoutButton {
                                         id: toastDefaultAction
-                                        readonly property string actionLabel: toastCard.model.defaultActionLabel || i18n("Open")
+                                        readonly property string actionLabel: toastCard.model?.defaultActionLabel || i18n("Open")
                                         text: actionLabel
                                         visible: toastActions.showDefault
                                         width: toastActions.actionCount === 1
@@ -1309,11 +1460,11 @@ Item {
                                     }
 
                                     Repeater {
-                                        model: toastCard.model.actionNames || []
+                                        model: toastCard.model?.actionNames || []
                                         delegate: FlyoutButton {
                                             required property int index
                                             required property string modelData
-                                            text: (toastCard.model.actionLabels || [])[index] || modelData
+                                            text: (toastCard.model?.actionLabels || [])[index] || modelData
                                             width: toastActions.actionCount === 1
                                                 ? toastActions.width
                                                 : Math.max(Math.floor((toastActions.width - 6) * 0.5), Math.min(implicitWidth, toastActions.width))
@@ -1326,14 +1477,14 @@ Item {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     Layout.rightMargin: 4
-                                    visible: !toastCard.isJob && !toastCard.model.expired && !!toastCard.model.hasReplyAction
+                                    visible: !toastCard.isJob && !toastCard.model?.expired && !!toastCard.model?.hasReplyAction
                                     spacing: 6
 
                                     PlasmaComponents.TextField {
                                         id: replyField
                                         Layout.fillWidth: true
                                         Layout.minimumHeight: ControlMetrics.menuItemMinimumHeight
-                                        placeholderText: toastCard.model.replyPlaceholderText || i18n("Reply")
+                                        placeholderText: toastCard.model?.replyPlaceholderText || i18n("Reply")
                                         onPressed: {
                                             toastHost.wantsKeyboardFocus = true;
                                             Qt.callLater(() => {
@@ -1351,7 +1502,7 @@ Item {
                                     }
 
                                     FlyoutButton {
-                                        text: toastCard.model.replySubmitButtonText || i18n("Send")
+                                        text: toastCard.model?.replySubmitButtonText || i18n("Send")
                                         nativeIconName: "document-send-symbolic"
                                         enabled: replyField.text.trim().length > 0
                                         onClicked: toastCard.submitReply()

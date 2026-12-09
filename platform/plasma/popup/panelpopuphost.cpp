@@ -1,13 +1,82 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "panelpopuphost.h"
 
+#include <cstdint>
+
+#include <QLibrary>
 #include <QVariant>
+
+#include <KConfig>
+#include <KConfigGroup>
 
 #include <Plasma/Applet>
 #include <Plasma/Containment>
 #include <Plasma/Corona>
 
 using namespace Qt::StringLiterals;
+
+struct PanelPopupHost::CanberraState
+{
+    struct CaContext;
+    struct CaProplist;
+    using FinishCb = void (*)(CaContext *, uint32_t, int, void *);
+    using CreateFn = int (*)(CaContext **);
+    using DestroyFn = int (*)(CaContext *);
+    using ProplistCreateFn = int (*)(CaProplist **);
+    using ProplistDestroyFn = int (*)(CaProplist *);
+    using ProplistSetsFn = int (*)(CaProplist *, const char *, const char *);
+    using PlayFullFn = int (*)(CaContext *, uint32_t, CaProplist *, FinishCb, void *);
+
+    QLibrary lib;
+    CaContext *ctx = nullptr;
+    CreateFn create = nullptr;
+    DestroyFn destroy = nullptr;
+    ProplistCreateFn proplistCreate = nullptr;
+    ProplistDestroyFn proplistDestroy = nullptr;
+    ProplistSetsFn proplistSets = nullptr;
+    PlayFullFn playFull = nullptr;
+    bool attempted = false;
+
+    ~CanberraState()
+    {
+        if (ctx && destroy) {
+            destroy(ctx);
+            ctx = nullptr;
+        }
+    }
+
+    bool ensureReady()
+    {
+        if (ctx) {
+            return true;
+        }
+        if (attempted) {
+            return false;
+        }
+        attempted = true;
+        lib.setFileNameAndVersion(QStringLiteral("canberra"), 0);
+        if (!lib.load()) {
+            lib.setFileName(QStringLiteral("libcanberra.so.0"));
+            if (!lib.load()) {
+                return false;
+            }
+        }
+        create = reinterpret_cast<CreateFn>(lib.resolve("ca_context_create"));
+        destroy = reinterpret_cast<DestroyFn>(lib.resolve("ca_context_destroy"));
+        proplistCreate = reinterpret_cast<ProplistCreateFn>(lib.resolve("ca_proplist_create"));
+        proplistDestroy = reinterpret_cast<ProplistDestroyFn>(lib.resolve("ca_proplist_destroy"));
+        proplistSets = reinterpret_cast<ProplistSetsFn>(lib.resolve("ca_proplist_sets"));
+        playFull = reinterpret_cast<PlayFullFn>(lib.resolve("ca_context_play_full"));
+        if (!create || !destroy || !proplistCreate || !proplistDestroy || !proplistSets || !playFull) {
+            return false;
+        }
+        if (create(&ctx) != 0) {
+            ctx = nullptr;
+            return false;
+        }
+        return true;
+    }
+};
 
 namespace
 {
@@ -44,6 +113,12 @@ PanelPopupHost::PanelPopupHost(QObject *parent)
                 m_popupController.dismissAllPopups();
         });
     }
+}
+
+PanelPopupHost::~PanelPopupHost()
+{
+    delete m_canberra;
+    m_canberra = nullptr;
 }
 
 Plasma::Containment *PanelPopupHost::panelForApplet(Plasma::Applet *applet)
@@ -193,4 +268,42 @@ bool PanelPopupHost::setPopupCardsBlur(QQuickItem *content, const QVariantList &
                                        qreal radius, bool enabled)
 {
     return m_popupEffects.setPopupCardsBlur(content, cards, radius, enabled);
+}
+
+bool PanelPopupHost::playNotificationSound(const QString &eventId, const QString &appName)
+{
+    const KConfig globals(QStringLiteral("kdeglobals"), KConfig::SimpleConfig);
+    const KConfigGroup sounds = globals.group(QStringLiteral("Sounds"));
+    if (!sounds.readEntry(QStringLiteral("Enable"), true)) {
+        return false;
+    }
+    const QString theme = sounds.readEntry(QStringLiteral("Theme"), QStringLiteral("freedesktop")).trimmed();
+    const QString effectiveEvent = eventId.trimmed().isEmpty()
+        ? QStringLiteral("message-new-instant")
+        : eventId.trimmed();
+
+    if (!m_canberra) {
+        m_canberra = new CanberraState();
+    }
+    if (!m_canberra->ensureReady()) {
+        return false;
+    }
+
+    CanberraState::CaProplist *props = nullptr;
+    if (m_canberra->proplistCreate(&props) != 0 || !props) {
+        return false;
+    }
+    const QByteArray eventUtf8 = effectiveEvent.toUtf8();
+    const QByteArray themeUtf8 = (theme.isEmpty() ? QStringLiteral("freedesktop") : theme).toUtf8();
+    m_canberra->proplistSets(props, "event.id", eventUtf8.constData());
+    m_canberra->proplistSets(props, "canberra.xdg-theme.name", themeUtf8.constData());
+    m_canberra->proplistSets(props, "media.role", "event");
+    m_canberra->proplistSets(props, "canberra.cache-control", "volatile");
+    if (!appName.trimmed().isEmpty()) {
+        const QByteArray appUtf8 = appName.trimmed().toUtf8();
+        m_canberra->proplistSets(props, "application.name", appUtf8.constData());
+    }
+    const int rc = m_canberra->playFull(m_canberra->ctx, 0, props, nullptr, nullptr);
+    m_canberra->proplistDestroy(props);
+    return rc == 0;
 }

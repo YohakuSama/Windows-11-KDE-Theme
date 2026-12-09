@@ -270,7 +270,7 @@ FocusScope {
             anchors.bottom: rowsView.bottom
             anchors.right: rowsView.right
             anchors.rightMargin: -view.scrollbarEdgeOffset
-            visible: rowsView.visible && !view.letterIndexOpen && size < 1
+            visible: rowsView.visible && !view.letterIndexOpen && size < 0.995
             viewportHovered: alphabeticalViewportHover.hovered
             scrolling: rowsView.moving
             z: 5

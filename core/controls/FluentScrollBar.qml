@@ -47,7 +47,14 @@ QQC2.ScrollBar {
     }
     onScrollingChanged: if (scrolling) noteActivity()
     onPositionChanged: if (viewportHovered || scrolling || pressed) noteActivity()
-    onSizeChanged: if (size >= 0.995) { recentActivity = false; idleTimer.stop(); }
+    onSizeChanged: if (size >= 0.995 && (recentActivity || idleTimer.running)) {
+        Qt.callLater(() => {
+            if (bar.size >= 0.995) {
+                bar.recentActivity = false;
+                idleTimer.stop();
+            }
+        });
+    }
 
     Timer {
         id: idleTimer

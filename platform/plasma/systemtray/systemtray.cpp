@@ -223,6 +223,18 @@ bool SystemTray::setPopupCardsBlur(QQuickItem *content, const QVariantList &card
     return applied;
 }
 
+bool SystemTray::playNotificationSound(const QString &eventId, const QString &appName)
+{
+    bool played = false;
+    if (auto *host = ensurePopupHost()) {
+        QMetaObject::invokeMethod(host, "playNotificationSound", Qt::DirectConnection,
+                                  Q_RETURN_ARG(bool, played),
+                                  Q_ARG(QString, eventId),
+                                  Q_ARG(QString, appName));
+    }
+    return played;
+}
+
 SystemTray::~SystemTray()
 {
     ShellShortcutRouter::detach(corona(), this);

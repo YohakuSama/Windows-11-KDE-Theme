@@ -28,6 +28,7 @@ class Q_DECL_HIDDEN PanelPopupHost final : public QAction
 
 public:
     explicit PanelPopupHost(QObject *parent = nullptr);
+    ~PanelPopupHost() override;
 
     static Plasma::Containment *panelForApplet(Plasma::Applet *applet);
     static QAction *ensureForPanel(Plasma::Containment *panel);
@@ -46,6 +47,8 @@ public Q_SLOTS:
                            qreal radius, bool enabled);
     bool setPopupCardsBlur(QQuickItem *content, const QVariantList &cards,
                            qreal radius, bool enabled);
+    bool playNotificationSound(const QString &eventId = QStringLiteral("message-new-instant"),
+                               const QString &appName = QString());
 
 Q_SIGNALS:
     void popupBlurPreferencesChanged();
@@ -56,4 +59,6 @@ private:
     QMetaObject::Connection m_focusSessionDestroyed;
     PanelPopupController m_popupController;
     PopupEffects m_popupEffects;
+    struct CanberraState;
+    CanberraState *m_canberra = nullptr;
 };

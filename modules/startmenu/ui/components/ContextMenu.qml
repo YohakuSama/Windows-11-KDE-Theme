@@ -174,6 +174,10 @@ Item {
         readonly property bool opened: contextMenu.opened
         visible: opened
         padding: Metrics.menuInset
+        topPadding: Metrics.menuInset
+        bottomPadding: Metrics.menuInset
+        leftPadding: Metrics.menuInset
+        rightPadding: Metrics.menuInset
         background: StartMenuBackground {
             // The menu's padding is not an outside-click dismissal target.
             MouseArea {
@@ -229,6 +233,10 @@ Item {
                 readonly property bool separator: modelData.type === "separator"
                 width: list.width
                 height: separator ? contextMenu.separatorHeight : contextMenu.rowHeight
+                topPadding: 0
+                bottomPadding: 0
+                topInset: 0
+                bottomInset: 0
                 leftPadding: Metrics.menuTextInset
                 rightPadding: Metrics.menuTextInset
                 enabled: contextMenu.selectable(index)

@@ -2945,18 +2945,18 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
             au.baseVeilColor = m_darkMode ? QColor(0x14, 0x14, 0x14) : QColor(0xF3, 0xF3, 0xF3);
             au.baseVeilOpacity = m_darkMode ? 0.55f : 0.50f;
         }
-        // Default menu brush: 26H2 CommonStyles resource evidence and WinUI's
-        // AcrylicBackgroundFillColorDefaultBrush / AcrylicInAppFillColorDefaultBrush.
-        // The shell base brush remains separate for Start, tray, notifications and Dock.
+        // Transient top-level menu/tooltip Desktop Acrylic (#2C2C2C / #FCFCFC) with
+        // chroma-calming tint so live colored app windows behind light/dark menus never
+        // overpower menu readability, while keeping Start/tray/notifications/Dock separate.
         if (m_darkMode) {
             au.tintColor = isMenuOrTip ? QColor(0x2C, 0x2C, 0x2C) : QColor(0x20, 0x20, 0x20);
-            au.tintOpacity = isMenuOrTip ? 0.15f : 0.50f;
+            au.tintOpacity = 0.50f;
             au.luminosityOpacity = 0.96f;
             au.noiseStrength = 0.020f;
         } else {
             au.tintColor = isMenuOrTip ? QColor(0xFC, 0xFC, 0xFC) : QColor(0xF3, 0xF3, 0xF3);
-            au.tintOpacity = 0.00f;
-            au.luminosityOpacity = isMenuOrTip ? 0.85f : 0.90f;
+            au.tintOpacity = isMenuOrTip ? 0.35f : 0.00f;
+            au.luminosityOpacity = 0.90f;
             au.noiseStrength = 0.020f;
         }
     }

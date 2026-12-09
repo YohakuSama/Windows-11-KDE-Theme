@@ -5204,12 +5204,12 @@
       "sha256": "c299251f772bd0e8a21694f68d6f6993d9f71a36060d498f9c5f8763c18bcda1"
     },
     "icons/actions/view-split-auto.svg": {
-      "source": "f0e2",
-      "sha256": "c299251f772bd0e8a21694f68d6f6993d9f71a36060d498f9c5f8763c18bcda1"
+      "source": "f57c",
+      "sha256": "f023f740e4450126cce85a1f3ecc3a13270cb0e7c529166cdebaf8ebd0849915"
     },
     "icons/actions/view-split-auto-symbolic.svg": {
-      "source": "f0e2",
-      "sha256": "c299251f772bd0e8a21694f68d6f6993d9f71a36060d498f9c5f8763c18bcda1"
+      "source": "f57c",
+      "sha256": "f023f740e4450126cce85a1f3ecc3a13270cb0e7c529166cdebaf8ebd0849915"
     },
     "icons/apps/preferences-desktop-sound-symbolic.svg": {
       "source": "e7f5",
@@ -5716,12 +5716,12 @@
       "sha256": "78b71670d0296a2c99456dbb8a5dd9317e8dcd9a2dd9de20629f99d98e0c95b7"
     },
     "icons/actions/document-properties.svg": {
-      "source": "e946",
-      "sha256": "78b71670d0296a2c99456dbb8a5dd9317e8dcd9a2dd9de20629f99d98e0c95b7"
+      "source": "e9e9",
+      "sha256": "a6c6faf347bc935e6dee7ad5d4cfdd0f93a265a7fa26c6860b023cce43631703"
     },
     "icons/actions/document-properties-symbolic.svg": {
-      "source": "e946",
-      "sha256": "78b71670d0296a2c99456dbb8a5dd9317e8dcd9a2dd9de20629f99d98e0c95b7"
+      "source": "e9e9",
+      "sha256": "a6c6faf347bc935e6dee7ad5d4cfdd0f93a265a7fa26c6860b023cce43631703"
     },
     "icons/actions/help-whatsthis.svg": {
       "source": "e946",
@@ -5792,12 +5792,12 @@
       "sha256": "49782b5fb2860a0e42de27c366cd9710eafa9f5dae715588ae9b4575847105e6"
     },
     "icons/actions/exchange-positions.svg": {
-      "source": "e8ab",
-      "sha256": "49782b5fb2860a0e42de27c366cd9710eafa9f5dae715588ae9b4575847105e6"
+      "source": "ee50",
+      "sha256": "709e186d67696c51cc13695d3baa5d18b62f5d288a4798fda46fa5a6a6bd34fc"
     },
     "icons/actions/exchange-positions-symbolic.svg": {
-      "source": "e8ab",
-      "sha256": "49782b5fb2860a0e42de27c366cd9710eafa9f5dae715588ae9b4575847105e6"
+      "source": "ee50",
+      "sha256": "709e186d67696c51cc13695d3baa5d18b62f5d288a4798fda46fa5a6a6bd34fc"
     },
     "icons/actions/swap-panels.svg": {
       "source": "e8ab",
@@ -11862,6 +11862,6 @@
       ]
     }
   },
-  "mapping_sha256": "b6a36c0569eacc588e713a22c65bde42ffb99c9f36aa3b8f34b74dd10e69844a",
+  "mapping_sha256": "59d0c95aef6568ed68134745f14fc2f65abae905918fc50feafa06f6e82ad328",
   "importer_sha256": "c9dbaef3f58c302857e7a51d6d5dd3f7d3a81db734b4c54945fdc737d3852e86"
 }

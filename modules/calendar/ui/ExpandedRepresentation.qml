@@ -118,7 +118,20 @@ FocusScope {
     }
     Connections {
         target: expandedRoot.clockApplet
-        function onFlyoutOpenChanged() { expandedRoot.scheduleSplitBlur(); }
+        function onFlyoutOpenChanged() {
+            expandedRoot.scheduleSplitBlur();
+            if (expandedRoot.clockApplet.flyoutOpen) {
+                Qt.callLater(() => {
+                    if (expandedRoot.clockApplet.flyoutOpen)
+                        expandedRoot.previousCalendarPanelY = calendarPanel.y;
+                });
+            } else {
+                expandedRoot.previousCalendarPanelY = -1;
+                expandedRoot.focusChangePending = false;
+                focusSettleTimer.stop();
+                calendarView.clearPointerShiftGuard();
+            }
+        }
     }
 
     // Windows 11 26H2 ActionCenter & Calendar split-flyout work-area layout:
@@ -135,6 +148,14 @@ FocusScope {
     readonly property int bodyInset: 10
     readonly property var focusSession: clockApplet.focusSession
     property bool focusChangePending: false
+    property point lastFocusTriggerScenePos: Qt.point(-1000, -1000)
+    property real previousCalendarPanelY: -1
+    Timer {
+        id: focusSettleTimer
+        interval: 350
+        repeat: false
+        onTriggered: expandedRoot.focusChangePending = false
+    }
     function applyFocusChange(session, stop) {
         try {
             if (session && session === focusSession && session.running === stop) {
@@ -144,17 +165,17 @@ FocusScope {
                     session.start();
             }
         } finally {
-            Qt.callLater(finishFocusChange);
+            focusSettleTimer.restart();
         }
-    }
-    function finishFocusChange() {
-        focusChangePending = false;
     }
     function toggleFocusSession() {
         if (focusChangePending || !focusSession)
             return;
+        lastFocusTriggerScenePos = focusButton.mapToItem(null, focusButton.width / 2, focusButton.height / 2);
         focusChangePending = true;
+        focusSettleTimer.restart();
         calendarView.resetWheelInput();
+        calendarView.armPointerShiftGuard(lastFocusTriggerScenePos);
         // The popup may resize when DND changes. Do not do that inside the
         // button release event; leave the countdown with its existing owner.
         Qt.callLater(applyFocusChange, focusSession, focusSession.running);
@@ -277,7 +298,17 @@ FocusScope {
             radius: ClockMetrics.flyoutCardRadius
             color: expandedRoot.splitAcrylic ? wmColors.acrylicPanel : wmColors.detachedPanel
             onXChanged: expandedRoot.scheduleSplitBlurGeometry()
-            onYChanged: expandedRoot.scheduleSplitBlurGeometry()
+            onYChanged: {
+                expandedRoot.scheduleSplitBlurGeometry();
+                if (expandedRoot.clockApplet.flyoutOpen
+                        && expandedRoot.previousCalendarPanelY >= 0
+                        && Math.abs(y - expandedRoot.previousCalendarPanelY) >= 1) {
+                    expandedRoot.focusChangePending = true;
+                    focusSettleTimer.restart();
+                    calendarView.armPointerShiftGuard(expandedRoot.lastFocusTriggerScenePos);
+                }
+                expandedRoot.previousCalendarPanelY = y;
+            }
             onWidthChanged: expandedRoot.scheduleSplitBlurGeometry()
             onHeightChanged: expandedRoot.scheduleSplitBlurGeometry()
             onRadiusChanged: expandedRoot.scheduleSplitBlur()
