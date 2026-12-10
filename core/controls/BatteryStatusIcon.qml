@@ -3,6 +3,7 @@
 // The Loader still isolates a missing battery backend.
 import QtQuick
 import org.kde.plasma.private.battery
+import org.kde.plasma.private.batterymonitor
 import "batteryState.js" as BatteryState
 
 StatusIconButton {
@@ -11,10 +12,14 @@ StatusIconButton {
     BatteryControlModel {
         id: battery
     }
+    PowerProfilesControl {
+        id: powerProfiles
+    }
     readonly property bool available: battery.hasCumulative
     readonly property real displayPercent: BatteryState.boundedBatteryPercent(battery.percent)
     readonly property bool percentKnown: available && displayPercent >= 0
     readonly property bool charging: battery.pluggedIn && battery.state === BatteryControlModel.Charging
+    readonly property bool full: battery.pluggedIn && battery.state === BatteryControlModel.FullyCharged
     visible: available
     icon.name: ""
     contentItem: Item {
@@ -25,7 +30,9 @@ StatusIconButton {
             height: implicitHeight
             percent: statusButton.percentKnown ? statusButton.displayPercent : -1
             charging: statusButton.charging
+            full: statusButton.full
             pluggedIn: battery.pluggedIn
+            saver: powerProfiles.activeProfile === "power-saver"
             foreground: statusButton.highContrast && (statusButton.popupOpen || statusButton.hovered || statusButton.down)
                 ? "#000000" : "#FFFFFF"
         }

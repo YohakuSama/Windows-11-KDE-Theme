@@ -86,7 +86,15 @@ QVariant PlasmoidModel::data(const QModelIndex &index, int role) const {
     if (role <= Qt::UserRole) {
         switch (role) {
         case Qt::DisplayRole: return meta.name();
-        case Qt::DecorationRole: { QIcon icon = QIcon::fromTheme(applet ? applet->icon() : QString(), QIcon::fromTheme(meta.iconName())); return icon.isNull() ? QVariant() : icon; }
+        case Qt::DecorationRole: {
+            const QString liveName = applet ? applet->icon().trimmed() : QString();
+            if (!liveName.isEmpty() && QIcon::hasThemeIcon(liveName))
+                return liveName;
+            const QString metaName = meta.iconName().trimmed();
+            if (!metaName.isEmpty())
+                return metaName;
+            return liveName.isEmpty() ? QVariant() : QVariant(liveName);
+        }
         default: return {};
         }
     }
@@ -196,7 +204,7 @@ QVariant StatusNotifierModel::data(const QModelIndex &index, int role) const {
     if (role <= Qt::UserRole) {
         switch (role) {
         case Qt::DisplayRole: return sniData->title();
-        case Qt::DecorationRole: return sniData->iconName().isNull() ? extractIcon(sniData->icon()) : sniData->iconName();
+        case Qt::DecorationRole: return sniData->iconName().isEmpty() ? extractIcon(sniData->icon()) : QVariant(sniData->iconName());
         default: return {};
         }
     }

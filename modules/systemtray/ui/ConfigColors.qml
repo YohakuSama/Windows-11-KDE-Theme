@@ -364,35 +364,48 @@ KCMUtils.SimpleKCM {
                     enabled: colorsPage.normalizeHex(customHexField.text).length > 0
                     onClicked: colorsPage.applyManualAccent(customHexField.text)
                 }
-
-                QQC2.Button {
-                    text: i18n("KDE Colors…")
-                    onClicked: KCMUtils.KCMLauncher.openSystemSettings("kcm_colors")
-                }
             }
 
-            RowLayout {
+            ColumnLayout {
                 Layout.topMargin: Kirigami.Units.smallSpacing
                 visible: colorsPage.activePalette !== null
                 spacing: 4
 
-                Repeater {
-                    model: ["AccentLight3", "AccentLight2", "AccentLight1", "Accent", "AccentDark1", "AccentDark2", "AccentDark3"]
-                    delegate: Rectangle {
-                        required property string modelData
-                        readonly property string shadeHex: colorsPage.activePalette && colorsPage.activePalette[modelData]
-                            ? String(colorsPage.activePalette[modelData]) : "#0078D4"
-                        width: 36
-                        height: 18
-                        radius: ControlMetrics.controlCornerRadius
-                        color: shadeHex
-                        border.width: 1
-                        border.color: Qt.rgba(0, 0, 0, 0.2)
-                        QQC2.ToolTip.visible: shadeHover.hovered
-                        QQC2.ToolTip.text: modelData + ": " + shadeHex
-                        HoverHandler { id: shadeHover }
+                QQC2.Label {
+                    text: i18n("Active 7-shade accent ramp:")
+                    font: Kirigami.Theme.smallFont
+                    opacity: 0.75
+                    textFormat: Text.PlainText
+                }
+
+                RowLayout {
+                    spacing: 4
+
+                    Repeater {
+                        model: ["AccentLight3", "AccentLight2", "AccentLight1", "Accent", "AccentDark1", "AccentDark2", "AccentDark3"]
+                        delegate: Rectangle {
+                            required property string modelData
+                            readonly property string shadeHex: colorsPage.activePalette && colorsPage.activePalette[modelData]
+                                ? String(colorsPage.activePalette[modelData]) : "#0078D4"
+                            width: 36
+                            height: 18
+                            radius: ControlMetrics.controlCornerRadius
+                            color: shadeHex
+                            border.width: 1
+                            border.color: Qt.rgba(0, 0, 0, 0.2)
+                            QQC2.ToolTip.visible: shadeHover.hovered
+                            QQC2.ToolTip.text: modelData + ": " + shadeHex
+                            HoverHandler { id: shadeHover }
+                        }
                     }
                 }
+            }
+
+            QQC2.Button {
+                Layout.topMargin: Kirigami.Units.smallSpacing
+                icon.name: "preferences-desktop-color"
+                text: i18n("KDE Colors…")
+                onClicked: KCMUtils.KCMLauncher.openSystemSettings("kcm_colors")
             }
         }
     }

@@ -554,6 +554,7 @@ MouseArea {
                         const name = main.panelNotificationIcon;
                         return NativeAssets.resolveDirectRole(name, main.locateAsset, ["status"])
                             || NativeAssets.resolveDirectRole(name, main.locateAsset, ["status"], "icons/windows-modern/")
+                            || NativeAssets.resolveDirectRole(name, main.locateAsset, ["status"], "icons/windows-modern-light/")
                             || name;
                     }
                 }
@@ -563,9 +564,11 @@ MouseArea {
             property bool wasExpanded: false
             onPressed: wasExpanded = main.plasmoidItem.flyoutOpen
             onClicked: main.toggleFlyout(wasExpanded)
-            PlasmaComponents.ToolTip {
-                text: main.plasmoidItem.notificationStatusText
-                visible: notificationButton.hovered && !main.plasmoidItem.flyoutOpen
+            PlasmaCore.ToolTipArea {
+                anchors.fill: parent
+                active: !main.plasmoidItem.flyoutOpen
+                mainText: main.plasmoidItem.notificationStatusText
+                textFormat: Text.PlainText
             }
         }
     }

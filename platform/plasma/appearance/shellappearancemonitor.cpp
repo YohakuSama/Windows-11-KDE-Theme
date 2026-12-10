@@ -18,6 +18,7 @@
 #include <QDir>
 #include <QEvent>
 #include <QFileInfo>
+#include <QFont>
 #include <QGuiApplication>
 #include <QImageReader>
 #include <QJsonArray>
@@ -28,6 +29,7 @@
 #include <QMetaObject>
 #include <QMetaProperty>
 #include <QPainterPath>
+#include <QQmlProperty>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QRegion>
@@ -653,6 +655,122 @@ void applyRoundedWindowBlur(QQuickWindow *window, qreal cornerRadius)
     KWindowEffects::enableBlurBehind(window, enabled, enabled ? mask : QRegion());
 }
 
+void compactDefaultToolTip(QQuickWindow *window)
+{
+    if (!window) {
+        return;
+    }
+    auto *mainItem = window->property("mainItem").value<QQuickItem *>();
+    // Match only stock org.kde.plasma.core DefaultToolTip.qml; leave custom
+    // applet mainItems (such as taskbar window previews) untouched.
+    if (!mainItem
+        || !mainItem->property("toolTip").isValid()
+        || !mainItem->property("preferredTextWidth").isValid()) {
+        return;
+    }
+    if (mainItem->property("preferredTextWidth").toInt() != 302) {
+        QQmlProperty::write(mainItem, QStringLiteral("preferredTextWidth"), 302);
+    }
+
+    QQuickItem *mainLayout = nullptr;
+    for (QQuickItem *child : mainItem->childItems()) {
+        if (child && child->property("spacing").isValid() && !child->childItems().isEmpty()) {
+            mainLayout = child;
+            break;
+        }
+    }
+    if (!mainLayout) {
+        return;
+    }
+    if (std::abs(mainLayout->property("spacing").toReal() - 8.0) > 0.1) {
+        QQmlProperty::write(mainLayout, QStringLiteral("spacing"), 8.0);
+    }
+
+    QQuickItem *textColumn = nullptr;
+    QQuickItem *heading = nullptr;
+    QQuickItem *bodyLabel = nullptr;
+    for (QQuickItem *col : mainLayout->childItems()) {
+        if (!col || !col->property("spacing").isValid()) {
+            continue;
+        }
+        QList<QQuickItem *> texts;
+        for (QQuickItem *leaf : col->childItems()) {
+            if (leaf && leaf->inherits("QQuickText")) {
+                texts.append(leaf);
+            }
+        }
+        if (!texts.isEmpty()) {
+            textColumn = col;
+            heading = texts.value(0, nullptr);
+            bodyLabel = texts.value(1, nullptr);
+            break;
+        }
+    }
+
+    const bool hasHeading = heading && !heading->property("text").toString().isEmpty();
+    const bool hasBody = bodyLabel && !bodyLabel->property("text").toString().isEmpty();
+    if (textColumn) {
+        const qreal colSpacing = (hasHeading && hasBody) ? 2.0 : 0.0;
+        if (std::abs(textColumn->property("spacing").toReal() - colSpacing) > 0.1) {
+            QQmlProperty::write(textColumn, QStringLiteral("spacing"), colSpacing);
+        }
+    }
+    if (heading) {
+        QFont hf = heading->property("font").value<QFont>();
+        const QFont::Weight targetWeight = (hasHeading && hasBody) ? QFont::DemiBold : QFont::Normal;
+        if (hf.pixelSize() != 12 || hf.weight() != targetWeight) {
+            hf.setPixelSize(12);
+            hf.setWeight(targetWeight);
+            QQmlProperty::write(heading, QStringLiteral("font"), hf);
+        }
+    }
+    if (bodyLabel) {
+        QFont bf = bodyLabel->property("font").value<QFont>();
+        if (bf.pixelSize() != 12 || bf.weight() != QFont::Normal) {
+            bf.setPixelSize(12);
+            bf.setWeight(QFont::Normal);
+            QQmlProperty::write(bodyLabel, QStringLiteral("font"), bf);
+        }
+        const qreal targetOpacity = hasHeading ? 0.82 : 1.0;
+        if (std::abs(bodyLabel->opacity() - targetOpacity) > 0.01) {
+            QQmlProperty::write(bodyLabel, QStringLiteral("opacity"), targetOpacity);
+        }
+    }
+
+    // widgets/tooltip.svg already supplies the exact Windows 11 26H2 [9, 6, 9, 8]
+    // ToolTipBorderPadding; collapse DefaultToolTip.qml's redundant +2*largeSpacing.
+    const qreal targetW = std::max<qreal>(1.0, std::ceil(mainLayout->implicitWidth()));
+    const qreal targetH = std::max<qreal>(16.0, std::ceil(mainLayout->implicitHeight()));
+    if (std::abs(mainItem->implicitWidth() - targetW) > 0.5) {
+        QQmlProperty::write(mainItem, QStringLiteral("implicitWidth"), targetW);
+    }
+    if (std::abs(mainItem->implicitHeight() - targetH) > 0.5) {
+        QQmlProperty::write(mainItem, QStringLiteral("implicitHeight"), targetH);
+    }
+
+    if (!mainItem->property("_wmCompactToolTipHooked").toBool()) {
+        mainItem->setProperty("_wmCompactToolTipHooked", true);
+        QPointer<QQuickWindow> guardedWin(window);
+        const auto resync = [guardedWin]() {
+            if (QQuickWindow *w = guardedWin.data()) {
+                compactDefaultToolTip(w);
+            }
+        };
+        QObject::connect(mainLayout, &QQuickItem::implicitWidthChanged, mainItem, resync);
+        QObject::connect(mainLayout, &QQuickItem::implicitHeightChanged, mainItem, resync);
+        if (heading) {
+            QObject::connect(heading, &QQuickItem::implicitWidthChanged, mainItem, resync);
+            QObject::connect(heading, &QQuickItem::implicitHeightChanged, mainItem, resync);
+            QObject::connect(heading, &QQuickItem::visibleChanged, mainItem, resync);
+        }
+        if (bodyLabel) {
+            QObject::connect(bodyLabel, &QQuickItem::implicitWidthChanged, mainItem, resync);
+            QObject::connect(bodyLabel, &QQuickItem::implicitHeightChanged, mainItem, resync);
+            QObject::connect(bodyLabel, &QQuickItem::visibleChanged, mainItem, resync);
+        }
+    }
+}
+
 void polishTransientPlasmaWindow(QQuickWindow *window, TransientPlasmaWindowKind kind, bool isShowOrSurface)
 {
     if (!window) {
@@ -681,14 +799,15 @@ void polishTransientPlasmaWindow(QQuickWindow *window, TransientPlasmaWindowKind
         }
         applyRoundedWindowBlur(window, 8.0);
     } else if (kind == TransientPlasmaWindowKind::PanelToolTip) {
+        compactDefaultToolTip(window);
         if (isShowOrSurface) {
-            // Lift panel tooltips cleanly above the taskbar instead of touching
-            // the 1px panel top border, matching Windows 11 taskbar tooltips.
+            // Lift panel tooltips cleanly above the taskbar by 26H2 ToolTipMargin (12 DIP)
+            // instead of touching the 1px panel top border.
             if (window->property("floating").isValid() && !window->property("floating").toBool()) {
                 window->setProperty("floating", true);
             }
-            if (window->property("margin").isValid() && window->property("margin").toInt() < 8) {
-                window->setProperty("margin", 8);
+            if (window->property("margin").isValid() && window->property("margin").toInt() < 12) {
+                window->setProperty("margin", 12);
             }
         }
         applyRoundedWindowBlur(window, 4.0);

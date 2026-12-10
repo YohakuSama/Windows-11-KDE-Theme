@@ -220,10 +220,8 @@ KCMUtils.SimpleKCM {
 
         QQC2.CheckBox {
             id: wheelSkipMinimized
-            leftPadding: mirrored ? 0 : (wheelEnabled.indicator.width + wheelEnabled.spacing)
-            rightPadding: mirrored ? (wheelEnabled.indicator.width + wheelEnabled.spacing) : 0
             text: i18nc("@option:check mouse wheel task cycling", "Skip minimized tasks")
-            enabled: wheelEnabled.currentIndex !== 0 // None
+            enabled: wheelEnabled.currentIndex === 1 || wheelEnabled.currentIndex === 2
         }
 
         Item {

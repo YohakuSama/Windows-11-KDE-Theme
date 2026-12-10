@@ -45,7 +45,7 @@ AbstractItem {
     readonly property string languageGlyphSource: {
         if (!languageGlyphRole.length) return "";
         const relative = "status/" + languageGlyphRole + ".svg";
-        for (const prefix of ["windows-modern/native-assets/icons/", "icons/windows-modern/"]) {
+        for (const prefix of ["windows-modern/native-assets/icons/", "icons/windows-modern/", "icons/windows-modern-light/"]) {
             const found = NativeAssets.locateCached(prefix + relative, locateAsset);
             if (found.length) return found;
         }
@@ -69,11 +69,26 @@ AbstractItem {
         if (/^system-software-update(?:-symbolic)?$/.test(rawName)) {
             return "system-software-update-symbolic";
         }
+        if (/^(?:audio-input-microphone|microphone-sensitivity-(?:high|medium|low))(?:-symbolic)?$/.test(rawName)) {
+            return "audio-input-microphone-symbolic";
+        }
+        if (/^microphone-sensitivity-muted(?:-symbolic)?$/.test(rawName)) {
+            return "microphone-sensitivity-muted-symbolic";
+        }
+        if (/^camera-(?:web|on)(?:-symbolic)?$/.test(rawName)) {
+            return "camera-web-symbolic";
+        }
+        if (/^camera-off(?:-symbolic)?$/.test(rawName)) {
+            return "camera-off-symbolic";
+        }
+        if (/^(?:screen-shared|video-display)(?:-symbolic)?$/.test(rawName)) {
+            return "preferences-desktop-display-symbolic";
+        }
         return "";
     }
     readonly property string nativeSniGlyphSource: {
         if (!nativeSniGlyphRole.length) return "";
-        for (const prefix of ["windows-modern/native-assets/icons/", "icons/windows-modern/"]) {
+        for (const prefix of ["windows-modern/native-assets/icons/", "icons/windows-modern/", "icons/windows-modern-light/"]) {
             const found = NativeAssets.resolveDirectRole(
                 nativeSniGlyphRole, locateAsset, ["status", "actions", "devices", "apps"], prefix);
             if (found.length) return found;

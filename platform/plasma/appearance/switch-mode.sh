@@ -448,13 +448,14 @@ for i in "${!keys[@]}"; do
 done
 
 notify_appearance() {
-    # Flush KIconLoader's shared-memory cache and broadcast SETTINGS_PALETTE (0)
-    # BEFORE SETTINGS_STYLE (2) and SETTINGS_ICONS (4) so running Qt/KDE processes
-    # (Konsole, Dolphin, KRunner, plasmashell) update QGuiApplication::palette()
-    # before KIconEngine snapshots KIconColors() for re-resolved symbolic SVGs.
-    rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/icon-cache.kcache" 2>/dev/null || true
-    busctl --user emit /KGlobalSettings org.kde.KGlobalSettings notifyChange ii 0 0 || return 1
+    # Flush KIconLoader's shared-memory cache and broadcast SETTINGS_STYLE (2)
+    # BEFORE SETTINGS_PALETTE (0) and SETTINGS_ICONS (4) so Kvantum updates its
+    # QStyle standardPalette() first, then running Qt/KDE apps refresh QGuiApplication::palette()
+    # and QIconLoader::updateSystemTheme() with the newly written Icons/Theme on disk.
+    rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/icon-cache.kcache" \
+          "${XDG_CACHE_HOME:-$HOME/.cache}"/plasma_theme_Windows-modern*.kcache 2>/dev/null || true
     busctl --user emit /KGlobalSettings org.kde.KGlobalSettings notifyChange ii 2 0 || return 1
+    busctl --user emit /KGlobalSettings org.kde.KGlobalSettings notifyChange ii 0 0 || return 1
     busctl --user emit /KGlobalSettings org.kde.KGlobalSettings notifyChange ii 3 0 || return 1
     busctl --user emit /KGlobalSettings org.kde.KGlobalSettings notifyChange ii 4 0 || return 1
     local group
@@ -466,23 +467,52 @@ notify_appearance() {
         busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects loadEffect s kwin_effect_windowsmodern_corners >/dev/null 2>&1 || true
     fi
 }
-apply_mode() {
-    # The Colors KCM has applied the selected palette already.
-    if [ -z "$previous_gui_scheme" ]; then
-        plasma-apply-colorscheme "$scheme" || return 1
+sync_mode_state_and_apps() {
+    local target_mode="$1" python app_helper state_file
+    python="$(accent_python 2>/dev/null || true)"
+    [ -n "$python" ] || return 0
+    for app_helper in "$(dirname -- "${BASH_SOURCE[0]}")/../app-appearance.py" \
+                      "$data/windows-modern/scripts/app-appearance.py" \
+                      "/usr/local/share/windows-modern/scripts/app-appearance.py" \
+                      "/usr/share/windows-modern/scripts/app-appearance.py"; do
+        if [ -f "$app_helper" ]; then
+            "$python" -I "$app_helper" apply >/dev/null 2>&1 || true
+            break
+        fi
+    done
+    state_file="$data/windows-modern/state.json"
+    if [ -f "$state_file" ] && [ ! -L "$state_file" ]; then
+        "$python" -I -c '
+import json, sys
+from pathlib import Path
+p = Path(sys.argv[1])
+try:
+    d = json.loads(p.read_text(encoding="utf-8"))
+    if isinstance(d, dict) and d.get("mode") != sys.argv[2]:
+        d["mode"] = sys.argv[2]
+        tmp = p.with_suffix(".tmp")
+        tmp.write_text(json.dumps(d, indent=2) + "\n", encoding="utf-8")
+        tmp.replace(p)
+except Exception:
+    pass
+' "$state_file" "$target_mode" >/dev/null 2>&1 || true
     fi
-    # Stage the saved destination accent before publishing widgetStyle.
-    # Automatic mode must wait for the native wallpaper's new image to
-    # load instead of sampling the previous mode's image during the switch.
+}
+apply_mode() {
+    # Stage the saved destination accent and write widgetStyle + Icons/Theme
+    # BEFORE plasma-apply-colorscheme so KDEPlasmaPlatformTheme6's ColorScheme
+    # handler sees the new Icons/Theme on disk during QIconLoader::updateSystemTheme().
     sync_renderer_accent "$mode" reapply >/dev/null || return 1
     local i
     for i in "${!keys[@]}"; do
         [ "${old_values[i]}" != "${values[i]}" ] || continue
-        # Keep native KConfig notifications for consumers outside Plasma,
-        # but avoid rewriting unchanged settings on every mode switch.
         write_key "${files[i]}" "${groups[i]}" "${keys[i]}" "${values[i]}" || return 1
     done
+    if [ -z "$previous_gui_scheme" ]; then
+        plasma-apply-colorscheme "$scheme" || return 1
+    fi
     [ "$old_plasma" = "$plasma" ] || plasma-apply-desktoptheme "$plasma" || return 1
+    sync_mode_state_and_apps "$mode"
     notify_appearance
 }
 if ! apply_mode; then

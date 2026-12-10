@@ -243,7 +243,12 @@ FocusScope {
     readonly property int popupWidth: Math.min(configuredWidth, PopupGeometry.availableExtent(effectiveScreenWidth,
         verticalPanel ? panelExtent : 0, 24, configuredWidth))
     readonly property int notificationMinimum: history.minimumSectionHeight + 2 * sectionInset
-    readonly property int collapsedCalendarHeight: calendarHeaderHeight + focusFooterHeight + 1
+    readonly property var configuredTimeZones: clockApplet.selectedTimeZonesDeduplicatingExplicitLocalTimeZone()
+    readonly property bool showExtraTimeZones: Array.isArray(configuredTimeZones) && configuredTimeZones.length > 1
+    readonly property int extraTimeZonesHeight: showExtraTimeZones
+        ? Math.min(116, Math.ceil(timeZoneSection.implicitHeight) + 2 * bodyInset + 1)
+        : 0
+    readonly property int collapsedCalendarHeight: calendarHeaderHeight + extraTimeZonesHeight + focusFooterHeight + 1
     readonly property real expandedBodyBudget: Math.max(0, availableScreenHeight
         - 2 * margin - sectionGap - notificationMinimum - collapsedCalendarHeight - 1 - 2 * bodyInset)
     readonly property bool calendarCanExpand: expandedBodyBudget >= calendarView.chromeHeight + 6 * 24
@@ -481,6 +486,38 @@ FocusScope {
                 }
 
                 Rectangle {
+                    visible: expandedRoot.showExtraTimeZones
+                    anchors.bottom: timeZoneHost.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    height: 1
+                    color: wmColors.panelBorder
+                }
+
+                Item {
+                    id: timeZoneHost
+                    visible: expandedRoot.showExtraTimeZones
+                    anchors.bottom: focusDivider.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.leftMargin: expandedRoot.sectionInset
+                    anchors.rightMargin: expandedRoot.sectionInset
+                    height: expandedRoot.showExtraTimeZones
+                        ? Math.max(0, expandedRoot.extraTimeZonesHeight - 1)
+                        : 0
+                    clip: true
+
+                    TimeZoneView {
+                        id: timeZoneSection
+                        anchors.fill: parent
+                        anchors.topMargin: expandedRoot.bodyInset
+                        anchors.bottomMargin: expandedRoot.bodyInset
+                        applet: expandedRoot.clockApplet
+                    }
+                }
+
+                Rectangle {
+                    id: focusDivider
                     anchors.bottom: focusRow.top
                     anchors.left: parent.left
                     anchors.right: parent.right

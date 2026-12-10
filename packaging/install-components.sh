@@ -320,10 +320,10 @@ wm_install_icons() {
     ensure_dir "$ICONS_DIR"
     local stage; stage="$(mktemp -d "$ICONS_DIR/.windows-modern-icons.XXXXXX")"
     trap 'rm -rf -- "$stage"' RETURN
-    cp -a "$dark_meta" "$stage/windows-modern"
-    cp -a --remove-destination "$NATIVE_ASSETS_DIR/icons/." "$stage/windows-modern/"
-    cp -a "$light_meta" "$stage/windows-modern-light"
-    cp -a --remove-destination "$NATIVE_ASSETS_DIR/icons-light/." "$stage/windows-modern-light/"
+    python3 -I "$SRC_DIR/scripts/verify-bundled-assets.py" --stage-icon-themes \
+        "$dark_meta" "$light_meta" \
+        "$NATIVE_ASSETS_DIR/icons" "$NATIVE_ASSETS_DIR/icons-light" \
+        "$stage/windows-modern" "$stage/windows-modern-light" || return 1
     rm -rf "$theme_dir" "$light_dir"
     mv "$stage/windows-modern" "$theme_dir"
     mv "$stage/windows-modern-light" "$light_dir"

@@ -77,7 +77,15 @@ Item {
         // so clicking the footer button dismisses cleanly without reopening or hanging on Qt 6.11.
         closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
         z: 100
-        enter: Transition {}
+        enter: Transition {
+            NumberAnimation {
+                property: "opacity"
+                from: 0.0
+                to: 1.0
+                duration: Kirigami.Units.shortDuration > 0 ? 120 : 0
+                easing.type: Easing.OutCubic
+            }
+        }
         exit: Transition {}
 
         readonly property var visibleOptions: root.options.filter(option => option && option.shownForMenu)

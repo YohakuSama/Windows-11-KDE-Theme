@@ -11,19 +11,24 @@ Kirigami.ScrollablePage {
         wideMode: true
 
         QQC2.CheckBox {
-            Kirigami.FormData.label: i18n("Show clock:")
+            id: showClockCheck
+            Kirigami.FormData.label: i18n("Lock screen:")
+            text: i18n("Show clock")
             checked: cfg_alwaysShowClock
             onCheckedChanged: cfg_alwaysShowClock = checked
         }
 
         QQC2.CheckBox {
-            Kirigami.FormData.label: i18n("Hide clock when prompt is hidden:")
+            enabled: showClockCheck.checked
+            leftPadding: mirrored ? 0 : (showClockCheck.indicator.width + showClockCheck.spacing)
+            rightPadding: mirrored ? (showClockCheck.indicator.width + showClockCheck.spacing) : 0
+            text: i18n("Hide clock when prompt is hidden")
             checked: cfg_hideClockWhenIdle
             onCheckedChanged: cfg_hideClockWhenIdle = checked
         }
 
         QQC2.CheckBox {
-            Kirigami.FormData.label: i18n("Show media controls:")
+            text: i18n("Show media controls")
             checked: cfg_showMediaControls
             onCheckedChanged: cfg_showMediaControls = checked
         }

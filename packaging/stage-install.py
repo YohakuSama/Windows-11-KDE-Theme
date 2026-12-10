@@ -577,18 +577,22 @@ def cmd_stage(args: argparse.Namespace) -> int:
         rel = mo.relative_to(locale_src)
         _stage_file(mo, share_root / "locale" / rel, 0o644)
 
-    # 6. Verified Windows 11 26H2 icons (dark + light), XCursor theme, wallpapers, sounds, fonts
-    _copy_clean_tree(src_root / "icons/windows-modern", share_root / "icons/windows-modern")
-    for item in sorted((native_root / "core/icons").rglob("*")):
-        if item.is_file() or item.is_symlink():
-            rel = item.relative_to(native_root / "core/icons")
-            _stage_file(item, share_root / "icons/windows-modern" / rel, 0o644, dereference=False)
-
-    _copy_clean_tree(src_root / "icons/windows-modern-light", share_root / "icons/windows-modern-light")
-    for item in sorted((native_root / "core/icons-light").rglob("*")):
-        if item.is_file() or item.is_symlink():
-            rel = item.relative_to(native_root / "core/icons-light")
-            _stage_file(item, share_root / "icons/windows-modern-light" / rel, 0o644, dereference=False)
+    # 6. Verified Windows 11 26H2 icons (dark + light with native default ink & AA viewBox), XCursor theme, wallpapers, sounds, fonts
+    _run(
+        [
+            sys.executable,
+            "-I",
+            str(mat_root / "scripts/verify-bundled-assets.py"),
+            "--stage-icon-themes",
+            str(src_root / "icons/windows-modern"),
+            str(src_root / "icons/windows-modern-light"),
+            str(native_root / "core/icons"),
+            str(native_root / "core/icons-light"),
+            str(share_root / "icons/windows-modern"),
+            str(share_root / "icons/windows-modern-light"),
+        ],
+        cwd=mat_root,
+    )
 
     _copy_clean_tree(
         build_dir / "cursors/Windows-Modern-26H2",

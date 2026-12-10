@@ -238,14 +238,27 @@ Item {
             maximumHeight: Math.max(0, Math.min(parent.height * 0.25, footer.y - anchors.bottomMargin))
         }
 
-        // The idle clock screen retains the live network status.
-        Loader {
+        // The idle clock screen retains live network and battery status (26H2 LockApp).
+        Row {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             anchors.margins: LockMetrics.footerMargin
-            active: !loginScreenRoot.uiVisible && !root.loginSucceeded
-            visible: active && status === Loader.Ready
-            source: "NetworkStatusIcon.qml"
+            spacing: LockMetrics.footerSpacing
+            visible: !loginScreenRoot.uiVisible && !root.loginSucceeded
+
+            Loader {
+                active: !loginScreenRoot.uiVisible && !root.loginSucceeded
+                visible: active && status === Loader.Ready
+                anchors.verticalCenter: parent.verticalCenter
+                source: "NetworkStatusIcon.qml"
+            }
+
+            Loader {
+                active: !loginScreenRoot.uiVisible && !root.loginSucceeded
+                visible: active && status === Loader.Ready && item && item.available
+                anchors.verticalCenter: parent.verticalCenter
+                source: "BatteryStatusIcon.qml"
+            }
         }
 
         // ── Footer ──

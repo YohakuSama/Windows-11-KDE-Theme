@@ -1298,6 +1298,8 @@ Item {
                                                 toastCard.openContextMenu(toastMoreBtn, 0, toastMoreBtn.height + 4);
                                         }
                                         PlasmaComponents.ToolTip {
+                                            y: parent.height + 4
+                                            font.pixelSize: 12
                                             text: toastMoreBtn.text
                                             delay: Kirigami.Units.toolTipDelay
                                             visible: toastMoreBtn.hovered && !toastMoreBtn.pressed
@@ -1338,6 +1340,8 @@ Item {
                                         }
                                         onClicked: toastCard.dismissToast()
                                         PlasmaComponents.ToolTip {
+                                            y: parent.height + 4
+                                            font.pixelSize: 12
                                             text: toastCloseBtn.text
                                             delay: Kirigami.Units.toolTipDelay
                                             visible: toastCloseBtn.hovered && !toastCloseBtn.pressed

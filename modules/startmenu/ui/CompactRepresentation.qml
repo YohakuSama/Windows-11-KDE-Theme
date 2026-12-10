@@ -50,7 +50,7 @@ Item {
     // 16ms VSync frame so the panel commits frame 1 before Start popup mapping runs.
     Timer {
         id: openLeadTimer
-        interval: 16
+        interval: 4
         repeat: false
         onTriggered: {
             if (root.dashWindow)

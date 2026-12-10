@@ -70,13 +70,17 @@ RowLayout {
 
     PlasmaComponents3.ToolButton {
         enabled: root.playerData?.canGoPrevious ?? false
-        icon.name: mirrored ? "media-skip-forward" : "media-skip-backward"
+        icon.name: mirrored ? "media-skip-forward-symbolic" : "media-skip-backward-symbolic"
+        display: PlasmaComponents3.AbstractButton.IconOnly
+        Accessible.name: i18nc("@action:button Accessible only", "Previous track")
         onClicked: root.playerData?.Previous()
     }
 
     PlasmaComponents3.ToolButton {
         enabled: (root.isPlaying ? root.playerData?.canPause : root.playerData?.canPlay) ?? false
-        icon.name: root.isPlaying ? "media-playback-pause" : "media-playback-start"
+        icon.name: root.isPlaying ? "media-playback-pause-symbolic" : "media-playback-start-symbolic"
+        display: PlasmaComponents3.AbstractButton.IconOnly
+        Accessible.name: i18nc("@action:button Accessible only", "Play or Pause media")
         onClicked: {
             if (!root.isPlaying) {
                 root.playerData?.Play();
@@ -88,7 +92,9 @@ RowLayout {
 
     PlasmaComponents3.ToolButton {
         enabled: root.playerData?.canGoNext ?? false
-        icon.name: mirrored ? "media-skip-backward" : "media-skip-forward"
+        icon.name: mirrored ? "media-skip-backward-symbolic" : "media-skip-forward-symbolic"
+        display: PlasmaComponents3.AbstractButton.IconOnly
+        Accessible.name: i18nc("@action:button Accessible only", "Next track")
         onClicked: root.playerData?.Next()
     }
 }

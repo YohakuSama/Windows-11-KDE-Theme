@@ -293,6 +293,20 @@ KCMUtils.SimpleKCM {
                     return parseInt(text) || 200;
                 }
             }
+
+            QQC2.Button {
+                text: i18n("Reset (336 px)")
+                enabled: expandedWidthSpinBox.value !== 336
+                onClicked: expandedWidthSpinBox.value = 336
+            }
+        }
+
+        QQC2.Button {
+            Kirigami.FormData.label: i18n("Notifications:")
+            visible: KConfig.KAuthorized.authorizeControlModule("kcm_notifications")
+            icon.name: "preferences-desktop-notification-bell"
+            text: i18n("Configure System Notifications…")
+            onClicked: KCMUtils.KCMLauncher.openSystemSettings("kcm_notifications")
         }
 
         Item {

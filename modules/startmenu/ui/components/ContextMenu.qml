@@ -173,6 +173,36 @@ Item {
         parent: contextMenu
         readonly property bool opened: contextMenu.opened
         visible: opened
+        property real revealOffsetY: 0
+        transform: Translate { y: popup.revealOffsetY }
+        onOpenedChanged: {
+            if (opened && Kirigami.Units.shortDuration > 0) {
+                popupEnterAnim.restart();
+            } else {
+                popupEnterAnim.stop();
+                opacity = 1;
+                revealOffsetY = 0;
+            }
+        }
+        ParallelAnimation {
+            id: popupEnterAnim
+            NumberAnimation {
+                target: popup
+                property: "opacity"
+                from: 0.0
+                to: 1.0
+                duration: 110
+                easing.type: Easing.OutCubic
+            }
+            NumberAnimation {
+                target: popup
+                property: "revealOffsetY"
+                from: -5
+                to: 0
+                duration: 140
+                easing.type: Easing.OutCubic
+            }
+        }
         padding: Metrics.menuInset
         topPadding: Metrics.menuInset
         bottomPadding: Metrics.menuInset

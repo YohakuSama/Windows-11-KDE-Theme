@@ -119,6 +119,8 @@ QIcon renderShellMenuSvg(const QString &shellAsset, bool dark, const QColor &acc
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) return {};
     QByteArray svg = file.readAll();
+    svg.replace(QByteArrayLiteral("viewBox=\"0 0 16 16\""),
+                QByteArrayLiteral("viewBox=\"-0.5 -0.5 17 17\""));
     if (!accentHex.isEmpty()) {
         const QByteArray stockAccent = dark ? QByteArrayLiteral("#4CC2FF") : QByteArrayLiteral("#0078D4");
         svg.replace(stockAccent, accentHex);
@@ -189,6 +191,11 @@ QString resolveNativeGlyphRoleForIconName(const QString &rawName)
         {QStringLiteral("ksysguard"), QStringLiteral("actions/speedometer-symbolic")},
         {QStringLiteral("system-software-install"), QStringLiteral("actions/applications-all-symbolic")},
         {QStringLiteral("org.kde.discover"), QStringLiteral("actions/applications-all-symbolic")},
+        {QStringLiteral("object-rows"), QStringLiteral("actions/view-split-top-bottom-symbolic")},
+        {QStringLiteral("object-columns"), QStringLiteral("actions/view-split-left-right-symbolic")},
+        {QStringLiteral("align-horizontal-left"), QStringLiteral("actions/format-justify-left-symbolic")},
+        {QStringLiteral("align-horizontal-right"), QStringLiteral("actions/format-justify-right-symbolic")},
+        {QStringLiteral("align-horizontal-center"), QStringLiteral("actions/format-justify-center-symbolic")},
     };
     if (const auto sit = kSemanticAliases.constFind(clean); sit != kSemanticAliases.constEnd()) {
         if (!locateVectorGlyphSvg(sit.value()).isEmpty())
@@ -245,10 +252,19 @@ QIcon nativeMenuIcon(const QString &role, const QString &fallbackRole,
     static QHash<QString, QIcon> cache;
     if (const auto it = cache.constFind(key); it != cache.constEnd())
         return it.value();
+    QFile svgFile(resolvedPath);
+    if (!svgFile.open(QIODevice::ReadOnly)) return {};
+    QByteArray svgBytes = svgFile.readAll();
+    // Expand full-bleed 2048x2048 Segoe Fluent glyphs by ~0.93 px AA margin at 24x24 px
+    // so bottom/outer arcs (such as view-refresh-symbolic U+E72C) never clip or flatten.
+    svgBytes.replace(QByteArrayLiteral("viewBox=\"0 0 2048 2048\""),
+                     QByteArrayLiteral("viewBox=\"-86 -86 2220 2220\""));
     QIcon result;
     for (const qreal dpr : activeMenuScreenDprs()) {
         const int size = qRound(16 * dpr);
-        QImageReader reader(resolvedPath);
+        QBuffer buffer(&svgBytes);
+        if (!buffer.open(QIODevice::ReadOnly)) continue;
+        QImageReader reader(&buffer, QByteArrayLiteral("svg"));
         reader.setScaledSize(QSize(size, size));
         auto image = reader.read().convertToFormat(QImage::Format_ARGB32_Premultiplied);
         if (image.isNull()) continue;
@@ -264,6 +280,59 @@ QIcon nativeMenuIcon(const QString &role, const QString &fallbackRole,
     if (cache.size() >= 256) cache.clear();
     if (!result.isNull()) cache.insert(key, result);
     return result;
+}
+QIcon ensureContrastFallbackIcon(const QIcon &origIcon, bool dark, bool desktopNeutralTone)
+{
+    if (origIcon.isNull()) return origIcon;
+    const QColor glyphColor = desktopNeutralTone
+        ? QColor(dark ? "#E0DFDF" : "#555555")
+        : QColor(dark ? "#FFFFFF" : "#1E1E1E");
+    QIcon adjusted;
+    bool needsRecolor = false;
+    bool inspected = false;
+    for (const qreal dpr : activeMenuScreenDprs()) {
+        const QPixmap pm = origIcon.pixmap(QSize(16, 16), dpr, QIcon::Normal);
+        if (pm.isNull()) continue;
+        QImage img = pm.toImage().convertToFormat(QImage::Format_ARGB32);
+        if (!inspected) {
+            inspected = true;
+            qint64 visiblePx = 0;
+            qint64 lumaSum = 0;
+            int maxChroma = 0;
+            for (int y = 0; y < img.height(); ++y) {
+                const auto *scan = reinterpret_cast<const QRgb *>(img.constScanLine(y));
+                for (int x = 0; x < img.width(); ++x) {
+                    const QRgb px = scan[x];
+                    const int a = qAlpha(px);
+                    if (a < 32) continue;
+                    const int r = qRed(px);
+                    const int g = qGreen(px);
+                    const int b = qBlue(px);
+                    const int hi = qMax(r, qMax(g, b));
+                    const int lo = qMin(r, qMin(g, b));
+                    maxChroma = qMax(maxChroma, hi - lo);
+                    lumaSum += qGray(r, g, b) * a;
+                    visiblePx += a;
+                }
+            }
+            if (visiblePx > 0 && maxChroma <= 28) {
+                const int avgLuma = int(lumaSum / visiblePx);
+                needsRecolor = dark ? (avgLuma < 112) : (avgLuma > 164);
+            }
+            if (!needsRecolor)
+                return origIcon;
+        }
+        QImage tinted = img.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        QPainter painter(&tinted);
+        painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+        painter.fillRect(tinted.rect(), glyphColor);
+        painter.end();
+        QPixmap outPm = QPixmap::fromImage(tinted);
+        outPm.setDevicePixelRatio(pm.devicePixelRatio() > 0.0 ? pm.devicePixelRatio() : dpr);
+        adjusted.addPixmap(outPm, QIcon::Normal);
+        adjusted.addPixmap(dimmedMenuPixmap(tinted, outPm.devicePixelRatio()), QIcon::Disabled);
+    }
+    return adjusted.isNull() ? origIcon : adjusted;
 }
 void setMenuActionIcon(QAction *action, bool dark, const QColor &accent, bool panelMenu)
 {
@@ -297,8 +366,12 @@ void setMenuActionIcon(QAction *action, bool dark, const QColor &accent, bool pa
             }
         }
     }
-    action->setIcon(origIcon);
-    action->setProperty("wmMenuAppliedIconCacheKey", QVariant());
+    const QIcon safeFallback = ensureContrastFallbackIcon(origIcon, dark, !panelMenu);
+    action->setIcon(safeFallback);
+    action->setProperty("wmMenuAppliedIconCacheKey",
+                        safeFallback.cacheKey() != origIcon.cacheKey()
+                            ? QVariant(safeFallback.cacheKey())
+                            : QVariant());
 }
 
 bool menuHasLeadingColumn(const QMenu *menu)

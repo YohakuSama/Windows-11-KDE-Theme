@@ -699,6 +699,14 @@ post_kwin_effects() {
         kwriteconfig6 --file kwinrc --group Plugins --key slidingpopupsEnabled true
         changed=1
     fi
+    if [ -z "$(kreadconfig6 --file kwinrc --group Effect-slidingpopups --key SlideInTime)" ]; then
+        kwriteconfig6 --file kwinrc --group Effect-slidingpopups --key SlideInTime 250
+        changed=1
+    fi
+    if [ -z "$(kreadconfig6 --file kwinrc --group Effect-slidingpopups --key SlideOutTime)" ]; then
+        kwriteconfig6 --file kwinrc --group Effect-slidingpopups --key SlideOutTime 167
+        changed=1
+    fi
     local cur_popup_pos
     cur_popup_pos="$(kreadconfig6 --file plasmanotifyrc --group Notifications --key PopupPosition)"
     if [ -z "$cur_popup_pos" ] || [ "$cur_popup_pos" = "CloseToWidget" ]; then

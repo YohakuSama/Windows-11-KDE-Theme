@@ -40,7 +40,7 @@ Item {
             when: audioStreamIconBox.taskItem.playingAudio && !audioStreamIconBox.taskItem.muted
             PropertyChanges {
                 audioStreamIconBox.opacity: 1
-                audioStreamIcon.source: "audio-volume-high-symbolic" + (Application.layoutDirection === Qt.RightToLeft ? "-rtl" : "")
+                audioStreamIcon.source: "audio-volume-high-symbolic"
             }
         },
         State {
@@ -48,7 +48,7 @@ Item {
             when: audioStreamIconBox.taskItem.muted
             PropertyChanges {
                 audioStreamIconBox.opacity: 1
-                audioStreamIcon.source: "audio-volume-muted-symbolic" + (Application.layoutDirection === Qt.RightToLeft ? "-rtl" : "")
+                audioStreamIcon.source: "audio-volume-muted-symbolic"
             }
         }
     ]
@@ -125,7 +125,10 @@ Item {
         readonly property real requiredSpace: Math.min(audioStreamIconBox.taskIconBox.width, audioStreamIconBox.taskIconBox.height)
             + Math.min(Math.min(audioStreamIconBox.taskIconBox.width, audioStreamIconBox.taskIconBox.height), Kirigami.Units.iconSizes.smallMedium) * 2
 
-        source: "audio-volume-high-symbolic" + (Application.layoutDirection === Qt.RightToLeft ? "-rtl" : "")
+        source: "audio-volume-high-symbolic"
+        isMask: true
+        color: Kirigami.Theme.textColor
+        roundToIconSize: false
         selected: tapHandler.pressed
 
         height: Math.round(Math.min(parent.height * audioStreamIconBox.indicatorScale, Kirigami.Units.iconSizes.smallMedium))

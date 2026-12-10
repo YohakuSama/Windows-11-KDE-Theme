@@ -303,13 +303,12 @@ let
           cp -r "$TMPDIR/wm-cursors/Windows-Modern-26H2" "$out/share/icons/Windows-Modern-26H2"
         ''}
 
-        cp -r icons/windows-modern "$out/share/icons/windows-modern"
-        chmod -R u+w "$out/share/icons/windows-modern"
-        cp -r "$out/share/windows-modern/native-assets/icons/." "$out/share/icons/windows-modern/"
-
-        cp -r icons/windows-modern-light "$out/share/icons/windows-modern-light"
-        chmod -R u+w "$out/share/icons/windows-modern-light"
-        cp -r "$out/share/windows-modern/native-assets/icons-light/." "$out/share/icons/windows-modern-light/"
+        python3 -I scripts/verify-bundled-assets.py --stage-icon-themes \
+          icons/windows-modern icons/windows-modern-light \
+          "$out/share/windows-modern/native-assets/icons" \
+          "$out/share/windows-modern/native-assets/icons-light" \
+          "$out/share/icons/windows-modern" \
+          "$out/share/icons/windows-modern-light"
         runHook postInstall
       '';
     };

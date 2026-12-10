@@ -15,6 +15,7 @@ Item {
     readonly property real displayPercent: Funcs.boundedBatteryPercent(percent)
     readonly property bool percentKnown: hasBattery && displayPercent >= 0
     readonly property bool charging: pluggedIn && batteryControl.state === BatteryControlModel.Charging
+    readonly property bool full: pluggedIn && batteryControl.state === BatteryControlModel.FullyCharged
 
     property bool showPercentage: true
     property real glyphSize: 18
@@ -39,6 +40,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             percent: root.percentKnown ? root.displayPercent : -1
             charging: root.charging
+            full: root.full
             pluggedIn: root.pluggedIn
             saver: powerProfiles.activeProfile === "power-saver"
         }

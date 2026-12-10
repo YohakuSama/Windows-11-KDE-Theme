@@ -102,16 +102,14 @@ Loader {
         id: launcherToolTip
         Item {
             objectName: "wmTaskLauncherNameTooltip"
-            implicitWidth: Math.min(240, launcherName.implicitWidth) + 12
-            implicitHeight: Math.max(18, launcherName.implicitHeight) + 6
+            // FloatingToolTipDialog ("widgets/tooltip") already grows the window by
+            // 26H2 ToolTipBorderPadding [9, 6, 9, 8] (+18 W, +14 H); keep 0 internal margin.
+            implicitWidth: Math.min(302, Math.max(1, Math.ceil(launcherName.implicitWidth)))
+            implicitHeight: Math.max(16, Math.ceil(launcherName.implicitHeight))
 
             PlasmaComponents3.Label {
                 id: launcherName
                 anchors.fill: parent
-                anchors.leftMargin: 6
-                anchors.rightMargin: 6
-                anchors.topMargin: 3
-                anchors.bottomMargin: 3
                 text: toolTipDelegate.display || toolTipDelegate.appName || toolTipDelegate.genericName
                 font.pixelSize: 12
                 textFormat: Text.PlainText

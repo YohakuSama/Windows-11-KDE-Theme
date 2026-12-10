@@ -462,7 +462,41 @@ Item {
             }
         }
 
+        RowLayout {
+            id: mediaControlsRow
+            readonly property bool hasMprisControls: !!root.toolTipDelegate.playerData
+                && root.toolTipDelegate.playerData.playbackStatus !== Mpris.PlaybackStatus.Stopped
+                && (root.toolTipDelegate.playerData.canControl ?? false)
+            readonly property bool hasAudioMuteControl: !!root.toolTipDelegate.parentTask
+                && (root.toolTipDelegate.parentTask.playingAudio || root.toolTipDelegate.parentTask.muted)
+            visible: Plasmoid.configuration.tooltipControls
+                && root.index === 0
+                && (hasMprisControls || hasAudioMuteControl)
+            Layout.fillWidth: true
+            Layout.maximumWidth: root.thumbnailMode ? root.thumbnailWidth : root.toolTipDelegate.tooltipInstanceMaximumWidth
+            Layout.alignment: Qt.AlignHCenter
+            spacing: Kirigami.Units.smallSpacing
 
+            PlayerController {
+                Layout.fillWidth: true
+                visible: mediaControlsRow.hasMprisControls
+                playerData: root.toolTipDelegate.playerData
+            }
+
+            Item {
+                Layout.fillWidth: true
+                visible: !mediaControlsRow.hasMprisControls
+            }
+
+            PlasmaComponents3.ToolButton {
+                visible: mediaControlsRow.hasAudioMuteControl
+                readonly property bool taskMuted: root.toolTipDelegate.parentTask?.muted ?? false
+                icon.name: taskMuted ? "audio-volume-muted-symbolic" : "audio-volume-high-symbolic"
+                display: PlasmaComponents3.AbstractButton.IconOnly
+                Accessible.name: taskMuted ? i18nc("@action:button", "Unmute") : i18nc("@action:button", "Mute")
+                onClicked: root.toolTipDelegate.parentTask?.toggleMuted()
+            }
+        }
     }
 
     function generateSubText(): string {

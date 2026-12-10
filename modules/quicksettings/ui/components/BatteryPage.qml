@@ -93,6 +93,7 @@ Lib.Page {
                 Layout.preferredHeight: implicitHeight
                 percent: page.percentKnown ? page.displayPercent : -1
                 charging: batteryControl.pluggedIn && page.isCharging
+                full: batteryControl.pluggedIn && page.isFull
                 pluggedIn: batteryControl.pluggedIn
                 saver: powerProfiles.activeProfile === "power-saver"
             }

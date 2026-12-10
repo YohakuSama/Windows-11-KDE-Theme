@@ -288,8 +288,7 @@ AbstractItem {
             || plasmoidContainer.itemId === "org.kde.plasma.vault"
             || plasmoidContainer.itemId === "org.kde.plasma.addons.katesessions"
             || plasmoidContainer.itemId === "org.kde.merkuro.contact.applet"
-            || (plasmoidContainer.itemId === "org.kde.plasma.bluetooth"
-                && BluezQt.Manager.bluetoothOperational)
+            || plasmoidContainer.itemId === "org.kde.plasma.bluetooth"
         sourceComponent: {
             switch (plasmoidContainer.itemId) {
             case "org.kde.plasma.networkmanagement": return networkGlyph;
@@ -347,9 +346,11 @@ AbstractItem {
                 return nativeFile;
         }
         for (const cand of candidates) {
-            const themeFile = panelGlyphFile(cand, "icons/windows-modern/");
-            if (themeFile.length > 0)
-                return themeFile;
+            for (const themeDir of ["icons/windows-modern/", "icons/windows-modern-light/"]) {
+                const themeFile = panelGlyphFile(cand, themeDir);
+                if (themeFile.length > 0)
+                    return themeFile;
+            }
         }
         return name;
     }

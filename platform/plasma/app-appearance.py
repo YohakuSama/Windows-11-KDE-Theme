@@ -82,7 +82,14 @@ def apply():
     restore()
     state = {"keys": {}, "files": {}}
     changed = False
-    file, group, key, value = SYSTEM_SETTINGS_ICONS
+    file, group, key, _ = SYSTEM_SETTINGS_ICONS
+    scheme = read("kdeglobals", "General", "ColorScheme")
+    breeze_dark_exists = any(
+        (Path(d) / "icons/breeze-dark/index.theme").is_file()
+        for d in [str(DATA), *os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":")]
+        if d
+    )
+    value = "breeze" if scheme == "WindowsModernLight" or not breeze_dark_exists else "breeze-dark"
     # KIconTheme reads an application-local Icons/Theme before the global
     # theme. Keep the shell and other KDE applications on their own paths,
     # and never inject custom KXMLGUI files into Konsole or Dolphin.

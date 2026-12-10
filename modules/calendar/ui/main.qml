@@ -70,7 +70,7 @@ PlasmoidItem {
             ? (popupVerticalPanel ? panelPopup.visualParent.width : panelPopup.visualParent.height) : 48
     toolTipMainText: flyoutOpen ? "" : Qt.locale().toString(currentTime, Qt.locale().dateFormat(Locale.LongFormat))
     toolTipSubText: flyoutOpen ? "" : Qt.locale().toString(currentTime, "ddd") + " "
-        + formatTime(currentTime, false) + " ("
+        + formatTime(currentTime, Plasmoid.configuration.showSeconds >= 1) + " ("
         + (Plasmoid.configuration.lastSelectedTimezone === "Local" || currentTimeZone === systemClock.timeZone
             ? i18n("Local time") : currentTimeZone) + ")"
     Plasmoid.status: flyoutOpen ? PlasmaCore.Types.RequiresAttentionStatus : PlasmaCore.Types.PassiveStatus

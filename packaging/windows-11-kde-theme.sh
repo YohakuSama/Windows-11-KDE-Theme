@@ -813,6 +813,20 @@ apply_mode_settings() {
     kwriteconfig6 --file Kvantum/kvantum.kvconfig --group General --key theme "$kvtheme"
     kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library "org.kde.kwin.aurorae"
     kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme "__aurorae__svg__windows-modern-${mode}-aurorae"
+    if [ -f "$SCRIPTS_DIR/app-appearance.py" ]; then
+        python3 -I "$SCRIPTS_DIR/app-appearance.py" apply >/dev/null 2>&1 || true
+    fi
+    rm -f "$CACHE_HOME/icon-cache.kcache" "$CACHE_HOME"/plasma_theme_Windows-modern*.kcache 2>/dev/null || true
+    if command -v busctl >/dev/null 2>&1 && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+        busctl --user emit /KGlobalSettings org.kde.KGlobalSettings notifyChange ii 2 0 >/dev/null 2>&1 || true
+        busctl --user emit /KGlobalSettings org.kde.KGlobalSettings notifyChange ii 0 0 >/dev/null 2>&1 || true
+        busctl --user emit /KGlobalSettings org.kde.KGlobalSettings notifyChange ii 3 0 >/dev/null 2>&1 || true
+        busctl --user emit /KGlobalSettings org.kde.KGlobalSettings notifyChange ii 4 0 >/dev/null 2>&1 || true
+        local grp
+        for grp in 0 1 2 3 4 5; do
+            busctl --user emit /KIconLoader org.kde.KIconLoader iconChanged i "$grp" >/dev/null 2>&1 || true
+        done
+    fi
 }
 
 # Batch-apply KConfig INI key writes in a single Python process (replaces 30+
@@ -976,6 +990,9 @@ apply_kde_core_config() {
         done
         printf 'set\tkwinrc\tTabBox\tLayoutName\torg.kde.windowsmodern.alttab\n'
         printf 'set\tkwinrc\tTabBox\tMultiScreenMode\t1\n'
+        printf 'if_missing\tkwinrc\tPlugins\tslidingpopupsEnabled\ttrue\n'
+        printf 'if_missing\tkwinrc\tEffect-slidingpopups\tSlideInTime\t250\n'
+        printf 'if_missing\tkwinrc\tEffect-slidingpopups\tSlideOutTime\t167\n'
         printf '%s\tplasma_workspace.notifyrc\tEvent/startkde\tAction\tSound\n' "$op_if"
         printf '%s\tplasma_workspace.notifyrc\tEvent/notification\tAction\tPopup|Sound\n' "$op_if"
         printf '%s\tplasma_workspace.notifyrc\tEvent/notification\tSound\tmessage-new-instant\n' "$op_if"
@@ -1302,6 +1319,12 @@ cmd_deactivate() {
         done
         kwriteconfig6 --file kwinrc --group TabBox --key LayoutName --delete 2>/dev/null || true
         kwriteconfig6 --file kwinrc --group TabBox --key MultiScreenMode "0"
+        if [ "$(kreadconfig6 --file kwinrc --group Effect-slidingpopups --key SlideInTime 2>/dev/null || true)" = "250" ]; then
+            kwriteconfig6 --file kwinrc --group Effect-slidingpopups --key SlideInTime --delete 2>/dev/null || true
+        fi
+        if [ "$(kreadconfig6 --file kwinrc --group Effect-slidingpopups --key SlideOutTime 2>/dev/null || true)" = "167" ]; then
+            kwriteconfig6 --file kwinrc --group Effect-slidingpopups --key SlideOutTime --delete 2>/dev/null || true
+        fi
         kwriteconfig6 --file kscreenlockerrc --group Greeter --key Theme --delete 2>/dev/null || true
         local key
         for key in Image PreviewImage; do

@@ -11,7 +11,7 @@ import org.kde.plasma.configuration
 ConfigModel {
     ConfigCategory {
          name: i18n("General")
-         icon: "plasma"
+         icon: "configure"
          source: "ConfigGeneral.qml"
     }
     ConfigCategory {

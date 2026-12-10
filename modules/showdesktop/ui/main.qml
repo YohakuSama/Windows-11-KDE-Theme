@@ -24,7 +24,7 @@ PlasmoidItem {
     id: root
 
     preferredRepresentation: fullRepresentation
-    toolTipSubText: activeController.description
+    toolTipSubText: ""
 
     // Windows 11 displays a sliver rather than a show-desktop glyph.
     Plasmoid.icon: ""
@@ -94,7 +94,7 @@ PlasmoidItem {
         }
 
         Accessible.name: Plasmoid.title
-        Accessible.description: toolTipSubText
+        Accessible.description: root.activeController.description
         Accessible.role: Accessible.Button
         Accessible.checkable: true
         Accessible.checked: root.activeController.active
@@ -146,7 +146,7 @@ PlasmoidItem {
             id: toolTip
             anchors.fill: parent
             mainText: Plasmoid.title
-            subText: toolTipSubText
+            subText: ""
             textFormat: Text.PlainText
         }
     }

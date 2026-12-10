@@ -93,10 +93,10 @@ Backend::Backend(QObject *parent)
             });
 
     auto globals = KSharedConfig::openConfig(QStringLiteral("kdeglobals"), KConfig::CascadeConfig);
-    if (const QString initialTheme = KConfigGroup(globals, QStringLiteral("Icons")).readEntry(QStringLiteral("Theme"), QString());
-        !initialTheme.isEmpty() && QIcon::themeName() != initialTheme) {
-        QIcon::setThemeName(initialTheme);
-    }
+    // Never call QIcon::setThemeName() inside plasmashell: in Qt 6, setting a
+    // user theme sets QIconLoader::m_userTheme and permanently bypasses
+    // KdePlatformTheme::createIconEngine (KIconEngine / FollowsColorScheme)
+    // across the entire plasmashell process, forcing QSvgIconEngine everywhere.
     auto bumpThemeRevision = [this]() {
         QPixmapCache::clear();
         ++m_iconThemeRevision;
@@ -106,14 +106,10 @@ Backend::Backend(QObject *parent)
     connect(m_iconThemeWatcher.data(),
             &KConfigWatcher::configChanged,
             this,
-            [this, bumpThemeRevision](const KConfigGroup &group, const QByteArrayList &) {
+            [bumpThemeRevision](const KConfigGroup &group, const QByteArrayList &) {
                 if (group.name() == QLatin1String("Icons") || group.name() == QLatin1String("General")) {
                     auto cfg = KSharedConfig::openConfig(QStringLiteral("kdeglobals"), KConfig::CascadeConfig);
                     cfg->reparseConfiguration();
-                    const QString theme = KConfigGroup(cfg, QStringLiteral("Icons")).readEntry(QStringLiteral("Theme"), QString());
-                    if (!theme.isEmpty() && QIcon::themeName() != theme) {
-                        QIcon::setThemeName(theme);
-                    }
                     bumpThemeRevision();
                 }
             });
@@ -143,8 +139,14 @@ QVariant Backend::normalizedPanelIcon(const QVariant &decoration,
 {
     QIcon original;
     QString cacheIdentity;
-    const QString activeTheme = QIcon::themeName();
-    const auto hasWindowsModernAppIcon = [&activeTheme, revision](const QString &iconName) -> bool {
+    auto globals = KSharedConfig::openConfig(QStringLiteral("kdeglobals"), KConfig::CascadeConfig);
+    const QString activeTheme = KConfigGroup(globals, QStringLiteral("Icons"))
+                                    .readEntry(QStringLiteral("Theme"), QIcon::themeName());
+    const QString activeScheme = KConfigGroup(globals, QStringLiteral("General"))
+                                     .readEntry(QStringLiteral("ColorScheme"), QString());
+    const bool preferLightIcons = (activeScheme == QLatin1String("WindowsModernLight")
+                                   || activeTheme == QLatin1String("windows-modern-light"));
+    const auto hasWindowsModernAppIcon = [&activeTheme, preferLightIcons, revision](const QString &iconName) -> bool {
         if (iconName.isEmpty() || iconName.contains(QLatin1Char('/'))) {
             return false;
         }
@@ -154,7 +156,9 @@ QVariant Backend::normalizedPanelIcon(const QVariant &decoration,
             appIconCache.clear();
             cachedRev = revision;
         }
-        const QString k = activeTheme + QLatin1Char(':') + iconName;
+        const QString k = activeTheme + QLatin1Char(':')
+            + (preferLightIcons ? QLatin1Char('l') : QLatin1Char('d'))
+            + QLatin1Char(':') + iconName;
         if (const auto it = appIconCache.constFind(k); it != appIconCache.constEnd()) {
             return it.value();
         }
@@ -162,8 +166,13 @@ QVariant Backend::normalizedPanelIcon(const QVariant &decoration,
         if (activeTheme.startsWith(QLatin1String("windows-modern"))) {
             themes.append(activeTheme);
         }
-        themes.append(QStringLiteral("windows-modern-light"));
-        themes.append(QStringLiteral("windows-modern"));
+        if (preferLightIcons) {
+            themes.append(QStringLiteral("windows-modern-light"));
+            themes.append(QStringLiteral("windows-modern"));
+        } else {
+            themes.append(QStringLiteral("windows-modern"));
+            themes.append(QStringLiteral("windows-modern-light"));
+        }
         themes.removeDuplicates();
         bool found = false;
         for (const QString &theme : std::as_const(themes)) {

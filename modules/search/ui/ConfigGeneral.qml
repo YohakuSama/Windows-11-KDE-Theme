@@ -46,6 +46,18 @@ KCM.SimpleKCM {
             opacity: 0.7
             wrapMode: Text.Wrap
         }
+
+        Item {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: i18n("Search Results & Indexing")
+        }
+
+        Button {
+            Kirigami.FormData.label: i18n("Search providers:")
+            icon.name: "configure"
+            text: i18n("Configure Search Plugins…")
+            onClicked: KCM.KCMLauncher.openSystemSettings("kcm_plasmasearch")
+        }
     }
     // qmllint enable unqualified
 }

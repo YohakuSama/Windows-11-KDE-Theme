@@ -116,6 +116,7 @@ in
         kwrite="${pkgs.kdePackages.kconfig}/bin/kwriteconfig6"
         "$kwrite" --file kdeglobals --group General --key ColorScheme "${schemeName}"
         "$kwrite" --file kdeglobals --group Icons --key Theme "${iconThemeName}"
+        "$kwrite" --file kcmicons --group Icons --key Theme "${iconThemeName}"
         "$kwrite" --file kdeglobals --group KDE --key widgetStyle "${widgetStyleName}"
         "$kwrite" --file kdeglobals --group KDE --key LookAndFeelPackage "org.kde.windowsmodern.dark"
         "$kwrite" --file kdeglobals --group WindowsModernAccent --key ShowAccentOnTitleBarsAndBorders --type bool ${lib.boolToString cfg.showAccentOnTitleBarsAndBorders}
@@ -133,6 +134,9 @@ in
         done
         "$kwrite" --file kwinrc --group TabBox --key LayoutName "org.kde.windowsmodern.alttab"
         "$kwrite" --file kwinrc --group TabBox --key MultiScreenMode "1"
+        "$kwrite" --file kwinrc --group Plugins --key slidingpopupsEnabled --type bool true
+        "$kwrite" --file kwinrc --group Effect-slidingpopups --key SlideInTime "250"
+        "$kwrite" --file kwinrc --group Effect-slidingpopups --key SlideOutTime "167"
         kread="${pkgs.kdePackages.kconfig}/bin/kreadconfig6"
         wm_popup_pos="$("$kread" --file plasmanotifyrc --group Notifications --key PopupPosition)"
         if [ -z "$wm_popup_pos" ] || [ "$wm_popup_pos" = "CloseToWidget" ]; then

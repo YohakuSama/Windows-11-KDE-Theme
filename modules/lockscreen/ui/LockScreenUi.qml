@@ -544,6 +544,18 @@ Item {
                 enabled: false
             }
 
+            Loader {
+                id: footerBattery
+                source: "BatteryStatusIcon.qml"
+                visible: status === Loader.Ready && item && item.available
+                Layout.preferredWidth: LockMetrics.statusButtonExtent
+                Layout.preferredHeight: LockMetrics.statusButtonExtent
+                Layout.alignment: Qt.AlignVCenter
+                onLoaded: {
+                    item.highContrast = Qt.binding(() => lockScreenUi.highContrastMode);
+                }
+            }
+
             Item {
                 id: footerAccessibilitySlot
                 Layout.preferredWidth: LockMetrics.statusButtonExtent

@@ -412,7 +412,11 @@ def main():
         overlay_icons=overlay_icons,
         allowed_empty_dirs=(mapped_dirs if repo_mode and overlay_icons is None else None),
     )
-    verify_theme_root = overlay_icons if overlay_icons is not None else theme
+    verify_theme_root = overlay_icons if overlay_icons is not None else (
+        manifest_path.parent / "icons"
+        if args.installed and (manifest_path.parent / "icons").is_dir()
+        else theme
+    )
     expected, actual, mismatched, unindexed = native_inventory(mapping, manifest, verify_theme_root, names)
     alternates = same_name_alternates(names, actual)
     qml = qml_candidates(ROOT)

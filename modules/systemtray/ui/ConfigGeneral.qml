@@ -34,6 +34,8 @@ KCMUtils.ScrollViewKCM {
     property bool cfg_showBatteryPercentage
     property bool cfg_reverseIconOrder
     property bool cfg_showAllItems
+    property int cfg_scale: 100
+    property bool cfg_pin: false
     property list<string> cfg_shownItems: []
     property list<string> cfg_hiddenItems: []
     property list<string> cfg_extraItems: []
@@ -190,10 +192,35 @@ KCMUtils.ScrollViewKCM {
             text: xi18nc("@info:usagetip", "Disabling the clipboard is not recommended, as it will cause copied data to be lost when the application it was copied from is closed.<nl/><nl/>Only do this if you’ve manually added a standalone Clipboard widget somewhere else, or are using a 3rd-party clipboard manager. Also, instead consider configuring the clipboard to not save history, or to only remember one item at a time.") // qmllint disable unqualified
         }
 
+        QQC2.TabBar {
+            id: sectionTabs
+            Layout.fillWidth: true
+            currentIndex: 0
+
+            QQC2.TabButton {
+                text: i18n("Tray Icons")
+                icon.name: "view-list-icons"
+            }
+            QQC2.TabButton {
+                text: i18n("Panel & Flyouts")
+                icon.name: "configure"
+            }
+        }
+
         Kirigami.FormLayout {
             id: formLayout
+            visible: sectionTabs.currentIndex === 1
+            Layout.fillWidth: true
+            Layout.topMargin: Kirigami.Units.smallSpacing
+            Layout.bottomMargin: Kirigami.Units.smallSpacing
 
-            readonly property int maxComboboxWidth: Math.max(sizeChooser.implicitWidth, spacingChooser.implicitWidth, layoutChooser.implicitWidth)
+            readonly property int maxComboboxWidth: Math.max(
+                sizeChooser.implicitWidth, spacingChooser.implicitWidth, layoutChooser.implicitWidth)
+
+            Item {
+                Kirigami.FormData.isSection: true
+                Kirigami.FormData.label: i18n("Panel Icons")
+            }
 
             QQC2.ComboBox {
                 id: sizeChooser
@@ -245,59 +272,15 @@ KCMUtils.ScrollViewKCM {
                 textRole: "label"
 
                 currentIndex: switch (iconsPage.cfg_iconSpacing) {
-                    case 1: return 0; // Small
-                    case 2: return 1; // Normal
-                    case 6: return 2; // Large
+                    case 1: return 0;
+                    case 2: return 1;
+                    case 6: return 2;
+                    default: return 1;
                 }
 
                 onActivated: index => {
                     iconsPage.cfg_iconSpacing = model[currentIndex]["spacing"];
                 }
-            }
-
-            QQC2.CheckBox {
-                text: i18n("Show battery percentage")
-                checked: iconsPage.cfg_showBatteryPercentage
-                onToggled: iconsPage.cfg_showBatteryPercentage = checked
-            }
-
-            QQC2.ComboBox {
-                id: layoutChooser
-
-                Kirigami.FormData.label: i18nc("@label:listbox Which direction system tray icons in the Panel emerge from the expander arrow", "Direction:")
-                Layout.preferredWidth: formLayout.maxComboboxWidth
-
-                textRole: "text"
-                valueRole: "value"
-
-                // Evaluate current system state for dynamic labels
-                readonly property bool isRtl: Qt.application.layoutDirection === Qt.RightToLeft
-                readonly property bool isVertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
-
-                model: {
-                    if (isVertical) {
-                        // Vertical default is arrow at bottom, expanding upwards
-                        return [
-                            { "text": i18n("Bottom-to-top"), "value": false },
-                            { "text": i18n("Top-to-bottom"), "value": true }
-                        ];
-                    } else if (isRtl) {
-                        // RTL default is arrow on left, expanding to the right
-                        return [
-                            { "text": i18n("Left-to-right"), "value": false },
-                            { "text": i18n("Right-to-left"), "value": true }
-                        ];
-                    } else {
-                        // Standard LTR default is arrow on right, expanding to the left
-                        return [
-                            { "text": i18n("Right-to-left"), "value": false },
-                            { "text": i18n("Left-to-right"), "value": true }
-                        ];
-                    }
-                }
-
-                currentIndex: iconsPage.cfg_reverseIconOrder ? 1 : 0
-                onActivated: iconsPage.cfg_reverseIconOrder = currentValue;
             }
 
             QQC2.Label {
@@ -306,13 +289,80 @@ KCMUtils.ScrollViewKCM {
                 textFormat: Text.PlainText
                 font: Kirigami.Theme.smallFont
             }
+
+            QQC2.ComboBox {
+                id: layoutChooser
+
+                Kirigami.FormData.label: i18n("Icon order:")
+                Layout.preferredWidth: formLayout.maxComboboxWidth
+
+                textRole: "text"
+                valueRole: "value"
+
+                readonly property bool isVertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
+
+                model: isVertical
+                    ? [
+                        { "text": i18n("Standard (overflow arrow at top)"), "value": false },
+                        { "text": i18n("Reversed (overflow arrow at bottom)"), "value": true }
+                    ]
+                    : [
+                        { "text": i18n("Standard (overflow arrow on left)"), "value": false },
+                        { "text": i18n("Reversed (overflow arrow on right)"), "value": true }
+                    ]
+
+                currentIndex: iconsPage.cfg_reverseIconOrder ? 1 : 0
+                onActivated: iconsPage.cfg_reverseIconOrder = currentValue
+            }
+
+            QQC2.CheckBox {
+                Kirigami.FormData.label: i18n("Status indicators:")
+                text: i18n("Show battery percentage")
+                checked: iconsPage.cfg_showBatteryPercentage
+                onToggled: iconsPage.cfg_showBatteryPercentage = checked
+            }
+
+            Item {
+                Kirigami.FormData.isSection: true
+                Kirigami.FormData.label: i18n("Quick Settings & Flyouts")
+            }
+
+            RowLayout {
+                Kirigami.FormData.label: i18n("Flyout UI scale:")
+                spacing: Kirigami.Units.smallSpacing
+
+                QQC2.SpinBox {
+                    id: flyoutScaleSpin
+                    from: 80
+                    to: 150
+                    stepSize: 5
+                    value: iconsPage.cfg_scale
+                    textFromValue: (val, loc) => val + "%"
+                    valueFromText: (txt, loc) => Math.max(80, Math.min(150, parseInt(txt) || 100))
+                    onValueModified: iconsPage.cfg_scale = value
+                }
+
+                QQC2.Button {
+                    text: i18n("Reset (100%)")
+                    enabled: iconsPage.cfg_scale !== 100
+                    onClicked: iconsPage.cfg_scale = 100
+                }
+            }
+
+            QQC2.CheckBox {
+                Kirigami.FormData.label: i18n("Popup behavior:")
+                text: i18n("Keep Quick Settings open when clicking outside")
+                checked: iconsPage.cfg_pin
+                onToggled: iconsPage.cfg_pin = checked
+            }
         }
     }
 
     view: ListView {
         id: itemsList
+        visible: sectionTabs.currentIndex === 0
 
-        property real keySequenceColumnWidth: Kirigami.Units.gridUnit
+        property real keySequenceColumnWidth: Kirigami.Units.gridUnit * 6
         readonly property int iconSize: Kirigami.Units.iconSizes.smallMedium
 
         clip: true
@@ -325,35 +375,83 @@ KCMUtils.ScrollViewKCM {
         reuseItems: true
 
         headerPositioning: ListView.OverlayHeader
-        header: Kirigami.InlineViewHeader {
+        header: ColumnLayout {
             width: itemsList.width
-            text: i18nc("@title:column", "Entries")
-            actions: [
-                Kirigami.Action {
-                    id: showAllCheckBox
-                    text: i18nc("@option:check, This is referring to system tray entries", "Always show all") // qmllint disable unqualified
-                    onToggled: iconsPage.cfg_showAllItems = checked
-                    checked: iconsPage.cfg_showAllItems
-                    displayComponent: QQC2.CheckBox {
-                        horizontalPadding: Kirigami.Units.largeSpacing
-                        text: showAllCheckBox.text
-                        checked: showAllCheckBox.checked
-                        onToggled: showAllCheckBox.toggle()
-                    }
-                },
-                Kirigami.Action {
-                    id: searchAction
-                    property string searchText: ""
-                    displayComponent: Kirigami.SearchField {
-                        onTextChanged: {
-                            // reset currentIndex to avoid passing focus to the currentItem when
-                            // the model updates
-                            itemsList.currentIndex = -1
-                            sortFilterProxyModel.filterString = text
+            spacing: 0
+
+            Kirigami.InlineViewHeader {
+                Layout.fillWidth: true
+                text: i18nc("@title:column", "Entries")
+                actions: [
+                    Kirigami.Action {
+                        id: showAllCheckBox
+                        text: i18nc("@option:check, This is referring to system tray entries", "Always show all") // qmllint disable unqualified
+                        onToggled: iconsPage.cfg_showAllItems = checked
+                        checked: iconsPage.cfg_showAllItems
+                        displayComponent: QQC2.CheckBox {
+                            horizontalPadding: Kirigami.Units.largeSpacing
+                            text: showAllCheckBox.text
+                            checked: showAllCheckBox.checked
+                            onToggled: showAllCheckBox.toggle()
+                        }
+                    },
+                    Kirigami.Action {
+                        id: searchAction
+                        property string searchText: ""
+                        displayComponent: Kirigami.SearchField {
+                            placeholderText: i18n("Filter tray items…")
+                            onTextChanged: {
+                                itemsList.currentIndex = -1
+                                sortFilterProxyModel.filterString = text
+                            }
                         }
                     }
+                ]
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: columnHeaderRow.implicitHeight + Kirigami.Units.smallSpacing * 2
+                color: Kirigami.Theme.alternateBackgroundColor
+
+                RowLayout {
+                    id: columnHeaderRow
+                    anchors.fill: parent
+                    anchors.leftMargin: Kirigami.Units.largeSpacing
+                    anchors.rightMargin: Kirigami.Units.largeSpacing
+                    spacing: Kirigami.Units.smallSpacing
+
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        text: i18n("Item")
+                        font: Kirigami.Theme.smallFont
+                        opacity: 0.72
+                        textFormat: Text.PlainText
+                    }
+                    QQC2.Label {
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 8.5
+                        text: i18n("Visibility")
+                        font: Kirigami.Theme.smallFont
+                        opacity: 0.72
+                        textFormat: Text.PlainText
+                    }
+                    QQC2.Label {
+                        Layout.preferredWidth: itemsList.keySequenceColumnWidth
+                        text: i18n("Shortcut")
+                        font: Kirigami.Theme.smallFont
+                        opacity: 0.72
+                        textFormat: Text.PlainText
+                    }
+                    QQC2.Label {
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 2
+                        horizontalAlignment: Text.AlignHCenter
+                        text: i18n("Options")
+                        font: Kirigami.Theme.smallFont
+                        opacity: 0.72
+                        textFormat: Text.PlainText
+                    }
                 }
-            ]
+            }
         }
 
         section {
@@ -456,6 +554,15 @@ KCMUtils.ScrollViewKCM {
                     enabled: !fixedCore && !iconsPage.cfg_showAllItems && listItem.itemId
                     textRole: "text"
                     valueRole: "value"
+
+                    QQC2.ToolTip {
+                        visible: fixedCore && fixedCoreHover.hovered
+                        text: i18n("Network, volume, and battery are always grouped in the Quick Settings status pill")
+                    }
+                    HoverHandler {
+                        id: fixedCoreHover
+                        enabled: visibilityComboBox.fixedCore
+                    }
 
                     currentIndex: {
                         for (let i = 0; i < model.length; i++) {

@@ -62,7 +62,7 @@ namespace
 // OverlayCornerRadius = 8 DIP (normal/dialog/CSD/frameless/menus/flyouts), ControlCornerRadius = 4 DIP (utility).
 constexpr float kNormalCornerRadiusDip = 8.0f;
 constexpr float kUtilityCornerRadiusDip = 4.0f;
-constexpr float kKvantumTooltipRadiusDip = 6.0f;
+constexpr float kKvantumTooltipRadiusDip = 4.0f;
 constexpr float kPlasmaTooltipRadiusDip = 4.0f;
 constexpr float kBorderThicknessDip = 1.0f;
 constexpr float kShadowSpreadDip = 12.0f;
@@ -2418,6 +2418,9 @@ void WindowsModernCornersEffect::postPaintScreen()
         if (!w || !w->isVisible() || !pit->hasAnalyticalShadow || pit->supersededByNewMenu) {
             continue;
         }
+        if (w->isDeleted() && pit->lastPaintedOpacity <= 0.0f) {
+            continue;
+        }
         if (w->isDeleted() || w->opacity() < 0.999 || pit->lastPaintedOpacity < 0.999f) {
             KWin::effects->addRepaint(framelessShadowLogicalRect(w));
         }
@@ -2444,7 +2447,8 @@ void WindowsModernCornersEffect::prePaintWindow(KWin::RenderView *view,
         auto pit = m_popups.constFind(w);
         if (pit != m_popups.constEnd()) {
             data.setTranslucent();
-            if (pit->hasAnalyticalShadow) {
+            if (pit->hasAnalyticalShadow || w->isDeleted()
+                || w->opacity() < 0.999 || pit->lastPaintedOpacity < 0.999f) {
                 data.setTransformed();
             }
         }
@@ -2560,9 +2564,67 @@ bool WindowsModernCornersEffect::paintWindowImpl(
                             return true;
                         }
                     }
+                    // Invert KWin SlidingPopupsEffect's OutCubic (open: (1-p)^3) / InCubic (close: p^3)
+                    // back to linear normalized progress p in [0, 1], then evaluate exact 26H2 splines:
+                    // - OpenKeySpline  = cubic-bezier(0, 0, 0, 1) -> x = u^3,       y = 3u^2 - 2u^3
+                    // - CloseKeySpline = cubic-bezier(1, 0, 1, 1) -> x = 1-(1-u)^3, y = 3u^2 - 2u^3
+                    if (w->isDeleted()) {
+                        const double p = std::clamp(std::cbrt(std::clamp(oneMinusT, 0.0, 1.0)), 0.0, 1.0);
+                        const double u = 1.0 - std::cbrt(std::max(0.0, 1.0 - p));
+                        oneMinusT = std::clamp(3.0 * u * u - 2.0 * u * u * u, 0.0, 1.0);
+                        if (oneMinusT >= 0.999) {
+                            return true;
+                        }
+                    } else {
+                        const double p = std::clamp(1.0 - std::cbrt(std::clamp(oneMinusT, 0.0, 1.0)), 0.0, 1.0);
+                        const double u = std::cbrt(p);
+                        const double y = 3.0 * u * u - 2.0 * u * u * u;
+                        oneMinusT = std::clamp(1.0 - y, 0.0, 1.0);
+                    }
                     const double desiredDx = signX * fullTravel * oneMinusT;
                     const double desiredDy = signY * fullTravel * oneMinusT;
                     data.translate(desiredDx - dx, desiredDy - dy);
+                }
+            }
+        } else {
+            // Non-sliding transient menus, Jump Lists, dropdowns, and tooltips (m_popups):
+            // KWin's scripted fadingpopups animates fade-in as 150 ms Linear and fade-out as a
+            // sluggish 600 ms OutQuart ghost (op = (1 - p)^4). Remap open to 26H2 OpenKeySpline
+            // cubic-bezier(0, 0, 0, 1) with a crisp 6 DIP directional reveal on menus, and
+            // compress close fade-out to 83 ms (ControlFasterAnimationDuration) without touching
+            // WindowClosedGrabRole (preserving KWin's EffectWindowDeletedRef lifetime safety).
+            const auto pit = m_popups.constFind(w);
+            const double op = data.opacity();
+            if (pit != m_popups.constEnd() && !pit->supersededByNewMenu
+                && !isInputMethodPopup(w) && op < 0.999) {
+                if (w->isDeleted()) {
+                    const double p = std::clamp(
+                        1.0 - std::sqrt(std::sqrt(std::clamp(op, 0.0, 1.0))), 0.0, 1.0);
+                    const double closeT = std::clamp(p / (83.0 / 600.0), 0.0, 1.0);
+                    if (closeT >= 0.995) {
+                        auto mpit = m_popups.find(w);
+                        if (mpit != m_popups.end()) {
+                            mpit->lastPaintedOpacity = 0.0f;
+                        }
+                        data.setOpacity(0.0);
+                        return true;
+                    }
+                    data.setOpacity(1.0 - closeT);
+                } else if (op > 0.001) {
+                    const double u = std::cbrt(std::clamp(op, 0.0, 1.0));
+                    const double y = std::clamp(3.0 * u * u - 2.0 * u * u * u, 0.0, 1.0);
+                    if (w->isTooltip()) {
+                        data.setOpacity(y);
+                    } else {
+                        data.setOpacity(std::clamp(y * 1.35, 0.0, 1.0));
+                        const KWin::RectF screenGeo = KWin::effects
+                            ? KWin::effects->clientArea(KWin::FullScreenArea, w)
+                            : viewport.renderRect();
+                        const double dirY = (w->frameGeometry().bottom() >= screenGeo.bottom() - 72.0)
+                            ? 1.0
+                            : -1.0;
+                        data.translate(0.0, dirY * 6.0 * (1.0 - y));
+                    }
                 }
             }
         }
