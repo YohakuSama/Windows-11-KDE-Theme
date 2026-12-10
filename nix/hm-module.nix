@@ -48,7 +48,7 @@ in
     assertions = [
       {
         assertion = (!cfg.privateAssets.enable) || (effectiveAssetSource != null);
-        message = "windowsModern.privateAssets.source must point to ./native-assets or an unpacked Windows 11 26H2 directory.";
+        message = "windowsModern.privateAssets.source must point to a pre-bundled ./native-assets directory containing core/manifest.json.";
       }
     ];
 
@@ -62,6 +62,11 @@ in
     fonts.fontconfig.enable = lib.mkIf (cfg.privateAssets.enable && cfg.privateAssets.installFonts) (lib.mkDefault true);
 
     home.sessionVariables = {
+      QT_PLUGIN_PATH = "${pluginSearchPath}\${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}";
+      QT_NO_SYNTHESIZED_BOLD = "1";
+    };
+
+    systemd.user.sessionVariables = {
       QT_PLUGIN_PATH = "${pluginSearchPath}\${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}";
       QT_NO_SYNTHESIZED_BOLD = "1";
     };
@@ -173,32 +178,43 @@ in
           done
         fi
 
+        wm_py="${wmPkgs.theme}/share/windows-modern/runtime-bin/python3"
         ${lib.optionalString (cfg.accent != "auto") ''
-          "${wmPkgs.pythonEnv}/bin/python3" -I "${wmPkgs.theme}/share/windows-modern/scripts/theme/accent-control.py" \
+          "$wm_py" -I "${wmPkgs.theme}/share/windows-modern/scripts/theme/accent-control.py" \
             "${cfg.flavor}" manual -- "${cfg.accent}" >/dev/null 2>&1 || true
         ''}
         ${lib.optionalString (cfg.accent == "auto") ''
-          "${wmPkgs.pythonEnv}/bin/python3" -I "${wmPkgs.theme}/share/windows-modern/scripts/theme/accent-control.py" \
+          "$wm_py" -I "${wmPkgs.theme}/share/windows-modern/scripts/theme/accent-control.py" \
             "${cfg.flavor}" automatic >/dev/null 2>&1 || true
         ''}
 
         ${lib.optionalString cfg.shortcuts.enable ''
-          "${wmPkgs.pythonEnv}/bin/python3" "${wmPkgs.theme}/share/windows-modern/scripts/windows-shortcuts.py" \
+          "$wm_py" -I "${wmPkgs.theme}/share/windows-modern/scripts/windows-shortcuts.py" \
             apply --group shortcuts >/dev/null 2>&1 || true
-          "${wmPkgs.pythonEnv}/bin/python3" "${wmPkgs.theme}/share/windows-modern/scripts/windows-shortcuts.py" \
+          "$wm_py" -I "${wmPkgs.theme}/share/windows-modern/scripts/windows-shortcuts.py" \
             apply --group apps >/dev/null 2>&1 || true
           if [ -f "$wm_config/plasma-org.kde.plasma.desktop-appletsrc" ] && \
              ! "${pkgs.systemd}/bin/busctl" --user status org.kde.plasmashell >/dev/null 2>&1; then
-            "${wmPkgs.pythonEnv}/bin/python3" "${wmPkgs.theme}/share/windows-modern/scripts/windows-shortcuts.py" \
+            "$wm_py" -I "${wmPkgs.theme}/share/windows-modern/scripts/windows-shortcuts.py" \
               tray-apply >/dev/null 2>&1 || true
           fi
-          "${wmPkgs.pythonEnv}/bin/python3" "${wmPkgs.theme}/share/windows-modern/scripts/windows-shortcuts.py" \
+          "$wm_py" -I "${wmPkgs.theme}/share/windows-modern/scripts/windows-shortcuts.py" \
             shell-extras-apply >/dev/null 2>&1 || true
         ''}
 
         PATH="$PATH:/run/current-system/sw/bin:/etc/profiles/per-user/''${USER:-$(id -un)}/bin:${pkgs.kdePackages.kconfig}/bin" \
-          "${wmPkgs.pythonEnv}/bin/python3" -I "${wmPkgs.theme}/share/windows-modern/scripts/app-appearance.py" \
-          apply-menu >/dev/null 2>&1 || true
+          "$wm_py" -I "${wmPkgs.theme}/share/windows-modern/scripts/app-appearance.py" \
+          apply >/dev/null 2>&1 || true
+
+        if "${pkgs.systemd}/bin/busctl" --user status org.kde.KWin >/dev/null 2>&1; then
+          "${pkgs.systemd}/bin/busctl" --user call org.kde.KWin /KWin org.kde.KWin reconfigure >/dev/null 2>&1 || true
+          ${lib.optionalString cfg.roundedCorners.enable ''
+            "${pkgs.systemd}/bin/busctl" --user call org.kde.KWin /Effects org.kde.kwin.Effects loadEffect s kwin_effect_windowsmodern_corners >/dev/null 2>&1 || true
+          ''}
+          ${lib.optionalString cfg.shortcuts.enable ''
+            "${pkgs.systemd}/bin/busctl" --user call org.kde.KWin /Scripting org.kde.kwin.Scripting start >/dev/null 2>&1 || true
+          ''}
+        fi
 
         printf '{"managedBy":"home-manager","flavor":"%s","accent":"%s"}\n' \
           "${cfg.flavor}" "${cfg.accent}" > "$wm_state/windows-modern-declarative/state.json"

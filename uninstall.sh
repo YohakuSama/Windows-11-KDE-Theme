@@ -284,7 +284,9 @@ uninstall_component() {
                 kwriteconfig6 --file kscreenlockerrc --group Greeter --key Theme --delete 2>/dev/null || true
             fi
             if command -v kbuildsycoca6 &>/dev/null; then kbuildsycoca6 2>/dev/null || true; fi
-            rm -rf ~/.cache/qmlcache ~/.cache/QtProject/qmlcache 2>/dev/null || true
+            rm -rf ~/.cache/qmlcache ~/.cache/QtProject/qmlcache \
+                   ~/.cache/plasmashell/qmlcache ~/.cache/kwin_wayland/qmlcache \
+                   ~/.cache/kscreenlocker_greet/qmlcache ~/.cache/systemsettings/qmlcache 2>/dev/null || true
             info "Session lock screen uninstalled. Breeze restored for Meta+L."
             # install-sessionlock.sh keeps up to two backups of the overlay it
             # replaced. They are never deleted automatically: the oldest may be

@@ -253,6 +253,56 @@ reconfigure_kwin_safe() {
     fi
 }
 
+load_kwin_theme_plugins() {
+    local force_reload="${1:-0}"
+    if ! kwin_running && ! { command -v dbus-send >/dev/null 2>&1 && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; }; then
+        return 0
+    fi
+    local sys_qt="" cso cid="" corners_enabled="true"
+    if [ -n "$SCRIPTS_DIR" ] && [ -f "$SCRIPTS_DIR/distro-map.py" ]; then
+        sys_qt="$(python3 -I "$SCRIPTS_DIR/distro-map.py" qt-plugin-dir --mode system 2>/dev/null || true)"
+    fi
+    for cso in \
+        "$HOME/.local/lib/qt-6/plugins/kwin/effects/plugins"/kwin_effect_windowsmodern_corners*.so \
+        "$HOME/.local/lib/qt6/plugins/kwin/effects/plugins"/kwin_effect_windowsmodern_corners*.so \
+        "$HOME/.local/lib64/qt6/plugins/kwin/effects/plugins"/kwin_effect_windowsmodern_corners*.so \
+        ${sys_qt:+"$sys_qt/kwin/effects/plugins"/kwin_effect_windowsmodern_corners*.so}; do
+        if [ -s "$cso" ]; then
+            cid="$(basename "$cso" .so)"
+            break
+        fi
+    done
+    [ -n "$cid" ] || cid="kwin_effect_windowsmodern_corners"
+    if command -v kreadconfig6 >/dev/null 2>&1; then
+        corners_enabled="$(kreadconfig6 --file kwinrc --group Plugins --key "${cid}Enabled" --default true 2>/dev/null || echo true)"
+    fi
+    if [ "$force_reload" = "1" ]; then
+        unload_kwin_theme_plugins
+    fi
+    reconfigure_kwin_safe
+    if [ "$corners_enabled" != "false" ]; then
+        if kwin_running; then
+            if [ ! -f "$WM_USER_DIR/transparency-off" ]; then
+                busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects loadEffect s blur >/dev/null 2>&1 || true
+            fi
+            busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects loadEffect s "$cid" >/dev/null 2>&1 || true
+        elif command -v dbus-send >/dev/null 2>&1; then
+            if [ ! -f "$WM_USER_DIR/transparency-off" ]; then
+                dbus-send --session --type=method_call --dest=org.kde.KWin /Effects \
+                    org.kde.kwin.Effects.loadEffect string:blur >/dev/null 2>&1 || true
+            fi
+            dbus-send --session --type=method_call --dest=org.kde.KWin /Effects \
+                org.kde.kwin.Effects.loadEffect "string:$cid" >/dev/null 2>&1 || true
+        fi
+    fi
+    if kwin_running; then
+        busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting start >/dev/null 2>&1 || true
+    elif command -v dbus-send >/dev/null 2>&1; then
+        dbus-send --session --type=method_call --dest=org.kde.KWin /Scripting \
+            org.kde.kwin.Scripting.start >/dev/null 2>&1 || true
+    fi
+}
+
 unload_kwin_theme_plugins() {
     kwin_running || return 0
     local ks eff
@@ -277,7 +327,9 @@ strip_corners_plugin_keys() {
 
 purge_user_caches() {
     rm -f "$CACHE_HOME"/icon-cache.kcache "$CACHE_HOME"/plasma_theme_*.kcache 2>/dev/null || true
-    rm -rf "$CACHE_HOME/qmlcache" "$CACHE_HOME/QtProject/qmlcache" 2>/dev/null || true
+    rm -rf "$CACHE_HOME/qmlcache" "$CACHE_HOME/QtProject/qmlcache" \
+           "$CACHE_HOME/plasmashell/qmlcache" "$CACHE_HOME/kwin_wayland/qmlcache" \
+           "$CACHE_HOME/kscreenlocker_greet/qmlcache" "$CACHE_HOME/systemsettings/qmlcache" 2>/dev/null || true
     if command -v kbuildsycoca6 >/dev/null 2>&1 && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
         kbuildsycoca6 >/dev/null 2>&1 || true
     fi
@@ -888,12 +940,14 @@ apply_kde_core_config() {
 
     {
         printf 'set\tkdeglobals\tKDE\tLookAndFeelPackage\torg.kde.windowsmodern.dark\n'
-        printf 'set\tkdeglobals\tGeneral\tfont\tSegoe UI,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular\n'
-        printf 'set\tkdeglobals\tGeneral\tfixed\tCascadia Mono,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular\n'
-        printf 'set\tkdeglobals\tGeneral\tmenuFont\tSegoe UI,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular\n'
-        printf 'set\tkdeglobals\tGeneral\tsmallestReadableFont\tSegoe UI,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular\n'
-        printf 'set\tkdeglobals\tGeneral\ttoolBarFont\tSegoe UI,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular\n'
-        printf 'set\tkdeglobals\tWM\tactiveFont\tSegoe UI,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular\n'
+        if [ -d "$SHARE_ROOT/fonts/windows-modern-26h2" ] || [ -d "$DATA_HOME/fonts/windows-modern-26h2" ]; then
+            printf '%s\tkdeglobals\tGeneral\tfont\tSegoe UI,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular\n' "$op_if"
+            printf '%s\tkdeglobals\tGeneral\tfixed\tCascadia Mono,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular\n' "$op_if"
+            printf '%s\tkdeglobals\tGeneral\tmenuFont\tSegoe UI,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular\n' "$op_if"
+            printf '%s\tkdeglobals\tGeneral\tsmallestReadableFont\tSegoe UI,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular\n' "$op_if"
+            printf '%s\tkdeglobals\tGeneral\ttoolBarFont\tSegoe UI,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular\n' "$op_if"
+            printf '%s\tkdeglobals\tWM\tactiveFont\tSegoe UI,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular\n' "$op_if"
+        fi
         if [ -d "$SHARE_ROOT/icons/Windows-Modern-26H2" ] || [ -d "$DATA_HOME/icons/Windows-Modern-26H2" ]; then
             printf 'set\tkcminputrc\tMouse\tcursorTheme\tWindows-Modern-26H2\n'
             printf '%s\tkcminputrc\tMouse\tcursorSize\t24\n' "$op_if"
@@ -925,9 +979,6 @@ apply_kde_core_config() {
         printf '%s\tplasma_workspace.notifyrc\tEvent/startkde\tAction\tSound\n' "$op_if"
         printf '%s\tplasma_workspace.notifyrc\tEvent/notification\tAction\tPopup|Sound\n' "$op_if"
         printf '%s\tplasma_workspace.notifyrc\tEvent/notification\tSound\tmessage-new-instant\n' "$op_if"
-        printf '%s\tspectaclerc\tGeneral\tuseReleaseToCapture\ttrue\n' "$op_if"
-        printf '%s\tspectaclerc\tGeneral\tautoSaveImage\ttrue\n' "$op_if"
-        printf '%s\tspectaclerc\tGeneral\tclipboardGroup\tPostScreenshotCopyImage\n' "$op_if"
     } | kcfg_batch
 
     if [ "$INSTALL_SCOPE" = "user" ]; then
@@ -958,9 +1009,8 @@ apply_kde_core_config() {
             --defaults "$DATA_HOME/plasma/shells/org.kde.plasma.desktop/contents/defaults" >/dev/null 2>&1 || true
     fi
     if [ -f "$SCRIPTS_DIR/app-appearance.py" ]; then
-        # Only the verified stock Split View menu icon is adjusted; never
-        # restore experimental application layouts, profiles or toolbars.
-        python3 -I "$SCRIPTS_DIR/app-appearance.py" apply-menu || warn "Native application appearance update failed; retry after closing Dolphin and Konsole."
+        # Restore any legacy Dolphin/Konsole XML overrides and keep System Settings on Breeze icons.
+        python3 -I "$SCRIPTS_DIR/app-appearance.py" apply || warn "Native application appearance update failed."
     fi
 
     if [ -f "$WM_USER_DIR/transparency-off" ]; then
@@ -1132,7 +1182,7 @@ cmd_apply() {
     apply_kde_core_config "$mode" "$reset_layout" 1
     write_user_state true "$mode"
     purge_user_caches
-    reconfigure_kwin_safe
+    load_kwin_theme_plugins 1
     start_plasmashell_safe
     apply_live_shell_shortcuts
 
@@ -1166,7 +1216,7 @@ cmd_upgrade() {
     apply_kde_core_config "$mode" 0 repair
     write_user_state true "$mode"
     purge_user_caches
-    reconfigure_kwin_safe
+    load_kwin_theme_plugins 1
 
     start_plasmashell_safe
     apply_live_shell_shortcuts
@@ -1185,7 +1235,7 @@ cmd_mode() {
     apply_mode_settings "$target"
     load_backup_lib
     write_user_state true "$target"
-    reconfigure_kwin_safe
+    load_kwin_theme_plugins 0
     info "Switched appearance mode to ${target}."
 }
 
@@ -1228,6 +1278,17 @@ cmd_deactivate() {
         kwriteconfig6 --file kcmicons --group Icons --key Theme "breeze"
         kwriteconfig6 --file kdeglobals --group Sounds --key Theme "ocean"
         kwriteconfig6 --file kdeglobals --group WindowsModernAccent --key Palette --delete 2>/dev/null || true
+        local fkey fval
+        for fkey in font fixed menuFont smallestReadableFont toolBarFont; do
+            fval="$(kreadconfig6 --file kdeglobals --group General --key "$fkey" 2>/dev/null || true)"
+            case "$fval" in
+                "Segoe UI,"*|"Cascadia Mono,"*) kwriteconfig6 --file kdeglobals --group General --key "$fkey" --delete 2>/dev/null || true ;;
+            esac
+        done
+        fval="$(kreadconfig6 --file kdeglobals --group WM --key activeFont 2>/dev/null || true)"
+        case "$fval" in
+            "Segoe UI,"*) kwriteconfig6 --file kdeglobals --group WM --key activeFont --delete 2>/dev/null || true ;;
+        esac
         kwriteconfig6 --file plasmarc --group Theme --key name "default"
         kwriteconfig6 --file kcminputrc --group Mouse --key cursorTheme "breeze_cursors"
         kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library "org.kde.kwin.decoration"

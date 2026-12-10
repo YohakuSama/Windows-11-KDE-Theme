@@ -15,6 +15,11 @@ let
     source = effectiveAssetSource;
     inherit (cfg.privateAssets) installFonts installCursors installSounds;
   });
+
+  suitePkg = wmPkgs.mkSuite {
+    privatePackages = privatePkg;
+    includeRoundedCorners = cfg.roundedCorners.enable;
+  };
 in
 {
   options.windowsModern = import ./options.nix {
@@ -26,18 +31,14 @@ in
     assertions = [
       {
         assertion = (!cfg.privateAssets.enable) || (effectiveAssetSource != null);
-        message = "windowsModern.privateAssets.source must point to ./native-assets or an unpacked Windows 11 26H2 directory.";
+        message = "windowsModern.privateAssets.source must point to a pre-bundled ./native-assets directory containing core/manifest.json.";
       }
     ];
 
-    environment.systemPackages = [
-      (wmPkgs.mkSuite {
-        privatePackages = privatePkg;
-        includeRoundedCorners = cfg.roundedCorners.enable;
-      })
-    ];
+    environment.systemPackages = [ suitePkg ];
 
     environment.pathsToLink = [
+      "/${pkgs.kdePackages.qtbase.qtPluginPrefix}"
       "/share/plasma"
       "/share/kwin"
       "/share/aurorae"
@@ -52,7 +53,10 @@ in
 
     fonts.packages = lib.mkIf (cfg.privateAssets.enable && cfg.privateAssets.installFonts) privatePkg;
 
-    environment.sessionVariables.QT_NO_SYNTHESIZED_BOLD = lib.mkDefault "1";
+    environment.sessionVariables = {
+      QT_PLUGIN_PATH = [ "${suitePkg}/share/windows-modern/qt-plugins" ];
+      QT_NO_SYNTHESIZED_BOLD = lib.mkDefault "1";
+    };
 
     boot.plymouth = lib.mkIf cfg.boot.plymouth.enable {
       enable = lib.mkDefault true;

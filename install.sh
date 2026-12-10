@@ -154,7 +154,7 @@ install_everything() {
             install -Dm755 "$SRC_DIR/scripts/windows-11-kde-theme" "$HOME/.local/bin/windows-11-kde-theme"
             install -Dm755 "$SRC_DIR/scripts/windows-11-kde-theme" "${XDG_DATA_HOME:-$HOME/.local/share}/windows-modern/recovery/restore-desktop.sh"
             python3 -I "$SRC_DIR/scripts/distro-map.py" version > "${XDG_DATA_HOME:-$HOME/.local/share}/windows-modern/VERSION" 2>/dev/null || true
-            for _helper in config-backup.sh distro-map.py qt-plugin-dir.sh set-wallpaper.sh check-native-icon-import.py check-native-wallpaper.py native-assets-map.json windows-shortcuts.py desktop-contextmenu.py app-appearance.py keyboard-labels.py; do
+            for _helper in cli-ui.sh config-backup.sh distro-map.py qt-plugin-dir.sh set-wallpaper.sh check-native-icon-import.py check-native-wallpaper.py verify-bundled-assets.py native-assets-map.json windows-shortcuts.py desktop-contextmenu.py app-appearance.py keyboard-labels.py; do
                 [ -f "$SRC_DIR/scripts/$_helper" ] && cp -fL "$SRC_DIR/scripts/$_helper" "${XDG_DATA_HOME:-$HOME/.local/share}/windows-modern/scripts/$_helper"
             done
             for _rhelper in config-backup.sh windows-shortcuts.py desktop-contextmenu.py app-appearance.py; do

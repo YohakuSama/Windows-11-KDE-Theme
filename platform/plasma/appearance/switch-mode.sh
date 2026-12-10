@@ -387,6 +387,7 @@ case "$1" in
             kwriteconfig6 --notify --file kwinrc --group Plugins --key contrastEnabled false
         fi
         publish_kvantum_reload
+        busctl --user emit /KGlobalSettings org.kde.KGlobalSettings notifyChange ii 0 0 || true
         busctl --user emit /KGlobalSettings org.kde.KGlobalSettings notifyChange ii 2 0 || true
         busctl --user call org.kde.KWin /KWin org.kde.KWin reconfigure >/dev/null || true
         exit 0 ;;
@@ -447,18 +448,23 @@ for i in "${!keys[@]}"; do
 done
 
 notify_appearance() {
-    # Flush KIconLoader's shared-memory cache before broadcasting SETTINGS_STYLE (2)
-    # and SETTINGS_ICONS (4) so running Qt/KDE processes (plasmashell TaskManager,
-    # Start Menu, KRunner, Dolphin) re-resolve windows-modern vs windows-modern-light
-    # icons (such as Microsoft Store / Discover) immediately.
+    # Flush KIconLoader's shared-memory cache and broadcast SETTINGS_PALETTE (0)
+    # BEFORE SETTINGS_STYLE (2) and SETTINGS_ICONS (4) so running Qt/KDE processes
+    # (Konsole, Dolphin, KRunner, plasmashell) update QGuiApplication::palette()
+    # before KIconEngine snapshots KIconColors() for re-resolved symbolic SVGs.
     rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/icon-cache.kcache" 2>/dev/null || true
+    busctl --user emit /KGlobalSettings org.kde.KGlobalSettings notifyChange ii 0 0 || return 1
     busctl --user emit /KGlobalSettings org.kde.KGlobalSettings notifyChange ii 2 0 || return 1
+    busctl --user emit /KGlobalSettings org.kde.KGlobalSettings notifyChange ii 3 0 || return 1
     busctl --user emit /KGlobalSettings org.kde.KGlobalSettings notifyChange ii 4 0 || return 1
     local group
     for group in 0 1 2 3 4 5; do
         busctl --user emit /KIconLoader org.kde.KIconLoader iconChanged i "$group" || return 1
     done
     busctl --user call org.kde.KWin /KWin org.kde.KWin reconfigure >/dev/null
+    if [ "$(read_key kwinrc Plugins kwin_effect_windowsmodern_cornersEnabled)" != "false" ]; then
+        busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects loadEffect s kwin_effect_windowsmodern_corners >/dev/null 2>&1 || true
+    fi
 }
 apply_mode() {
     # The Colors KCM has applied the selected palette already.

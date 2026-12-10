@@ -298,23 +298,30 @@ void main(void)
     float grain = acrylicGrain(gl_FragCoord.xy) + 0.5;
     vec3 outSrgb = mix(compSrgb, vec3(grain), clamp(u_acrylicParams.y, 0.0, 1.0));
 
-    // When compositing beneath a surface that carries a non-zero base SVG fill (such as Dock
-    // panel-background.svg or Kvantum QMenu #FFFFFF@0.50 / #242424@0.55), KWin blends the
-    // translucent client surface in destination-encoded sRGB on SDR outputs:
-    //   veilAlpha * veilSrgb + (1 - veilAlpha) * preVeilSrgb == outSrgb
-    // Invert in sRGB (matching computeTaskbarOverviewPreVeil) rather than linear light so
-    // Light-mode menus do not over-subtract the lower RGB channel and amplify backdrop chroma.
+    vec3 targetLin = srgbToLinear(outSrgb);
+    vec4 targetNits = vec4(targetLin * refNits, 1.0);
+    targetNits.rgb = (colorimetryTransform * vec4(targetNits.rgb, 1.0)).rgb;
+    targetNits.rgb = doTonemapping(targetNits.rgb);
+    vec3 dstTarget = nitsToDestinationEncoding(targetNits).rgb;
+
+    // Invert the client surface's base veil in the renderTarget's actual destination
+    // transfer-function encoding (gamma22 on default SDR outputs, linear nits on
+    // PreferAccuracy / FP16, or PQ on HDR) so KWin's subsequent GL_ONE /
+    // GL_ONE_MINUS_SRC_ALPHA blend reconstructs dstTarget identically in every mode.
     if (u_acrylicBaseVeil.a > 0.001 && u_acrylicBaseVeil.a < 0.95) {
-        outSrgb = clamp((outSrgb - u_acrylicBaseVeil.a * u_acrylicBaseVeil.rgb) / (1.0 - u_acrylicBaseVeil.a), 0.0, 1.0);
+        vec4 veilNits = vec4(srgbToLinear(u_acrylicBaseVeil.rgb) * refNits, 1.0);
+        veilNits.rgb = (colorimetryTransform * vec4(veilNits.rgb, 1.0)).rgb;
+        veilNits.rgb = doTonemapping(veilNits.rgb);
+        vec3 dstVeil = nitsToDestinationEncoding(veilNits).rgb;
+        vec4 whiteNits = vec4(vec3(refNits), 1.0);
+        whiteNits.rgb = (colorimetryTransform * vec4(whiteNits.rgb, 1.0)).rgb;
+        whiteNits.rgb = doTonemapping(whiteNits.rgb);
+        vec3 dstWhite = max(nitsToDestinationEncoding(whiteNits).rgb, dstTarget);
+        dstTarget = clamp((dstTarget - u_acrylicBaseVeil.a * dstVeil) / (1.0 - u_acrylicBaseVeil.a),
+                          vec3(0.0), dstWhite);
     }
 
-    vec3 targetLin = srgbToLinear(outSrgb);
-    vec3 outLin = targetLin * refNits;
-    vec4 result = vec4(outLin * mask, mask) * modulation;
-    result.rgb = (colorimetryTransform * vec4(result.rgb, 1.0)).rgb;
-    result.rgb = doTonemapping(result.rgb);
-    result = nitsToDestinationEncoding(result);
-    fragColor = result;
+    fragColor = vec4(dstTarget * mask * modulation.rgb, mask * modulation.a);
 }
 )GLSL";
 

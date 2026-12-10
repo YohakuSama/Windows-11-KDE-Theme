@@ -120,7 +120,9 @@ fi
 kbuildsycoca6 2>/dev/null || true
 
 # ── 7. Clear QML caches ──
-rm -rf ~/.cache/qmlcache ~/.cache/QtProject/qmlcache 2>/dev/null || true
+rm -rf ~/.cache/qmlcache ~/.cache/QtProject/qmlcache \
+       ~/.cache/plasmashell/qmlcache ~/.cache/kwin_wayland/qmlcache \
+       ~/.cache/kscreenlocker_greet/qmlcache ~/.cache/systemsettings/qmlcache 2>/dev/null || true
 
 echo ""
 info "Windows Modern session lock screen installed."

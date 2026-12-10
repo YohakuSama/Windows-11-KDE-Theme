@@ -74,8 +74,8 @@ in
     source = mkOption {
       type = types.nullOr types.path;
       default = null;
-      example = lib.literalExpression "/etc/nixos/secrets/windows11-26h2";
-      description = "Path to pre-bundled ./native-assets or an unpacked local Windows 11 26H2 directory (auto-detected from ./native-assets when present).";
+      example = lib.literalExpression "./native-assets";
+      description = "Path to a pre-bundled ./native-assets directory containing core/manifest.json (auto-detected from ./native-assets when present).";
     };
 
     installFonts = mkOption {

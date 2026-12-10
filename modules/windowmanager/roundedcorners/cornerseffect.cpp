@@ -515,7 +515,7 @@ QImage computeTaskbarOverviewPreVeil(const QImage &blurredRgba,
         lumOpacity = 0.96f;
     } else {
         tintColor = QColor(0xF3, 0xF3, 0xF3);
-        tintOpacity = 0.00f;
+        tintOpacity = 0.25f;
         lumOpacity = 0.90f;
     }
 
@@ -2920,8 +2920,10 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
             au.luminosityOpacity = 0.96f;
             au.noiseStrength = 0.020f;
         } else {
+            // Include 26H2 LayerOnAcrylicFillColorDefault (#40FFFFFF = 0.25) chroma calming
+            // so KWin's tighter blur kernel never stains Light taskbar chrome saturated blue.
             au.tintColor = QColor(0xF3, 0xF3, 0xF3);
-            au.tintOpacity = 0.00f;
+            au.tintOpacity = 0.25f;
             au.luminosityOpacity = 0.90f;
             au.noiseStrength = 0.020f;
         }
@@ -2935,19 +2937,19 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
         // dark, "#F3F3F3" @ 0.50 light) and Kvantum / DesktopMenuStyle ("#242424" @ 0.55 dark,
         // "#FFFFFF" @ 0.50 light) so kAcrylicLuminosityFragmentShader algebraically un-blends the
         // client base veil across [0..255]^3 with zero lower/upper clamping and full 0.020 grain.
+        const bool hasPlasmaFrameShadow = w->window() && w->window()->shadow() != nullptr;
         if (isPlasmaSvgTooltip(w)) {
             au.baseVeilColor = m_darkMode ? QColor(0x2C, 0x2C, 0x2C) : QColor(0xF9, 0xF9, 0xF9);
             au.baseVeilOpacity = 0.60f;
-        } else if (isMenuOrTip) {
+        } else if (isMenuOrTip && !hasPlasmaFrameShadow) {
             au.baseVeilColor = m_darkMode ? QColor(0x24, 0x24, 0x24) : QColor(0xFF, 0xFF, 0xFF);
             au.baseVeilOpacity = m_darkMode ? 0.55f : 0.50f;
         } else {
             au.baseVeilColor = m_darkMode ? QColor(0x14, 0x14, 0x14) : QColor(0xF3, 0xF3, 0xF3);
             au.baseVeilOpacity = m_darkMode ? 0.55f : 0.50f;
         }
-        // Transient top-level menu/tooltip Desktop Acrylic (#2C2C2C / #FCFCFC) with
-        // chroma-calming tint so live colored app windows behind light/dark menus never
-        // overpower menu readability, while keeping Start/tray/notifications/Dock separate.
+        // Transient top-level menu/tooltip Desktop Acrylic (#2C2C2C / #FCFCFC) and shell flyout
+        // BaseBrush + LayerOnAcrylicFillColorDefault (#40FFFFFF = 0.25 in Light mode).
         if (m_darkMode) {
             au.tintColor = isMenuOrTip ? QColor(0x2C, 0x2C, 0x2C) : QColor(0x20, 0x20, 0x20);
             au.tintOpacity = 0.50f;
@@ -2955,7 +2957,7 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
             au.noiseStrength = 0.020f;
         } else {
             au.tintColor = isMenuOrTip ? QColor(0xFC, 0xFC, 0xFC) : QColor(0xF3, 0xF3, 0xF3);
-            au.tintOpacity = isMenuOrTip ? 0.35f : 0.00f;
+            au.tintOpacity = isMenuOrTip ? 0.40f : 0.25f;
             au.luminosityOpacity = 0.90f;
             au.noiseStrength = 0.020f;
         }
