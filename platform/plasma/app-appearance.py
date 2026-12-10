@@ -12,6 +12,14 @@ STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state"))
 BACKUP = DATA / "windows-modern/backup/app-appearance.json"
 SYSTEM_SETTINGS_ICONS = ("systemsettingsrc", "Icons", "Theme", "breeze")
 MISSING = "__windows_modern_missing_7b6801__"
+# Distro skeletons (e.g. Fedora KDE ~/.config/konsolerc) pre-set [UiSettings]
+# ColorScheme=BreezeDark, which forces QGuiApplication::palette() to #FCFCFC
+# white WindowText so KIconEngine renders white-on-white SVG icons inside
+# Kvantum's Light-mode menus while Leaving terminal profiles untouched.
+PER_APP_UI_COLOR_SCHEMES = tuple(
+    (rc, "UiSettings", "ColorScheme", MISSING)
+    for rc in ("konsolerc", "dolphinrc", "katerc", "kwriterc", "gwenviewrc", "arkrc", "okularrc")
+)
 
 LEGACY_FILES = (
     "kxmlgui5/dolphin/dolphinui.rc",
@@ -73,18 +81,35 @@ def apply():
     """Restore any legacy Dolphin/Konsole overrides and preserve native System Settings icons."""
     restore()
     state = {"keys": {}, "files": {}}
+    changed = False
     file, group, key, value = SYSTEM_SETTINGS_ICONS
     # KIconTheme reads an application-local Icons/Theme before the global
     # theme. Keep the shell and other KDE applications on their own paths,
     # and never inject custom KXMLGUI files into Konsole or Dolphin.
     if (CONFIG / file).is_symlink():
         print("Keeping managed System Settings configuration:", file)
-        return
-    old = read(file, group, key)
-    if old != value:
-        state["keys"]["/".join((file, group, key))] = {"original": old, "applied": value}
+    else:
+        old = read(file, group, key)
+        if old != value:
+            state["keys"]["/".join((file, group, key))] = {"original": old, "applied": value}
+            write(file, group, key, value)
+            changed = True
+
+    for rc_file, rc_group, rc_key, rc_target in PER_APP_UI_COLOR_SCHEMES:
+        rc_path = CONFIG / rc_file
+        if not rc_path.is_file() or rc_path.is_symlink():
+            continue
+        old = read(rc_file, rc_group, rc_key)
+        if old != MISSING and not old.startswith("WindowsModern"):
+            state["keys"]["/".join((rc_file, rc_group, rc_key))] = {
+                "original": old,
+                "applied": rc_target,
+            }
+            write(rc_file, rc_group, rc_key, rc_target)
+            changed = True
+
+    if changed:
         save(state)
-        write(file, group, key, value)
 
 
 def restore():
@@ -99,7 +124,7 @@ def restore():
                     and path.parent.resolve().is_relative_to(DATA.resolve())
                     and path.read_bytes().hex() == record["applied"])
 
-    for file, group, key, _ in [*settings(), SYSTEM_SETTINGS_ICONS]:
+    for file, group, key, _ in [*settings(), SYSTEM_SETTINGS_ICONS, *PER_APP_UI_COLOR_SCHEMES]:
         record = state["keys"].get("/".join((file, group, key)))
         if not record or (CONFIG / file).is_symlink():
             continue

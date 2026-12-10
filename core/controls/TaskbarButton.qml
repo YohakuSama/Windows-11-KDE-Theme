@@ -58,11 +58,23 @@ MouseArea {
     // Preview/test hooks: draw a state without a pointer.
     property bool forceHovered: false
     property bool forcePressed: false
+    property bool suppressLatchedHover: false
 
     signal triggered()
 
+    onSelectedChanged: {
+        if (!selected) {
+            if (focus)
+                focus = false;
+            if (containsMouse && !forceHovered)
+                suppressLatchedHover = true;
+        } else {
+            suppressLatchedHover = false;
+        }
+    }
+
     readonly property bool showPressed: forcePressed || containsPress
-    readonly property bool showHovered: forceHovered || containsMouse || activeFocus
+    readonly property bool showHovered: forceHovered || (!suppressLatchedHover && containsMouse) || (activeFocus && !selected)
     readonly property bool animationsEnabled: Kirigami.Units.shortDuration > 0
 
     // The colour scheme decides: light text means a dark taskbar.
@@ -174,6 +186,10 @@ MouseArea {
     hoverEnabled: true
     activeFocusOnTab: true
 
+    onEntered: suppressLatchedHover = false
+    onPositionChanged: suppressLatchedHover = false
+    onExited: suppressLatchedHover = false
+    onPressed: if (button.focus) button.focus = false
     onClicked: button.triggered()
 
     Keys.onPressed: event => {
@@ -206,25 +222,37 @@ MouseArea {
         id: tile
 
         readonly property bool visibleState: button.selected || button.showHovered || button.showPressed
+        property color lastFillColor: TaskbarGeometry.tileFillColor(button.darkTheme, false, true, false, false)
+        property color lastStrokeColor: TaskbarGeometry.tileStrokeColor(button.darkTheme, false, true, false, false)
+        readonly property color targetFill: TaskbarGeometry.tileFillColor(
+            button.darkTheme, button.selected, button.showHovered, button.showPressed, false)
+        readonly property color targetStroke: TaskbarGeometry.tileStrokeColor(
+            button.darkTheme, button.selected, button.showHovered, button.showPressed, false)
+        onTargetFillChanged: if (visibleState) lastFillColor = targetFill
+        onTargetStrokeChanged: if (visibleState) lastStrokeColor = targetStroke
+        Component.onCompleted: {
+            if (visibleState) {
+                lastFillColor = targetFill;
+                lastStrokeColor = targetStroke;
+            }
+        }
 
         anchors.centerIn: parent
         width: button.tileSize
         height: button.tileSize
         radius: TaskbarGeometry.panelTileCornerRadius
-        visible: width > 0 && height > 0
+        visible: width > 0 && height > 0 && opacity > 0.01
         opacity: visibleState ? 1 : 0
-        color: TaskbarGeometry.tileFillColor(
-            button.darkTheme, button.selected, button.showHovered, button.showPressed, false)
-        border.width: visibleState ? 1 : 0
-        border.color: TaskbarGeometry.tileStrokeColor(
-            button.darkTheme, button.selected, button.showHovered, button.showPressed, false)
+        color: visibleState ? targetFill : lastFillColor
+        border.width: opacity > 0.01 ? 1 : 0
+        border.color: visibleState ? targetStroke : lastStrokeColor
 
         Behavior on opacity {
             enabled: button.animationsEnabled
             NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
         }
         Behavior on color {
-            enabled: button.animationsEnabled
+            enabled: button.animationsEnabled && tile.visibleState
             ColorAnimation { duration: 120; easing.type: Easing.OutCubic }
         }
     }

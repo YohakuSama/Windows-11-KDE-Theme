@@ -164,8 +164,20 @@ Item {
         === Kirigami.ColorUtils.Light
     readonly property bool menuActive: root.dashWindow?.menuShown ?? false
     readonly property bool taskbarSearchOpen: root.dashWindow?.taskbarSearchActive ?? false
-    readonly property bool buttonHovered: mouseArea.containsMouse || (root.activeFocus && !root.taskbarSearchOpen)
+    property bool suppressLatchedHover: false
+    readonly property bool effectiveMouseHovered: !root.suppressLatchedHover && mouseArea.containsMouse
+    readonly property bool buttonHovered: root.effectiveMouseHovered || (root.activeFocus && !root.taskbarSearchOpen && !root.menuActive)
     readonly property bool buttonPressed: mouseArea.containsPress
+    onMenuActiveChanged: {
+        if (menuActive) {
+            suppressLatchedHover = false;
+        } else {
+            if (root.focus)
+                root.focus = false;
+            if (mouseArea.containsMouse)
+                suppressLatchedHover = true;
+        }
+    }
     onTaskbarSearchOpenChanged: {
         if (taskbarSearchOpen && root.focus)
             root.focus = false;
@@ -179,14 +191,32 @@ Item {
         width: root.tileSize
         height: root.tileSize
         radius: TaskbarGeometry.panelTileCornerRadius
-        visible: root.inPanel && width > 0 && height > 0
+        readonly property bool activeVisualState: root.inPanel && width > 0 && height > 0
             && (root.menuActive || root.buttonHovered || root.buttonPressed)
-        color: TaskbarGeometry.tileFillColor(
+        readonly property color targetFillColor: TaskbarGeometry.tileFillColor(
             root.darkPanel, root.menuActive, root.buttonHovered, root.buttonPressed, false)
-        border.width: visible ? 1 : 0
-        border.color: TaskbarGeometry.tileStrokeColor(
+        readonly property color targetStrokeColor: TaskbarGeometry.tileStrokeColor(
             root.darkPanel, root.menuActive, root.buttonHovered, root.buttonPressed, false)
+        property color lastFillColor: "transparent"
+        property color lastStrokeColor: "transparent"
+        onTargetFillColorChanged: if (activeVisualState && targetFillColor.a > 0) lastFillColor = targetFillColor
+        onTargetStrokeColorChanged: if (activeVisualState && targetStrokeColor.a > 0) lastStrokeColor = targetStrokeColor
+        Component.onCompleted: {
+            if (activeVisualState) {
+                if (targetFillColor.a > 0) lastFillColor = targetFillColor;
+                if (targetStrokeColor.a > 0) lastStrokeColor = targetStrokeColor;
+            }
+        }
+        opacity: activeVisualState ? 1 : 0
+        visible: opacity > 0.01
+        color: activeVisualState ? targetFillColor : lastFillColor
+        border.width: opacity > 0.01 ? 1 : 0
+        border.color: activeVisualState ? targetStrokeColor : lastStrokeColor
 
+        Behavior on opacity {
+            enabled: Kirigami.Units.shortDuration > 0
+            NumberAnimation { duration: 83; easing.type: Easing.OutCubic }
+        }
         Behavior on color {
             enabled: Kirigami.Units.shortDuration > 0
             ColorAnimation { duration: 120; easing.type: Easing.OutCubic }
@@ -199,7 +229,7 @@ Item {
         width: root.startIconSize
         height: root.startIconSize
         visible: root.useDefaultLogo
-        hovered: mouseArea.containsMouse
+        hovered: root.effectiveMouseHovered
         pressed: mouseArea.containsPress
         menuOpen: root.menuActive
     }
@@ -229,7 +259,11 @@ Item {
         acceptedButtons: root.inPanel && !(Plasmoid.containment?.corona?.editMode ?? false)
             ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
 
+        onEntered: root.suppressLatchedHover = false
+        onExited: root.suppressLatchedHover = false
+        onPositionChanged: root.suppressLatchedHover = false
         onPressed: mouse => {
+            root.suppressLatchedHover = false;
             if (mouse.button === Qt.RightButton) {
                 suppressQuickLinksToggle = !!(root.dashWindow && root.dashWindow.quickLinksShown);
                 if (suppressQuickLinksToggle)

@@ -54,30 +54,39 @@ ColumnLayout {
     property bool inputBlocked: false
     property int inputRevision: 0
     property bool pointerShiftGuarded: false
-    property point guardedScenePos: Qt.point(-1000, -1000)
+    property rect guardedGlobalRect: Qt.rect(-10000, -10000, 0, 0)
     onInputBlockedChanged: {
         if (inputBlocked) {
             ++inputRevision;
             resetWheelInput();
         }
     }
-    function armPointerShiftGuard(scenePos) {
+    function isGlobalPointGuarded(globalPt) {
+        if (!pointerShiftGuarded || guardedGlobalRect.width <= 0 || guardedGlobalRect.height <= 0)
+            return false;
+        return globalPt.x >= guardedGlobalRect.x
+            && globalPt.x <= guardedGlobalRect.x + guardedGlobalRect.width
+            && globalPt.y >= guardedGlobalRect.y
+            && globalPt.y <= guardedGlobalRect.y + guardedGlobalRect.height;
+    }
+    function armPointerShiftGuard(globalRect) {
         ++inputRevision;
         resetWheelInput();
         pointerShiftGuarded = true;
-        if (scenePos && Number.isFinite(scenePos.x) && Number.isFinite(scenePos.y))
-            guardedScenePos = scenePos;
+        if (globalRect && globalRect.width > 0 && globalRect.height > 0)
+            guardedGlobalRect = globalRect;
     }
     function clearPointerShiftGuard() {
         pointerShiftGuarded = false;
+        guardedGlobalRect = Qt.rect(-10000, -10000, 0, 0);
     }
     HoverHandler {
         id: calendarPointerObserver
         onPointChanged: {
             if (!calendarView.pointerShiftGuarded || calendarView.inputBlocked)
                 return;
-            const pt = calendarView.mapToItem(null, point.position.x, point.position.y);
-            if (Math.hypot(pt.x - calendarView.guardedScenePos.x, pt.y - calendarView.guardedScenePos.y) >= 2)
+            const globalPt = calendarView.mapToGlobal(point.position.x, point.position.y);
+            if (!calendarView.isGlobalPointGuarded(globalPt))
                 calendarView.clearPointerShiftGuard();
         }
     }
@@ -623,6 +632,19 @@ ColumnLayout {
                 // scroll handler process the same wheel event a second time.
                 wheel.accepted = true;
             }
+        }
+
+        // Absorb all pointer and wheel events across the grid while the flyout
+        // window is resizing or repositioning after a Focus / DND state transition.
+        MouseArea {
+            z: 100
+            anchors.fill: parent
+            visible: calendarView.inputBlocked
+            enabled: visible
+            hoverEnabled: true
+            acceptedButtons: Qt.AllButtons
+            onPressed: mouse => { mouse.accepted = true; }
+            onWheel: wheel => { wheel.accepted = true; }
         }
     }
 }

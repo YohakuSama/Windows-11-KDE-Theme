@@ -2503,7 +2503,7 @@ bool WindowsModernCornersEffect::paintWindowImpl(
             const double dx = data.xTranslation();
             const double dy = data.yTranslation();
             const double op = data.opacity();
-            if (std::abs(dx) > 0.001 || std::abs(dy) > 0.001) {
+            if (std::abs(dx) > 0.001 || std::abs(dy) > 0.001 || (w->isDeleted() && op < 0.999)) {
                 const KWin::RectF eg = w->expandedGeometry();
                 const KWin::RectF screenGeo = KWin::effects
                     ? KWin::effects->clientArea(KWin::FullScreenArea, w)
@@ -2963,11 +2963,11 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
         }
     }
 
-    // Algebraic fade compensation for opacity-fading menus/tooltips (fadingpopups): when the
+    // Algebraic fade compensation for opacity-fading popups/flyouts/menus/tooltips: when the
     // client surface's base veil (alpha = v) also fades by op = winOpacity, setting
     // alpha_a = op * (1 - v) / (1 - v * op) makes [AcrylicPreVeil + FadingSurface] equal
-    // op * TargetAcrylic + (1 - op) * Backdrop identically.
-    if (!w->isDock() && (isMenuOrTip || isOsd)
+    // op * TargetAcrylic + (1 - op) * Backdrop identically without lightening dark flyouts.
+    if (!w->isDock()
         && winOpacity < 0.999f && au.baseVeilOpacity > 0.0f && au.baseVeilOpacity < 0.95f) {
         const float denom = 1.0f - au.baseVeilOpacity * winOpacity;
         au.opacity = (denom > 1e-4f)

@@ -28,10 +28,22 @@ MouseArea {
     readonly property bool showQuery: selected && styleMode === 0 && queryText.length > 0
     property bool forceHovered: false
     property bool forcePressed: false
+    property bool suppressLatchedHover: false
     signal triggered()
 
+    onSelectedChanged: {
+        if (!selected) {
+            if (focus)
+                focus = false;
+            if (containsMouse && !forceHovered)
+                suppressLatchedHover = true;
+        } else {
+            suppressLatchedHover = false;
+        }
+    }
+
     readonly property bool showPressed: forcePressed || containsPress
-    readonly property bool showHovered: forceHovered || containsMouse || activeFocus
+    readonly property bool showHovered: forceHovered || (!suppressLatchedHover && containsMouse) || (activeFocus && !selected)
     property bool darkTheme: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.textColor)
                              === Kirigami.ColorUtils.Light
     readonly property real thickness: height
@@ -61,6 +73,10 @@ MouseArea {
 
     hoverEnabled: true
     activeFocusOnTab: true
+    onEntered: suppressLatchedHover = false
+    onPositionChanged: suppressLatchedHover = false
+    onExited: suppressLatchedHover = false
+    onPressed: if (box.focus) box.focus = false
     onClicked: box.triggered()
 
     Keys.onPressed: event => {

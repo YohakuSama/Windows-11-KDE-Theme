@@ -70,6 +70,7 @@ MouseArea {
         }
     }
     onEffectiveScreenGeometryChanged: if (clockDialog && clockDialog.visible) clockDialog.visible = false
+    onWidthChanged: if (clockDialog && clockDialog.visible) clockPopupAnchor.sync()
     // The hidden notification glyph must not reserve layout width.
     readonly property bool showBell: NotificationPresentation.showBell(
         Plasmoid.configuration.showNotificationButton,
@@ -189,6 +190,7 @@ MouseArea {
         visible: false
         hideOnWindowDeactivate: !main.popupCoordinator && !Plasmoid.configuration.pin
         property bool wmKeepOnDeactivate: Plasmoid.configuration.pin
+        property real lastMappedHeight: 0
         function closeCoordinatedPopup() {
             applyNotificationSlide();
             visible = false;
@@ -220,13 +222,16 @@ MouseArea {
         }
         onVisibleChanged: {
             if (visible) {
+                lastMappedHeight = height;
                 applyNotificationSlide();
                 if (clockPopupContent) clockPopupContent.scheduleSplitBlur(true);
                 clockGeometryProbe.restart();
             } else {
+                lastMappedHeight = 0;
                 clockGeometryProbe.stop();
                 clockGeometryProbe.retryCount = 0;
-                if (clockPopupContent) clockPopupContent.scheduleSplitBlur(false);
+                if (clockPopupContent && !main.plasmoidItem.allowSplitAcrylic)
+                    clockPopupContent.scheduleSplitBlur(false);
             }
         }
         onWidthChanged: if (visible) {
@@ -234,6 +239,13 @@ MouseArea {
             clockGeometryProbe.restart();
         }
         onHeightChanged: if (visible) {
+            const prevH = lastMappedHeight;
+            lastMappedHeight = height;
+            clockPopupAnchor.sync();
+            if (prevH > 0 && height < prevH - 1) {
+                clockDialog.visualParent = null;
+                clockDialog.visualParent = clockPopupAnchor;
+            }
             if (clockPopupContent) clockPopupContent.scheduleSplitBlurGeometry();
             clockGeometryProbe.restart();
         }
@@ -263,6 +275,8 @@ MouseArea {
             splitBlurProvider: main.plasmoidItem.splitBlurProvider
             allowSplitAcrylic: main.plasmoidItem.allowSplitAcrylic
             popupGeometryPending: clockGeometryProbe.running
+            popupWindowY: clockDialog.y
+            popupWindowHeight: clockDialog.height
             width: implicitWidth
             height: implicitHeight
             focus: true

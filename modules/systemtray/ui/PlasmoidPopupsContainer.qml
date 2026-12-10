@@ -61,9 +61,14 @@ FocusScope {
     Layout.minimumHeight: Kirigami.Units.gridUnit * 12
 
     readonly property Item activeApplet: trayState.activeApplet
-    readonly property string activeRouteName: flyoutRouter.flyoutNameForApplet(activeApplet)
-    readonly property bool warmNetworkActive: activeApplet !== null && activeRouteName === "network"
-    readonly property bool warmBluetoothActive: activeApplet !== null && activeRouteName === "bluetooth"
+    property Item retainedApplet: null
+    property string retainedRouteName: ""
+    readonly property Item displayedApplet: trayState.expanded ? activeApplet : retainedApplet
+    readonly property string activeRouteName: trayState.expanded
+        ? flyoutRouter.flyoutNameForApplet(activeApplet)
+        : retainedRouteName
+    readonly property bool warmNetworkActive: displayedApplet !== null && activeRouteName === "network"
+    readonly property bool warmBluetoothActive: displayedApplet !== null && activeRouteName === "bluetooth"
 
     // Whether the active applet is one we render a themed flyout for.
     readonly property bool themedActive: activeRouteName !== ""
@@ -71,6 +76,23 @@ FocusScope {
         : warmBluetoothActive ? warmBluetoothPage
         : innerStack.currentItem
     readonly property bool empty: currentItem === null
+
+    function syncRetainedRoute() {
+        if (trayState.expanded) {
+            retainedApplet = activeApplet;
+            retainedRouteName = flyoutRouter.flyoutNameForApplet(activeApplet);
+        } else if (activeApplet !== null) {
+            retainedApplet = activeApplet;
+            retainedRouteName = flyoutRouter.flyoutNameForApplet(activeApplet);
+        }
+    }
+    Connections {
+        target: mainStack.trayState
+        function onExpandedChanged() {
+            if (mainStack.trayState.expanded)
+                mainStack.syncRetainedRoute();
+        }
+    }
 
     /* Heading — only relevant for unknown (non-themed) applets */
     property bool appletHasHeading: false
@@ -122,6 +144,9 @@ FocusScope {
     }
 
     onActiveAppletChanged: {
+        syncRetainedRoute();
+        if (!trayState.expanded && activeApplet === null)
+            return;
         if (activeApplet === null || themedActive)
             mainStack.showActiveApplet();
         else
@@ -230,6 +255,10 @@ FocusScope {
     Connections {
         target: Plasmoid
         function onAppletRemoved(applet) {
+            if (applet === mainStack.retainedApplet) {
+                mainStack.retainedApplet = null;
+                mainStack.retainedRouteName = "";
+            }
             if (applet === mainStack.trayState.activeApplet) {
                 mainStack.trayState.backFromApplet()
                 innerStack.clear(QQC2.StackView.Immediate)

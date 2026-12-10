@@ -46,12 +46,27 @@ Item {
     readonly property real uiScale: Math.max(0.35, Math.min(Plasmoid.configuration.scale / 100,
         availableWidth / (quickHome || quickDetail ? TrayMetrics.quickPanelWidth : TrayMetrics.standardFlyoutWidth),
         availableHeight / TrayMetrics.quickDetailMinimumHeight))
-    readonly property bool quickHome: !trayState.activeApplet && !trayState.overflowMode
+    property bool closingQuickSettingsRoute: false
+    readonly property Item effectiveApplet: container.displayedApplet
+    readonly property bool effectiveQuickRoute: trayState.expanded ? trayState.quickSettingsRoute : closingQuickSettingsRoute
+    Connections {
+        target: popup.trayState
+        function onExpandedChanged() {
+            if (popup.trayState.expanded)
+                popup.closingQuickSettingsRoute = popup.trayState.quickSettingsRoute;
+        }
+        function onQuickSettingsRouteChanged() {
+            if (popup.trayState.expanded)
+                popup.closingQuickSettingsRoute = popup.trayState.quickSettingsRoute;
+        }
+    }
+
+    readonly property bool quickHome: !effectiveApplet && !trayState.overflowMode
     // One rounded settings card for home and all themed detail pages.
     // Never switch between KSVG frame insets and our card when navigating.
-    readonly property bool customCard: !trayState.activeApplet || themedActive
+    readonly property bool customCard: !effectiveApplet || themedActive
     readonly property bool wmNativePopupBackground: !customCard
-    readonly property bool quickDetail: themedActive && (trayState.quickSettingsRoute
+    readonly property bool quickDetail: themedActive && (effectiveQuickRoute
         || (!trayState.overflowMode && ["network", "bluetooth", "volume", "battery", "brightness"]
             .includes(container.activeRouteName)))
     readonly property int frameWidth: customCard ? 0 : Math.round(popupDialog.margins.left + popupDialog.margins.right)
@@ -61,7 +76,7 @@ Item {
     Mpris.Mpris2Model { id: mediaModel }
     readonly property int mediaGap: Math.round(TrayMetrics.mediaCardGap * uiScale)
     readonly property int mediaHeight: Math.round(TrayMetrics.mediaCardHeight * uiScale)
-    readonly property bool separatedMedia: !trayState.activeApplet && !trayState.overflowMode
+    readonly property bool separatedMedia: !effectiveApplet && !trayState.overflowMode
         && mediaCard.hasSession && TrayMetrics.mediaFits(availableHeight,
             actionPanel.minimumHomeHeight, mediaGap, mediaHeight)
     readonly property int settingsBudget: Math.max(1, availableHeight - (separatedMedia ? mediaGap + mediaHeight : 0))
@@ -144,7 +159,7 @@ Item {
     }
 
     readonly property bool themedActive: container.themedActive
-    readonly property bool unknownActive: trayState.activeApplet && !popup.themedActive
+    readonly property bool unknownActive: effectiveApplet && !popup.themedActive
 
     readonly property var flyoutToPlugin: ({
         "network":    "org.kde.plasma.networkmanagement",
@@ -349,7 +364,7 @@ Item {
             id: actionPanelMode
             Layout.fillWidth: true
             Layout.fillHeight: true
-            visible: !popup.trayState.activeApplet
+            visible: !popup.effectiveApplet
             spacing: 0
 
             Components.MediaCard {
@@ -376,7 +391,7 @@ Item {
                 Layout.preferredHeight: popup.quickCardHeight
                 Layout.minimumHeight: popup.quickCardHeight
                 Layout.maximumHeight: popup.quickCardHeight
-                visible: !popup.trayState.activeApplet
+                visible: !popup.effectiveApplet
                 ActionPanel {
                     id: actionPanel
                     anchors.fill: parent
@@ -402,7 +417,7 @@ Item {
             shellAccent: popup.shellAccent
             Layout.fillWidth: true
             Layout.fillHeight: true
-            visible: popup.trayState.activeApplet
+            visible: popup.effectiveApplet !== null
             Layout.topMargin: popup.themedActive || mergeHeadings ? 0 : popup.popupDialog.margins.top
             Layout.minimumWidth: popup.themedActive ? 0 : Kirigami.Units.gridUnit * 12
             Layout.minimumHeight: popup.themedActive ? 0 : Kirigami.Units.gridUnit * 12

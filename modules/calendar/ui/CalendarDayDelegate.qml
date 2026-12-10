@@ -33,11 +33,9 @@ MouseArea {
         // Consume stale gestures during native window repositioning.
         if (calendarController.inputBlocked)
             return;
+        const globalPt = dayDelegate.mapToGlobal(mouse.x, mouse.y);
         if (calendarController.pointerShiftGuarded) {
-            const scenePt = mapToItem(null, mouse.x, mouse.y);
-            const dx = scenePt.x - calendarController.guardedScenePos.x;
-            const dy = scenePt.y - calendarController.guardedScenePos.y;
-            if (Math.hypot(dx, dy) <= 16)
+            if (calendarController.isGlobalPointGuarded(globalPt))
                 return;
             calendarController.clearPointerShiftGuard();
         }
@@ -84,10 +82,13 @@ MouseArea {
     Accessible.onPressAction: if (!calendarController.inputBlocked)
         dayDelegate.calendarController.selectDate(dayData.date)
 
-    onClicked: {
+    onClicked: mouse => {
         // Ignore a release if a panel resize moved this cell under the pointer.
         const origin = mapToGlobal(0, 0);
-        if (!calendarController.inputBlocked && pressedRevision === calendarController.inputRevision
+        const globalPt = dayDelegate.mapToGlobal(mouse.x, mouse.y);
+        if (!calendarController.inputBlocked
+                && pressedRevision === calendarController.inputRevision
+                && !calendarController.isGlobalPointGuarded(globalPt)
                 && pressedDate === dayData.date.getTime()
                 && Math.abs(origin.x - pressedOrigin.x) < 1
                 && Math.abs(origin.y - pressedOrigin.y) < 1)

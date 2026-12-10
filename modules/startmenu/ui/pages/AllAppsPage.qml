@@ -257,7 +257,7 @@ Item {
             anchors.bottom: allAppsListView.bottom
             anchors.right: allAppsListView.right
             anchors.rightMargin: -allAppsPage.scrollbarEdgeOffset
-            visible: allAppsListView.visible && !allAppsPage.inCategory && size < 1
+            visible: allAppsListView.visible && !allAppsPage.inCategory && size < 0.995
             viewportHovered: homeViewportHover.hovered
             scrolling: allAppsListView.moving
             z: 5

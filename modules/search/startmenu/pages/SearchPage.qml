@@ -300,7 +300,7 @@ Item {
             anchors.bottom: resultsView.bottom
             anchors.right: resultsView.right
             anchors.rightMargin: -searchPage.scrollbarEdgeOffset
-            visible: resultsView.visible && size < 1
+            visible: resultsView.visible && size < 0.995
             viewportHovered: searchViewportHover.hovered
             scrolling: resultsView.moving
             z: 5

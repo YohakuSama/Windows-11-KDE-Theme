@@ -28,6 +28,8 @@ FocusScope {
     required property var clockApplet
     property bool calendarExpanded: true
     property bool popupGeometryPending: false
+    property real popupWindowY: 0
+    property real popupWindowHeight: 0
 
     LayoutMirroring.enabled: Application.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
@@ -119,14 +121,20 @@ FocusScope {
     Connections {
         target: expandedRoot.clockApplet
         function onFlyoutOpenChanged() {
-            expandedRoot.scheduleSplitBlur();
+            if (expandedRoot.clockApplet.flyoutOpen || !expandedRoot.allowSplitAcrylic)
+                expandedRoot.scheduleSplitBlur();
             if (expandedRoot.clockApplet.flyoutOpen) {
                 Qt.callLater(() => {
-                    if (expandedRoot.clockApplet.flyoutOpen)
+                    if (expandedRoot.clockApplet.flyoutOpen) {
                         expandedRoot.previousCalendarPanelY = calendarPanel.y;
+                        expandedRoot.previousPopupWindowY = expandedRoot.popupWindowY;
+                        expandedRoot.previousPopupWindowHeight = expandedRoot.popupWindowHeight;
+                    }
                 });
             } else {
                 expandedRoot.previousCalendarPanelY = -1;
+                expandedRoot.previousPopupWindowY = -1;
+                expandedRoot.previousPopupWindowHeight = -1;
                 expandedRoot.focusChangePending = false;
                 focusSettleTimer.stop();
                 calendarView.clearPointerShiftGuard();
@@ -148,13 +156,54 @@ FocusScope {
     readonly property int bodyInset: 10
     readonly property var focusSession: clockApplet.focusSession
     property bool focusChangePending: false
-    property point lastFocusTriggerScenePos: Qt.point(-1000, -1000)
+    property rect lastFocusTriggerGlobalRect: Qt.rect(-10000, -10000, 0, 0)
     property real previousCalendarPanelY: -1
+    property real previousPopupWindowY: -1
+    property real previousPopupWindowHeight: -1
     Timer {
         id: focusSettleTimer
-        interval: 350
+        interval: 450
         repeat: false
         onTriggered: expandedRoot.focusChangePending = false
+    }
+    function captureFocusFooterGlobalRect() {
+        if (!focusRow.Window.window || focusRow.width <= 0 || focusRow.height <= 0)
+            return lastFocusTriggerGlobalRect;
+        const tl = focusRow.mapToGlobal(0, 0);
+        const pad = 16;
+        const cur = Qt.rect(tl.x - pad, tl.y - pad, focusRow.width + 2 * pad, focusRow.height + 2 * pad);
+        if (lastFocusTriggerGlobalRect.width > 0 && lastFocusTriggerGlobalRect.height > 0 && focusChangePending) {
+            const left = Math.min(cur.x, lastFocusTriggerGlobalRect.x);
+            const top = Math.min(cur.y, lastFocusTriggerGlobalRect.y);
+            const right = Math.max(cur.x + cur.width, lastFocusTriggerGlobalRect.x + lastFocusTriggerGlobalRect.width);
+            const bottom = Math.max(cur.y + cur.height, lastFocusTriggerGlobalRect.y + lastFocusTriggerGlobalRect.height);
+            return Qt.rect(left, top, right - left, bottom - top);
+        }
+        return cur;
+    }
+    function notePopupGeometryShift() {
+        if (!clockApplet.flyoutOpen)
+            return;
+        lastFocusTriggerGlobalRect = captureFocusFooterGlobalRect();
+        focusChangePending = true;
+        focusSettleTimer.restart();
+        calendarView.armPointerShiftGuard(lastFocusTriggerGlobalRect);
+    }
+    onPopupWindowYChanged: {
+        if (clockApplet.flyoutOpen && previousPopupWindowY >= 0
+                && Math.abs(popupWindowY - previousPopupWindowY) >= 1) {
+            notePopupGeometryShift();
+        }
+        if (clockApplet.flyoutOpen)
+            previousPopupWindowY = popupWindowY;
+    }
+    onPopupWindowHeightChanged: {
+        if (clockApplet.flyoutOpen && previousPopupWindowHeight > 0
+                && Math.abs(popupWindowHeight - previousPopupWindowHeight) >= 1) {
+            notePopupGeometryShift();
+        }
+        if (clockApplet.flyoutOpen)
+            previousPopupWindowHeight = popupWindowHeight;
     }
     function applyFocusChange(session, stop) {
         try {
@@ -171,11 +220,12 @@ FocusScope {
     function toggleFocusSession() {
         if (focusChangePending || !focusSession)
             return;
-        lastFocusTriggerScenePos = focusButton.mapToItem(null, focusButton.width / 2, focusButton.height / 2);
+        lastFocusTriggerGlobalRect = Qt.rect(-10000, -10000, 0, 0);
+        lastFocusTriggerGlobalRect = captureFocusFooterGlobalRect();
         focusChangePending = true;
         focusSettleTimer.restart();
         calendarView.resetWheelInput();
-        calendarView.armPointerShiftGuard(lastFocusTriggerScenePos);
+        calendarView.armPointerShiftGuard(lastFocusTriggerGlobalRect);
         // The popup may resize when DND changes. Do not do that inside the
         // button release event; leave the countdown with its existing owner.
         Qt.callLater(applyFocusChange, focusSession, focusSession.running);
@@ -303,9 +353,7 @@ FocusScope {
                 if (expandedRoot.clockApplet.flyoutOpen
                         && expandedRoot.previousCalendarPanelY >= 0
                         && Math.abs(y - expandedRoot.previousCalendarPanelY) >= 1) {
-                    expandedRoot.focusChangePending = true;
-                    focusSettleTimer.restart();
-                    calendarView.armPointerShiftGuard(expandedRoot.lastFocusTriggerScenePos);
+                    expandedRoot.notePopupGeometryShift();
                 }
                 expandedRoot.previousCalendarPanelY = y;
             }
@@ -425,7 +473,7 @@ FocusScope {
                         calendarLocale: expandedRoot.calendarLocale
                         regionalLocale: expandedRoot.regionalLocale
                         applet: expandedRoot.clockApplet
-                        focus: expandedRoot.calendarBodyShown
+                        focus: false
                         inputBlocked: expandedRoot.focusChangePending || expandedRoot.popupGeometryPending
                         dayHeightLimit: Math.max(24, Math.min(expandedRoot.targetDayRowHeight, Math.floor(
                             (expandedRoot.calendarBodyBudget - chromeHeight) / 6)))
@@ -527,8 +575,7 @@ FocusScope {
                     FlyoutButton {
                         id: focusButton
                         objectName: "wmFocusButton"
-                        enabled: !expandedRoot.focusChangePending && !expandedRoot.popupGeometryPending
-                            && !!expandedRoot.focusSession
+                        enabled: !!expandedRoot.focusSession
                             && (focusRow.running || expandedRoot.focusSession.canStart)
                         Layout.alignment: Qt.AlignVCenter
                         Layout.minimumWidth: 0

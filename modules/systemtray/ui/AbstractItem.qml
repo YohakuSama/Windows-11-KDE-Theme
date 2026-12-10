@@ -52,6 +52,8 @@ PlasmaCore.ToolTipArea {
         (itemId === "org.kde.plasma.networkmanagement" ||
          itemId === "org.kde.plasma.volume" || itemId === "org.kde.plasma.battery")
     property bool effectivePressed: false
+    property bool suppressLatchedHover: false
+    property bool keyboardFocused: false
 
     HoverHandler {
         enabled: abstractItem.groupedQuickSettings
@@ -99,12 +101,19 @@ PlasmaCore.ToolTipArea {
         // index in a scrollable view also changes the view position.
         // onEntered will change the index while the items are scrolling,
         // making it harder to scroll.
-        onPositionChanged: if (abstractItem.inHiddenLayout) {
-            const view = abstractItem.overflowGridView ?? abstractItem.trayRoot.hiddenLayout;
-            if (view) view.currentIndex = abstractItem.index
+        onEntered: abstractItem.suppressLatchedHover = false
+        onExited: abstractItem.suppressLatchedHover = false
+        onPositionChanged: {
+            abstractItem.suppressLatchedHover = false;
+            if (abstractItem.inHiddenLayout) {
+                const view = abstractItem.overflowGridView ?? abstractItem.trayRoot.hiddenLayout;
+                if (view) view.currentIndex = abstractItem.index
+            }
         }
         onClicked: mouse => { abstractItem.clicked(mouse) }
         onPressed: mouse => {
+            abstractItem.suppressLatchedHover = false;
+            abstractItem.keyboardFocused = false;
             if (abstractItem.groupedQuickSettings) {
                 abstractItem.trayRoot.pressedQuickSetting = abstractItem;
             }
@@ -159,10 +168,22 @@ PlasmaCore.ToolTipArea {
     readonly property bool activePanelApplet: abstractItem.trayState.expanded
         && !!abstractItem.trayState.activeApplet
         && abstractItem.trayState.activeApplet.parent?.container === abstractItem
+    onActivePanelAppletChanged: {
+        keyboardFocused = false;
+        if (activePanelApplet) {
+            suppressLatchedHover = false;
+        } else if (inVisibleLayout && mouseArea.containsMouse) {
+            suppressLatchedHover = true;
+        }
+    }
+    readonly property bool effectiveMouseHovered: (!abstractItem.inVisibleLayout || !abstractItem.suppressLatchedHover)
+        && mouseArea.containsMouse
     readonly property bool showItemHoverTile: abstractItem.inHiddenLayout
         || (abstractItem.inVisibleLayout && !abstractItem.groupedQuickSettings
-            && (abstractItem.activePanelApplet || mouseArea.containsMouse || mouseArea.containsPress || iconContainer.activeFocus))
+            && (abstractItem.activePanelApplet || abstractItem.effectiveMouseHovered
+                || mouseArea.containsPress || abstractItem.effectivePressed || abstractItem.keyboardFocused))
     Rectangle {
+        id: itemHoverTile
         readonly property var panelRect: TrayMetrics.itemHoverRect(
             abstractItem.width, abstractItem.height, abstractItem.trayRoot.panelExtent, abstractItem.trayRoot.vertical)
         readonly property bool overflowKeyboardSelected: abstractItem.inHiddenLayout
@@ -171,22 +192,14 @@ PlasmaCore.ToolTipArea {
         readonly property bool darkItem: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.textColor)
                                          === Kirigami.ColorUtils.Light
         readonly property color inkColor: darkItem ? "#FFFFFF" : "#000000"
-        readonly property bool itemHovered: mouseArea.containsMouse || iconContainer.activeFocus || overflowKeyboardSelected
+        readonly property bool itemHovered: abstractItem.effectiveMouseHovered
+            || (abstractItem.inHiddenLayout ? overflowKeyboardSelected : abstractItem.keyboardFocused)
         readonly property bool itemPressed: mouseArea.containsPress || abstractItem.effectivePressed
-        visible: abstractItem.showItemHoverTile
-        x: abstractItem.inHiddenLayout ? 0 : panelRect.x
-        y: abstractItem.inHiddenLayout ? 0 : panelRect.y
-        width: abstractItem.inHiddenLayout ? abstractItem.width : panelRect.width
-        height: abstractItem.inHiddenLayout ? abstractItem.height : panelRect.height
-        radius: ControlMetrics.controlCornerRadius
-        border.width: abstractItem.inHiddenLayout
-            ? (mouseArea.containsMouse || overflowKeyboardSelected ? 1 : 0)
-            : (abstractItem.activePanelApplet || itemHovered || itemPressed ? 1 : 0)
-        border.color: abstractItem.inHiddenLayout
-            ? Qt.rgba(inkColor.r, inkColor.g, inkColor.b, 0.08)
-            : ControlMetrics.taskbarTileStroke(
-                darkItem, abstractItem.activePanelApplet, itemHovered, itemPressed, false)
-        color: {
+        readonly property bool activeVisualState: abstractItem.inHiddenLayout
+            ? (itemHovered || itemPressed)
+            : (abstractItem.inVisibleLayout && !abstractItem.groupedQuickSettings
+                && (abstractItem.activePanelApplet || itemHovered || itemPressed))
+        readonly property color targetFillColor: {
             if (abstractItem.inHiddenLayout) {
                 if (itemPressed)
                     return Qt.rgba(inkColor.r, inkColor.g, inkColor.b, 0.10);
@@ -197,7 +210,41 @@ PlasmaCore.ToolTipArea {
             return ControlMetrics.taskbarTileFill(
                 darkItem, abstractItem.activePanelApplet, itemHovered, itemPressed, false);
         }
-        Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
+        readonly property color targetStrokeColor: abstractItem.inHiddenLayout
+            ? Qt.rgba(inkColor.r, inkColor.g, inkColor.b, 0.08)
+            : ControlMetrics.taskbarTileStroke(
+                darkItem, abstractItem.activePanelApplet, itemHovered, itemPressed, false)
+        property color lastFillColor: "transparent"
+        property color lastStrokeColor: "transparent"
+        onTargetFillColorChanged: if (activeVisualState && targetFillColor.a > 0) lastFillColor = targetFillColor
+        onTargetStrokeColorChanged: if (activeVisualState && targetStrokeColor.a > 0) lastStrokeColor = targetStrokeColor
+        Component.onCompleted: {
+            if (activeVisualState) {
+                if (targetFillColor.a > 0) lastFillColor = targetFillColor;
+                if (targetStrokeColor.a > 0) lastStrokeColor = targetStrokeColor;
+            }
+        }
+        opacity: activeVisualState ? 1 : 0
+        visible: opacity > 0.01
+        x: abstractItem.inHiddenLayout ? 0 : panelRect.x
+        y: abstractItem.inHiddenLayout ? 0 : panelRect.y
+        width: abstractItem.inHiddenLayout ? abstractItem.width : panelRect.width
+        height: abstractItem.inHiddenLayout ? abstractItem.height : panelRect.height
+        radius: ControlMetrics.controlCornerRadius
+        border.width: opacity > 0.01 ? 1 : 0
+        border.color: activeVisualState ? targetStrokeColor : lastStrokeColor
+        color: activeVisualState ? targetFillColor : lastFillColor
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Kirigami.Units.shortDuration > 0 ? ControlMetrics.microInteractionDuration : 0
+                easing.type: Easing.OutCubic
+            }
+        }
+        Behavior on color {
+            ColorAnimation {
+                duration: Kirigami.Units.shortDuration > 0 ? ControlMetrics.microInteractionDuration : 0
+            }
+        }
         z: -1
     }
 
@@ -231,6 +278,13 @@ PlasmaCore.ToolTipArea {
 
             activeFocusOnTab: !abstractItem.inHiddenLayout
             focus: true // Required in HiddenItemsView so keyboard events can be forwarded to this item
+            onActiveFocusChanged: {
+                if (!activeFocus) {
+                    abstractItem.keyboardFocused = false;
+                } else if (abstractItem.inVisibleLayout && !mouseArea.containsPress && !abstractItem.activePanelApplet) {
+                    abstractItem.keyboardFocused = true;
+                }
+            }
             Accessible.name: abstractItem.text
             Accessible.description: abstractItem.subText
             Accessible.role: Accessible.Button

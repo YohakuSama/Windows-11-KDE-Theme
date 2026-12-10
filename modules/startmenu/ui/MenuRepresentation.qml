@@ -1043,7 +1043,7 @@ Item {
                 Loader {
                     id: searchHome
                     anchors.fill: parent
-                    active: root.visible && root.searching && startSearch.searchText.length === 0
+                    active: root.searching && startSearch.searchText.length === 0
                     visible: active
                     sourceComponent: SearchHome {
                         suggestedModel: Plasmoid.configuration.showSearchSuggestions

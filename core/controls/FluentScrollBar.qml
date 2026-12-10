@@ -22,6 +22,8 @@ QQC2.ScrollBar {
     property bool viewportHovered: false
     property bool scrolling: false
     property bool recentActivity: false
+    property bool activitySyncQueued: false
+    property bool pendingActivityBump: false
     property bool dark: Kirigami.Theme.backgroundColor.hslLightness < 0.5
     readonly property color thumbBrush: Qt.color(dark
         ? (enabled ? "#8BFFFFFF" : "#3FFFFFFF")
@@ -37,23 +39,38 @@ QQC2.ScrollBar {
         idleTimer.restart();
     }
 
-    onViewportHoveredChanged: {
-        if (viewportHovered) {
-            noteActivity();
-        } else if (!railHovered && !pressed && !scrolling) {
-            recentActivity = false;
-            idleTimer.stop();
-        }
-    }
-    onScrollingChanged: if (scrolling) noteActivity()
-    onPositionChanged: if (viewportHovered || scrolling || pressed) noteActivity()
-    onSizeChanged: if (size >= 0.995 && (recentActivity || idleTimer.running)) {
+    // Defer recentActivity mutations out of synchronous QML binding evaluation so
+    // lazy evaluation of viewportHovered/scrolling/size inside indicatorVisible
+    // never re-enters indicatorVisible via recentActivityChanged.
+    function scheduleActivitySync(bump) {
+        if (bump)
+            pendingActivityBump = true;
+        if (activitySyncQueued)
+            return;
+        activitySyncQueued = true;
         Qt.callLater(() => {
+            const doBump = bar.pendingActivityBump;
+            bar.pendingActivityBump = false;
+            bar.activitySyncQueued = false;
             if (bar.size >= 0.995) {
+                bar.recentActivity = false;
+                idleTimer.stop();
+                return;
+            }
+            if (bar.scrolling || bar.pressed || (doBump && bar.viewportHovered)) {
+                bar.noteActivity();
+            } else if (!bar.viewportHovered && !bar.railHovered) {
                 bar.recentActivity = false;
                 idleTimer.stop();
             }
         });
+    }
+
+    onViewportHoveredChanged: scheduleActivitySync(viewportHovered)
+    onScrollingChanged: if (scrolling) scheduleActivitySync(true)
+    onPositionChanged: if (viewportHovered || scrolling || pressed) scheduleActivitySync(true)
+    onSizeChanged: if (size >= 0.995 && (recentActivity || idleTimer.running)) {
+        scheduleActivitySync(false);
     }
 
     Timer {

@@ -398,6 +398,7 @@ ContainmentItem {
             Repeater {
                 model: quickSettingsHighlight.runs
                 delegate: Rectangle {
+                    id: qsGroupTile
                     required property var modelData
                     objectName: "wmQuickSettingsGroupBackground"
                     readonly property var hoverRect: TrayMetrics.groupHoverRect(modelData, root.panelExtent, root.vertical)
@@ -407,14 +408,34 @@ ContainmentItem {
                     height: hoverRect.height
                     radius: ControlMetrics.controlCornerRadius
                     readonly property bool isGroupActive: systemTrayState.quickSettingsSessionOpen
+                    onIsGroupActiveChanged: {
+                        if (!isGroupActive)
+                            root.hoveredQuickSetting = null;
+                    }
                     readonly property bool isGroupHovered: root.hoveredQuickSetting !== null
                     readonly property bool isGroupPressed: root.pressedQuickSetting !== null
-                    color: ControlMetrics.taskbarTileFill(
+                    readonly property bool visibleState: isGroupActive || isGroupHovered || isGroupPressed
+                    property color lastFillColor: ControlMetrics.taskbarTileFill(root.darkPanel, false, true, false, false)
+                    property color lastStrokeColor: ControlMetrics.taskbarTileStroke(root.darkPanel, false, true, false, false)
+                    readonly property color targetFill: ControlMetrics.taskbarTileFill(
                         root.darkPanel, isGroupActive, isGroupHovered, isGroupPressed, false)
-                    border.width: 1
-                    border.color: ControlMetrics.taskbarTileStroke(
+                    readonly property color targetStroke: ControlMetrics.taskbarTileStroke(
                         root.darkPanel, isGroupActive, isGroupHovered, isGroupPressed, false)
-                    Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
+                    onTargetFillChanged: if (visibleState) lastFillColor = targetFill
+                    onTargetStrokeChanged: if (visibleState) lastStrokeColor = targetStroke
+                    Component.onCompleted: {
+                        if (visibleState) {
+                            lastFillColor = targetFill;
+                            lastStrokeColor = targetStroke;
+                        }
+                    }
+                    opacity: visibleState ? 1 : 0
+                    visible: opacity > 0.01
+                    color: visibleState ? targetFill : lastFillColor
+                    border.width: opacity > 0.01 ? 1 : 0
+                    border.color: visibleState ? targetStroke : lastStrokeColor
+                    Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic } }
+                    Behavior on color { enabled: qsGroupTile.visibleState; ColorAnimation { duration: Kirigami.Units.shortDuration } }
                 }
             }
         }
@@ -768,7 +789,8 @@ ContainmentItem {
             onHeightChanged: if (overflowDialog.visible) overflowDialog.applyPanelSlide()
             onVisibleChanged: {
                 if (!overflowDialog.visible) {
-                    overflowContent.applyOverflowBlur(false, false);
+                    if (!overflowContent.allowSplitAcrylic)
+                        overflowContent.applyOverflowBlur(false, false);
                     expandedSync.restart();
                 } else {
                     expandedSync.stop();
@@ -925,6 +947,8 @@ ContainmentItem {
                         return;
                     }
                     expandedSync.stop();
+                    if (!systemTrayState.activeApplet && expandedRepresentation)
+                        expandedRepresentation.resetQuickSettings();
                     if (dialog.coordinatedPopup)
                         Plasmoid.prepareShellPopup("tray", dialog);
                     dialog.applyPanelSlide();
@@ -965,10 +989,8 @@ ContainmentItem {
             onVisibleChanged: {
                 if (!dialog.visible) {
                     geometryProbe.stop();
-                    if (expandedRepresentation) {
-                        expandedRepresentation.resetQuickSettings();
+                    if (expandedRepresentation && !expandedRepresentation.allowSplitAcrylic)
                         expandedRepresentation.scheduleSplitBlur();
-                    }
                     expandedSync.restart();
                 } else {
                     expandedSync.stop();

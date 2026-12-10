@@ -53,11 +53,14 @@ PlasmaCore.ToolTipArea {
     subText: tooltip.trayState.overflowSessionOpen ? i18n("Close popup") : i18n("Show hidden icons")
 
     property bool wasExpanded
+    property bool suppressLatchedHover: false
 
     TapHandler {
         id: arrowTap
         onPressedChanged: {
             if (pressed) {
+                if (tooltip.focus)
+                    tooltip.focus = false;
                 tooltip.wasExpanded = tooltip.trayState.overflowSessionOpen;
             }
         }
@@ -68,25 +71,50 @@ PlasmaCore.ToolTipArea {
     }
 
     Rectangle {
+        id: arrowTile
         readonly property var hoverRect: TrayMetrics.itemHoverRect(
             tooltip.width, tooltip.height, tooltip.panelExtent, tooltip.vertical)
         readonly property bool darkPanel: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.textColor)
             === Kirigami.ColorUtils.Light
         readonly property bool arrowActive: tooltip.trayState.overflowSessionOpen
-        readonly property bool arrowHovered: arrowHover.hovered || tooltip.activeFocus
+        onArrowActiveChanged: {
+            if (!arrowActive) {
+                if (tooltip.focus)
+                    tooltip.focus = false;
+                if (arrowHover.hovered)
+                    tooltip.suppressLatchedHover = true;
+            } else {
+                tooltip.suppressLatchedHover = false;
+            }
+        }
+        readonly property bool arrowHovered: (!tooltip.suppressLatchedHover && arrowHover.hovered)
+            || (tooltip.activeFocus && !arrowActive)
+        readonly property bool visibleState: arrowHovered || arrowTap.pressed || arrowActive
+        property color lastFillColor: ControlMetrics.taskbarTileFill(darkPanel, false, true, false, false)
+        property color lastStrokeColor: ControlMetrics.taskbarTileStroke(darkPanel, false, true, false, false)
+        readonly property color targetFill: ControlMetrics.taskbarTileFill(darkPanel, arrowActive, arrowHovered, arrowTap.pressed, false)
+        readonly property color targetStroke: ControlMetrics.taskbarTileStroke(darkPanel, arrowActive, arrowHovered, arrowTap.pressed, false)
+        onTargetFillChanged: if (visibleState) lastFillColor = targetFill
+        onTargetStrokeChanged: if (visibleState) lastStrokeColor = targetStroke
         x: hoverRect.x
         y: hoverRect.y
         width: hoverRect.width
         height: hoverRect.height
         radius: ControlMetrics.controlCornerRadius
-        visible: arrowHovered || arrowTap.pressed || arrowActive
-        color: ControlMetrics.taskbarTileFill(darkPanel, arrowActive, arrowHovered, arrowTap.pressed, false)
-        border.width: visible ? 1 : 0
-        border.color: ControlMetrics.taskbarTileStroke(darkPanel, arrowActive, arrowHovered, arrowTap.pressed, false)
-        Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
+        opacity: visibleState ? 1 : 0
+        visible: opacity > 0.01
+        color: visibleState ? targetFill : lastFillColor
+        border.width: opacity > 0.01 ? 1 : 0
+        border.color: visibleState ? targetStroke : lastStrokeColor
+        Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic } }
+        Behavior on color { enabled: arrowTile.visibleState; ColorAnimation { duration: Kirigami.Units.shortDuration } }
     }
 
-    HoverHandler { id: arrowHover }
+    HoverHandler {
+        id: arrowHover
+        onPointChanged: tooltip.suppressLatchedHover = false
+        onHoveredChanged: if (!hovered) tooltip.suppressLatchedHover = false
+    }
 
     Kirigami.Icon {
         anchors.centerIn: parent
