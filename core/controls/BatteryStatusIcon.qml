@@ -26,7 +26,8 @@ StatusIconButton {
             percent: statusButton.percentKnown ? statusButton.displayPercent : -1
             charging: statusButton.charging
             pluggedIn: battery.pluggedIn
-            foreground: "#FFFFFF"
+            foreground: statusButton.highContrast && (statusButton.popupOpen || statusButton.hovered || statusButton.down)
+                ? "#000000" : "#FFFFFF"
         }
     }
     text: !percentKnown

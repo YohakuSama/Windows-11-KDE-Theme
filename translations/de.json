@@ -407,5 +407,6 @@
   ", selected": ", ausgewählt",
   "Use region defaults": "Regionsstandards verwenden",
   "@info:tooltip\u0004There is %1 new message.\u0000There are %1 new messages.": "Es gibt %1 neue Nachricht.\u0000Es gibt %1 neue Nachrichten.",
-  "Show all user Places\u0004%1 more Place…\u0000%1 more Places…": "%1 weiterer Ort …\u0000%1 weitere Orte …"
+  "Show all user Places\u0004%1 more Place…\u0000%1 more Places…": "%1 weiterer Ort …\u0000%1 weitere Orte …",
+  "Windows Modern: Show Snap Layouts": "Windows Modern: Andocklayouts anzeigen"
 }

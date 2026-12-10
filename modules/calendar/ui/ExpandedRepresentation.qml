@@ -316,12 +316,12 @@ FocusScope {
             border.color: wmColors.surfaceBorder
 
             Rectangle {
+                visible: expandedRoot.calendarBodyShown
                 anchors.fill: parent
                 anchors.margins: 1
                 anchors.topMargin: expandedRoot.calendarHeaderHeight
-                radius: Math.max(0, calendarPanel.radius - 1)
-                topLeftRadius: 0
-                topRightRadius: 0
+                anchors.bottomMargin: expandedRoot.focusFooterHeight
+                radius: 0
                 color: wmColors.calendarBodyTint
             }
 

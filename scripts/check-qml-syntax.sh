@@ -22,6 +22,8 @@ if [ -n "$cachegen" ]; then
 fi
 count=0
 failed=0
+find_roots=("$ROOT/plasma")
+[ -d "$ROOT/tests" ] && find_roots+=("$ROOT/tests")
 while IFS= read -r -d '' file; do
     count=$((count+1))
     if ! "$tool" --ignore-settings "$file" >/dev/null; then
@@ -31,6 +33,6 @@ while IFS= read -r -d '' file; do
         echo "QML bytecode compiler failed: $file" >&2
         failed=1
     fi
-done < <(find "$ROOT/plasma" "$ROOT/tests" -type f -name '*.qml' -print0)
+done < <(find "${find_roots[@]}" -type f -name '*.qml' -print0)
 echo "Parsed $count QML files"
 [ "$count" -gt 0 ] && [ "$failed" -eq 0 ]

@@ -1244,7 +1244,7 @@ Item {
                                             && sysAppIcon.valid
                                             && sysAppIcon.paintedWidth > 0
                                             && sysAppIcon.paintedHeight > 0
-                                        readonly property string fallbackSvg: toastHost.resolveNativeIcon("settings-symbolic")
+                                        readonly property string fallbackSvg: toastHost.resolveNativeIcon("configure-symbolic")
                                             || toastHost.resolveNativeIcon("notifications-symbolic")
                                         source: useReq ? reqAppIcon.source : (useSys ? "org.kde.systemsettings" : fallbackSvg)
                                         fallback: ""

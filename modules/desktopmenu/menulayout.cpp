@@ -50,12 +50,17 @@ bool namedIcon(const QAction *a, const QString &name)
 }
 QPixmap dimmedMenuPixmap(const QImage &source, qreal dpr)
 {
-    QImage disabled = source;
-    QPainter dimPainter(&disabled);
-    dimPainter.setCompositionMode(QPainter::CompositionMode_DestinationIn);
-    dimPainter.fillRect(disabled.rect(), QColor(0, 0, 0, 96));
-    dimPainter.end();
-    auto pixmap = QPixmap::fromImage(disabled);
+    QImage disabled = source.convertToFormat(QImage::Format_ARGB32);
+    for (int y = 0; y < disabled.height(); ++y) {
+        auto *scan = reinterpret_cast<QRgb *>(disabled.scanLine(y));
+        for (int x = 0; x < disabled.width(); ++x) {
+            const QRgb px = scan[x];
+            const int a = (qAlpha(px) * 96) / 255;
+            const int gray = qGray(qRed(px), qGreen(px), qBlue(px));
+            scan[x] = qRgba(gray, gray, gray, a);
+        }
+    }
+    auto pixmap = QPixmap::fromImage(disabled.convertToFormat(QImage::Format_ARGB32_Premultiplied));
     pixmap.setDevicePixelRatio(dpr);
     return pixmap;
 }
@@ -177,6 +182,18 @@ QString resolveNativeGlyphRoleForIconName(const QString &rawName)
         clean = clean.mid(slash + 1);
     if (clean.isEmpty())
         return {};
+    static const QHash<QString, QString> kSemanticAliases = {
+        {QStringLiteral("utilities-system-monitor"), QStringLiteral("actions/speedometer-symbolic")},
+        {QStringLiteral("org.kde.plasma-systemmonitor"), QStringLiteral("actions/speedometer-symbolic")},
+        {QStringLiteral("plasma-systemmonitor"), QStringLiteral("actions/speedometer-symbolic")},
+        {QStringLiteral("ksysguard"), QStringLiteral("actions/speedometer-symbolic")},
+        {QStringLiteral("system-software-install"), QStringLiteral("actions/applications-all-symbolic")},
+        {QStringLiteral("org.kde.discover"), QStringLiteral("actions/applications-all-symbolic")},
+    };
+    if (const auto sit = kSemanticAliases.constFind(clean); sit != kSemanticAliases.constEnd()) {
+        if (!locateVectorGlyphSvg(sit.value()).isEmpty())
+            return sit.value();
+    }
     static QHash<QString, QString> nameToRole;
     if (const auto it = nameToRole.constFind(clean); it != nameToRole.constEnd())
         return it.value();
@@ -321,15 +338,16 @@ QString visibleShortcutText(const QMenu *menu, const QAction *action, const QStr
     return action->shortcut().toString(QKeySequence::NativeText);
 }
 
-void paintFluentChevron(QPainter *painter, const QRect &rect, bool rtl, const QColor &color, bool dark)
+void paintFluentChevron(QPainter *painter, const QRect &rect, bool rtl, const QColor &color, bool dark, bool enabled)
 {
     const QString role = rtl ? QStringLiteral("actions/go-previous-symbolic")
                              : QStringLiteral("actions/go-next-symbolic");
-    const QIcon glyph = nativeMenuIcon(role, {}, {}, dark, {});
+    const QIcon glyph = nativeMenuIcon(role, {}, {}, dark, {}, true);
     if (!glyph.isNull()) {
         painter->save();
-        painter->setOpacity(painter->opacity() * 0.78);
-        glyph.paint(painter, rect, Qt::AlignCenter, QIcon::Normal);
+        painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
+        painter->setOpacity(painter->opacity() * (enabled ? 0.85 : 0.45));
+        glyph.paint(painter, rect, Qt::AlignCenter, enabled ? QIcon::Normal : QIcon::Disabled);
         painter->restore();
         return;
     }
@@ -427,9 +445,11 @@ public:
             const auto *menu = qobject_cast<const QMenu *>(widget);
             const int leadPad = menuHasLeadingColumn(menu) ? 36 : 12;
             QFont secFont = mi->font;
-            secFont.setPixelSize(qMax(11, QFontMetrics(mi->font).height() - 4));
-            const int secWidth = QFontMetrics(secFont).horizontalAdvance(sectionTitle);
-            return QSize(qMax(202, leadPad + secWidth + 12), 30);
+            secFont.setPixelSize(qMax(11, QFontMetrics(mi->font, widget).height() - 4));
+            const int secWidth = widget
+                ? QFontMetrics(secFont, widget).horizontalAdvance(sectionTitle)
+                : QFontMetrics(secFont).horizontalAdvance(sectionTitle);
+            return QSize(qMax(202, leadPad + secWidth + 18), 30);
         }
 
         const auto *menu = qobject_cast<const QMenu *>(widget);
@@ -451,16 +471,18 @@ public:
         }
         const QString shortcut = visibleShortcutText(menu, matched, tabShortcut);
 
-        const QFontMetrics fm(mi->font);
+        const QFontMetrics fm = widget ? QFontMetrics(mi->font, widget) : QFontMetrics(mi->font);
         const int labelWidth = fm.size(Qt::TextShowMnemonic, label).width();
         int shortcutBlock = 0;
         if (!shortcut.isEmpty()) {
             QFont scFont = mi->font;
             scFont.setPixelSize(qMax(11, fm.height() - 4));
-            shortcutBlock = 24 + QFontMetrics(scFont).horizontalAdvance(shortcut);
+            const QFontMetrics scFm = widget ? QFontMetrics(scFont, widget) : QFontMetrics(scFont);
+            shortcutBlock = 24 + scFm.horizontalAdvance(shortcut);
         }
         const int trailing = (mi->menuItemType == QStyleOptionMenuItem::SubMenu) ? 28 : 12;
-        const int width = qMax(202, leading + labelWidth + shortcutBlock + trailing);
+        // Reserve 6 DIP slack so 150% fractional-DPI FreeType hinting never elides full-width labels.
+        const int width = qMax(202, leading + labelWidth + shortcutBlock + trailing + 6);
         return QSize(width, 32);
     }
 
@@ -599,7 +621,7 @@ public:
         if (isSubMenu) {
             const int chevX = rtl ? (pill.left() + 8) : (pill.right() - 8 - 12 + 1);
             const QRect chevRect(chevX, pill.center().y() - 5, 12, 12);
-            paintFluentChevron(painter, chevRect, rtl, secondaryText, m_dark);
+            paintFluentChevron(painter, chevRect, rtl, secondaryText, m_dark, enabled);
         }
 
         const int leadPad = hasLead ? 36 : 12;

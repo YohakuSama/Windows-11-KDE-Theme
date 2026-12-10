@@ -401,8 +401,13 @@ ColumnLayout {
         FlyoutButton {
             id: dndToggle
             objectName: "wmDndToggleButton"
-            Layout.preferredWidth: textFallback ? Math.min(84, implicitWidth) : ClockMetrics.flyoutButtonExtent
-            Layout.preferredHeight: ClockMetrics.flyoutButtonExtent
+            quiet: true
+            implicitHeight: ClockMetrics.compactActionButtonExtent
+            padding: 4
+            leftPadding: 4
+            rightPadding: 4
+            Layout.preferredWidth: textFallback ? Math.min(84, implicitWidth) : ClockMetrics.compactActionButtonExtent
+            Layout.preferredHeight: ClockMetrics.compactActionButtonExtent
             missingIconText: i18n("DND")
             text: history.effectiveDnd && !history.manualDnd
                 ? i18n("Do not disturb is active due to a rule or application")
@@ -629,11 +634,11 @@ ColumnLayout {
                 void rev;
                 return NotificationPresentation.sourceRow(card.model, history.notificationModel.count);
             }
-            readonly property bool isGroup: !!model.isGroup
-            readonly property bool inGroup: !!model.isInGroup
-            readonly property bool isJob: model.type === NotificationManager.Notifications.JobType
-            readonly property bool runningJob: isJob && model.jobState !== NotificationManager.Notifications.JobStateStopped
-            readonly property var notificationId: model.notificationId
+            readonly property bool isGroup: !!model?.isGroup
+            readonly property bool inGroup: !!model?.isInGroup
+            readonly property bool isJob: model?.type === NotificationManager.Notifications.JobType
+            readonly property bool runningJob: isJob && model?.jobState !== NotificationManager.Notifications.JobStateStopped
+            readonly property var notificationId: model?.notificationId
             readonly property bool canReply: {
                 // Plasma may clear inline reply on actual expiry without
                 // including HasReplyActionRole in the changed roles.
@@ -650,7 +655,7 @@ ColumnLayout {
                 const rev = history.modelRevision;
                 void rev;
                 if (isGroup)
-                    return Number(model.groupChildrenCount) || 0;
+                    return Number(model?.groupChildrenCount) || 0;
                 if (groupRow >= 0)
                     return Number(history.rowData(groupRow, "groupChildrenCount", NotificationManager.Notifications.GroupChildrenCountRole)) || 0;
                 return 0;
@@ -659,7 +664,7 @@ ColumnLayout {
                 const rev = history.modelRevision;
                 void rev;
                 if (isGroup)
-                    return Number(model.expandedGroupChildrenCount) || 1;
+                    return Number(model?.expandedGroupChildrenCount) || 1;
                 if (groupRow >= 0)
                     return Number(history.rowData(groupRow, "expandedGroupChildrenCount", NotificationManager.Notifications.ExpandedGroupChildrenCountRole)) || 1;
                 return 1;
@@ -668,7 +673,7 @@ ColumnLayout {
                 const rev = history.modelRevision;
                 void rev;
                 if (isGroup)
-                    return !!model.isGroupExpanded;
+                    return !!model?.isGroupExpanded;
                 if (groupRow >= 0)
                     return !!history.rowData(groupRow, "isGroupExpanded", NotificationManager.Notifications.IsGroupExpandedRole);
                 return false;
@@ -682,19 +687,19 @@ ColumnLayout {
             readonly property bool senderHighPriority: {
                 const rev = history.modelRevision;
                 void rev;
-                return history.isSenderHighPriority(model.desktopEntry, model.notifyRcName, model.applicationName);
+                return history.isSenderHighPriority(model?.desktopEntry, model?.notifyRcName, model?.applicationName);
             }
-            readonly property bool canSetSenderPriority: !history.isSystemDaemon(model.applicationName, model.applicationIconName)
-                && history.senderPriorityKey(model.desktopEntry, model.notifyRcName, model.applicationName).length > 0
+            readonly property bool canSetSenderPriority: !history.isSystemDaemon(model?.applicationName, model?.applicationIconName)
+                && history.senderPriorityKey(model?.desktopEntry, model?.notifyRcName, model?.applicationName).length > 0
 
-            readonly property string senderDisplayName: history.displaySenderName(model.applicationName, model.applicationIconName)
+            readonly property string senderDisplayName: history.displaySenderName(model?.applicationName, model?.applicationIconName)
             readonly property string distinctIconName: history.distinctNotificationIcon(
-                model.iconName, model.applicationIconName, model.desktopEntry, model.notifyRcName, model.applicationName)
+                model?.iconName, model?.applicationIconName, model?.desktopEntry, model?.notifyRcName, model?.applicationName)
             // Plasma's ImageRole is absent when there is no decoded QImage.
             // Kirigami can paint a transparent placeholder at the requested size
             // even for an empty source, so dimensions alone are not sufficient.
             readonly property bool hasValidImage: !isGroup
-                && model.image !== undefined && model.image !== null && model.image !== ""
+                && model?.image !== undefined && model?.image !== null && model?.image !== ""
                 && imageVisualProbe.valid
                 && imageVisualProbe.paintedWidth > 0
                 && imageVisualProbe.paintedHeight > 0
@@ -728,8 +733,8 @@ ColumnLayout {
                     id: requestedAppIcon
                     width: ClockMetrics.appLogoIconSize
                     height: ClockMetrics.appLogoIconSize
-                    source: !card.inGroup && !history.isSystemDaemon(card.model.applicationName, card.model.applicationIconName)
-                        ? String(card.model.applicationIconName || "") : ""
+                    source: !card.inGroup && !history.isSystemDaemon(card.model?.applicationName, card.model?.applicationIconName)
+                        ? String(card.model?.applicationIconName || "") : ""
                     fallback: ""
                 }
                 Kirigami.Icon {
@@ -743,7 +748,7 @@ ColumnLayout {
                     id: imageVisualProbe
                     width: 48
                     height: 48
-                    source: (!card.isGroup && card.model.image !== undefined && card.model.image !== null)
+                    source: (!card.isGroup && card.model?.image !== undefined && card.model?.image !== null)
                         ? card.model.image : ""
                     fallback: ""
                     roundToIconSize: false
@@ -772,21 +777,21 @@ ColumnLayout {
                         id: card.notificationId,
                         persistentIndex: typeof history.notificationModel.makePersistentModelIndex === "function"
                             ? history.notificationModel.makePersistentModelIndex(idx) : null,
-                        originName: String(card.model.originName || ""),
-                        type: card.model.type,
+                        originName: String(card.model?.originName || ""),
+                        type: card.model?.type,
                         isGroup: card.isGroup,
                         onHeader: !!onHeader,
-                        senderKey: history.senderPriorityKey(card.model.desktopEntry, card.model.notifyRcName, card.model.applicationName),
-                        desktopEntry: card.model.desktopEntry || "",
-                        notifyRcName: card.model.notifyRcName || "",
-                        applicationName: card.model.applicationName || ""
+                        senderKey: history.senderPriorityKey(card.model?.desktopEntry, card.model?.notifyRcName, card.model?.applicationName),
+                        desktopEntry: card.model?.desktopEntry || "",
+                        notifyRcName: card.model?.notifyRcName || "",
+                        applicationName: card.model?.applicationName || ""
                     },
                     senderName: card.senderDisplayName,
-                    desktopEntry: card.model.desktopEntry || "",
-                    notifyRcName: card.model.notifyRcName || "",
+                    desktopEntry: card.model?.desktopEntry || "",
+                    notifyRcName: card.model?.notifyRcName || "",
                     isGroupMenu: !!onHeader,
-                    canDisableSender: !history.isSystemDaemon(card.model.applicationName, card.model.applicationIconName)
-                        && (String(card.model.desktopEntry || "").length > 0 || String(card.model.notifyRcName || "").length > 0),
+                    canDisableSender: !history.isSystemDaemon(card.model?.applicationName, card.model?.applicationIconName)
+                        && (String(card.model?.desktopEntry || "").length > 0 || String(card.model?.notifyRcName || "").length > 0),
                     canToggleExpand: !onHeader && card.bodyExpandable,
                     isExpanded: card.bodyExpanded,
                     canTogglePriority: !!onHeader && card.canSetSenderPriority,
@@ -803,7 +808,7 @@ ColumnLayout {
                     return null;
                 if (!isGroup && (!NotificationPresentation.sameId(
                             notificationModel.data(idx, NotificationManager.Notifications.IdRole), notificationId)
-                        || Number(notificationModel.data(idx, NotificationManager.Notifications.TypeRole)) !== Number(model.type)))
+                        || Number(notificationModel.data(idx, NotificationManager.Notifications.TypeRole)) !== Number(model?.type)))
                     return null;
                 return idx;
             }
@@ -824,8 +829,8 @@ ColumnLayout {
                 if (!idx || !text.trim()
                         || !notificationModel.data(idx, NotificationManager.Notifications.HasReplyActionRole))
                     return;
-                const behavior = model.resident ? NotificationManager.Notifications.None
-                                                : NotificationManager.Notifications.Close;
+                const behavior = model?.resident ? NotificationManager.Notifications.None
+                                                 : NotificationManager.Notifications.Close;
                 replyInput.clear();
                 notificationModel.reply(idx, text, behavior);
             }
@@ -844,7 +849,7 @@ ColumnLayout {
                     if (!names || !Array.from(names).includes(name))
                         return;
                 }
-                const resident = !!model.resident;
+                const resident = !!model?.resident;
                 const behavior = resident ? NotificationManager.Notifications.None
                                           : NotificationManager.Notifications.Close;
                 // Use the window that received the click for Wayland activation.
@@ -883,7 +888,7 @@ ColumnLayout {
 
             DragHandler {
                 id: swipeDrag
-                enabled: !!card.model.closable && !card.runningJob
+                enabled: !!card.model?.closable && !card.runningJob
                 target: null
                 xAxis.enabled: true
                 yAxis.enabled: false
@@ -953,7 +958,7 @@ ColumnLayout {
                                 && systemFallbackAppIcon.valid
                                 && systemFallbackAppIcon.paintedWidth > 0
                                 && systemFallbackAppIcon.paintedHeight > 0
-                            readonly property string nativeFallbackSource: history.resolveNativeIcon("settings-symbolic")
+                            readonly property string nativeFallbackSource: history.resolveNativeIcon("configure-symbolic")
                                 || history.resolveNativeIcon("notifications-symbolic")
                             source: useRequested ? requestedAppIcon.source
                                 : (useSystemThemeIcon ? "org.kde.systemsettings" : nativeFallbackSource)
@@ -994,7 +999,7 @@ ColumnLayout {
                             glyph: "close"
                             glyphSize: 10
                             tooltipText: i18n("Clear all notifications from %1", card.senderDisplayName)
-                            visible: !!card.model.closable
+                            visible: !!card.model?.closable
                             opacity: (groupHover.hovered || activeFocus || groupMoreBtn.activeFocus || (card.menuOpenForThis && history.contextMenuOnHeader)) ? 1.0 : 0.0
                             Behavior on opacity { NumberAnimation { duration: 100 } }
                             onClicked: card.dismissCurrent()
@@ -1040,8 +1045,8 @@ ColumnLayout {
 
                             PlasmaComponents.Label {
                                 text: {
-                                    const updated = card.model.updated;
-                                    const created = card.model.created;
+                                    const updated = card.model?.updated;
+                                    const created = card.model?.created;
                                     const timestamp = updated && !isNaN(updated.getTime()) ? updated : created;
                                     if (!timestamp || isNaN(timestamp.getTime())) return "";
                                     const sameDay = timestamp.toDateString() === history.todayKey;
@@ -1086,7 +1091,7 @@ ColumnLayout {
                                 implicitHeight: 22
                                 glyph: "close"
                                 glyphSize: 10
-                                visible: !!card.model.closable
+                                visible: !!card.model?.closable
                                 tooltipText: i18n("Dismiss notification")
                                 opacity: (cardHover.hovered || (card.menuOpenForThis && !history.contextMenuOnHeader) || activeFocus || moreOptionsBtn.activeFocus) ? 1.0 : 0.0
                                 Behavior on opacity { NumberAnimation { duration: 100 } }
@@ -1100,7 +1105,7 @@ ColumnLayout {
                             spacing: 12
 
                             TapHandler {
-                                enabled: !!card.model.hasDefaultAction && !card.isGroup && !card.isJob
+                                enabled: !!card.model?.hasDefaultAction && !card.isGroup && !card.isJob
                                 acceptedButtons: Qt.LeftButton
                                 onTapped: card.invoke("default")
                             }
@@ -1111,7 +1116,7 @@ ColumnLayout {
                                 Layout.preferredWidth: 48
                                 Layout.preferredHeight: 48
                                 Layout.alignment: Qt.AlignTop
-                                source: card.hasValidImage ? card.model.image
+                                source: card.hasValidImage ? card.model?.image
                                     : (card.hasValidDistinctIcon ? card.distinctIconName : "")
                                 fallback: ""
                                 roundToIconSize: false
@@ -1124,7 +1129,7 @@ ColumnLayout {
                                 PlasmaComponents.Label {
                                     id: summaryLabel
                                     Layout.fillWidth: true
-                                    text: card.model.summary || ""
+                                    text: card.model?.summary || ""
                                     textFormat: Text.PlainText
                                     font.weight: Font.DemiBold
                                     font.pixelSize: 13
@@ -1138,7 +1143,7 @@ ColumnLayout {
                                 PlasmaComponents.Label {
                                     id: bodyLabel
                                     Layout.fillWidth: true
-                                    text: card.model.body || ""
+                                    text: card.model?.body || ""
                                     textFormat: Text.StyledText
                                     onLinkActivated: link => Qt.openUrlExternally(link)
                                     color: history.themePalette.textSecondary
@@ -1202,7 +1207,7 @@ ColumnLayout {
                                 padding: 0
                                 from: 0
                                 to: 100
-                                value: Math.max(0, Math.min(100, Number(card.model.percentage) || 0))
+                                value: Math.max(0, Math.min(100, Number(card.model?.percentage) || 0))
                                 Accessible.name: i18n("Transfer progress")
                                 background: Rectangle {
                                     radius: 2
@@ -1220,7 +1225,7 @@ ColumnLayout {
                                 }
                             }
                             PlasmaComponents.Label {
-                                text: Math.round(Number(card.model.percentage) || 0) + "%"
+                                text: Math.round(Number(card.model?.percentage) || 0) + "%"
                                 color: history.themePalette.textSecondary
                                 font.pixelSize: 12
                             }
@@ -1230,19 +1235,19 @@ ColumnLayout {
                             Layout.fillWidth: true
                             visible: card.runningJob && !card.isGroup
                             FlyoutButton {
-                                visible: !!card.model.suspendable
-                                text: card.model.jobState === NotificationManager.Notifications.JobStateSuspended
+                                visible: !!card.model?.suspendable
+                                text: card.model?.jobState === NotificationManager.Notifications.JobStateSuspended
                                     ? i18n("Resume") : i18n("Pause")
                                 onClicked: {
                                     const idx = history.notificationModel.index(card.sourceRow, 0);
-                                    if (card.model.jobState === NotificationManager.Notifications.JobStateSuspended)
+                                    if (card.model?.jobState === NotificationManager.Notifications.JobStateSuspended)
                                         history.notificationModel.resumeJob(idx);
                                     else
                                         history.notificationModel.suspendJob(idx);
                                 }
                             }
                             FlyoutButton {
-                                visible: !!card.model.killable
+                                visible: !!card.model?.killable
                                 text: i18n("Cancel")
                                 onClicked: history.notificationModel.killJob(history.notificationModel.index(card.sourceRow, 0))
                             }
@@ -1253,14 +1258,14 @@ ColumnLayout {
                             id: actions
                             Layout.fillWidth: true
                             spacing: Kirigami.Units.smallSpacing
-                            readonly property bool showDefault: !!card.model.hasDefaultAction
-                                && !(card.model.actionLabels || []).includes(defaultAction.actionLabel)
-                            readonly property int actionCount: (showDefault ? 1 : 0) + (card.model.actionNames || []).length
+                            readonly property bool showDefault: !!card.model?.hasDefaultAction
+                                && !(card.model?.actionLabels || []).includes(defaultAction.actionLabel)
+                            readonly property int actionCount: (showDefault ? 1 : 0) + (card.model?.actionNames || []).length
                             visible: !card.isGroup && !card.isJob && actionCount > 0
 
                             FlyoutButton {
                                 id: defaultAction
-                                readonly property string actionLabel: card.model.defaultActionLabel || i18n("Open")
+                                readonly property string actionLabel: card.model?.defaultActionLabel || i18n("Open")
                                 text: actionLabel
                                 visible: actions.showDefault
                                 width: actions.actionCount === 1 ? actions.width : Math.min(implicitWidth, actions.width)
@@ -1268,11 +1273,11 @@ ColumnLayout {
                             }
 
                             Repeater {
-                                model: card.model.actionNames || []
+                                model: card.model?.actionNames || []
                                 delegate: FlyoutButton {
                                     required property int index
                                     required property string modelData
-                                    text: (card.model.actionLabels || [])[index] || modelData
+                                    text: (card.model?.actionLabels || [])[index] || modelData
                                     width: actions.actionCount === 1 ? actions.width : Math.min(implicitWidth, actions.width)
                                     onClicked: card.invoke(modelData)
                                 }
@@ -1289,13 +1294,13 @@ ColumnLayout {
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
                                 Layout.minimumHeight: ControlMetrics.menuItemMinimumHeight
-                                placeholderText: card.model.replyPlaceholderText || i18n("Reply")
-                                Accessible.name: card.model.replyActionLabel || i18n("Reply to notification")
+                                placeholderText: card.model?.replyPlaceholderText || i18n("Reply")
+                                Accessible.name: card.model?.replyActionLabel || i18n("Reply to notification")
                                 onAccepted: card.submitReply()
                             }
 
                             FlyoutButton {
-                                text: card.model.replySubmitButtonText || i18n("Send")
+                                text: card.model?.replySubmitButtonText || i18n("Send")
                                 nativeIconName: "document-send-symbolic"
                                 enabled: replyInput.text.trim().length > 0
                                 onClicked: card.submitReply()

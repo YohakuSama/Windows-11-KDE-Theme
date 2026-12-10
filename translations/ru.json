@@ -407,5 +407,6 @@
   ", selected": ", выбрано",
   "Use region defaults": "Использовать региональные настройки по умолчанию",
   "@info:tooltip\u0004There is %1 new message.\u0000There are %1 new messages.": "Новых сообщений: %1\u0000Новых сообщений: %1",
-  "Show all user Places\u0004%1 more Place…\u0000%1 more Places…": "Ещё %1 точка входа…\u0000Ещё точек входа: %1…"
+  "Show all user Places\u0004%1 more Place…\u0000%1 more Places…": "Ещё %1 точка входа…\u0000Ещё точек входа: %1…",
+  "Windows Modern: Show Snap Layouts": "Windows Modern: Показать макеты прикрепления"
 }

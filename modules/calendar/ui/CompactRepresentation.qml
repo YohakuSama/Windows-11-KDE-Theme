@@ -140,6 +140,7 @@ MouseArea {
     Timer {
         id: clockGeometryProbe
         interval: 200
+        property int retryCount: 0
         onTriggered: {
             if (!clockDialog.visible) return;
             const a = main.mapToGlobal(0, 0);
@@ -161,6 +162,16 @@ MouseArea {
             const inBounds = x >= screen.x - 2 && y >= screen.y - 2
                 && x + w <= screen.x + screen.width + 2 && y + h <= screen.y + screen.height + 2;
             const ok = inBounds && axisOverlap && Math.abs(gap - PopupGeometry.popupGap()) <= 3;
+            if (ok) {
+                retryCount = 0;
+            } else if (inBounds && axisOverlap && Math.abs(gap - PopupGeometry.popupGap()) > 3 && retryCount < 2) {
+                retryCount += 1;
+                clockPopupAnchor.sync();
+                clockDialog.visualParent = null;
+                clockDialog.visualParent = clockPopupAnchor;
+                restart();
+                return;
+            }
             console.info("WM_POPUP clock", ok ? "OK" : "POSITION_MISMATCH",
                 x, y, w, h, "anchor", a.x, a.y, main.width, main.height, "gap", gap);
         }
@@ -173,7 +184,7 @@ MouseArea {
         flags: Qt.Dialog
         visualParent: clockPopupAnchor
         location: Plasmoid.location
-        floating: PopupGeometry.popupGap()
+        floating: 0
         backgroundHints: PlasmaCore.Dialog.NoBackground
         visible: false
         hideOnWindowDeactivate: !main.popupCoordinator && !Plasmoid.configuration.pin
@@ -214,6 +225,7 @@ MouseArea {
                 clockGeometryProbe.restart();
             } else {
                 clockGeometryProbe.stop();
+                clockGeometryProbe.retryCount = 0;
                 if (clockPopupContent) clockPopupContent.scheduleSplitBlur(false);
             }
         }
@@ -390,9 +402,10 @@ MouseArea {
     Rectangle {
         readonly property bool darkPanel: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.textColor)
             === Kirigami.ColorUtils.Light
-        // Win+N is a flyout, not a latched selection on the clock tile.
-        readonly property bool clockHovered: main.containsMouse || notificationButton.hovered
-            || (main.activeFocus && !main.plasmoidItem.flyoutOpen)
+        // Win+N is a flyout, not a latched selection on the clock tile; on Wayland
+        // opening the popup can leave containsMouse latched on the panel item.
+        readonly property bool clockHovered: !main.plasmoidItem.flyoutOpen
+            && (main.containsMouse || notificationButton.hovered || main.activeFocus)
         readonly property bool clockPressed: main.containsPress || notificationButton.pressed
         anchors.fill: parent
         anchors.leftMargin: 2

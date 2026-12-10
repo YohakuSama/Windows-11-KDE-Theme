@@ -213,9 +213,8 @@ protected:
                 // Install DesktopMenuStyle before Qt invokes QStyle::polish(menu) or
                 // show_sys() maps the Wayland xdg_popup so Kvantum never attaches its
                 // inset BlurHelper filter or stale margins.
-                const bool wasStyled = menu->property("wmDesktopMenuStyled").toBool();
                 syncMenuAppearance(menu, panelMenu);
-                if (panelMenu && !wasStyled && event->type() == QEvent::ShowToParent) {
+                if (panelMenu && event->type() == QEvent::ShowToParent) {
                     menu->adjustSize();
                 }
                 if (QWindow *win = menu->windowHandle()) {
@@ -228,9 +227,8 @@ protected:
                         || event->type() == QEvent::Expose)
                        && (m_layout.ownsMenu(menu) || panelMenu)) {
                 if (event->type() == QEvent::Show) {
-                    const bool wasStyled = menu->property("wmDesktopMenuStyled").toBool();
                     syncMenuAppearance(menu, panelMenu);
-                    if (panelMenu && !wasStyled) {
+                    if (panelMenu) {
                         menu->adjustSize();
                     }
                 }

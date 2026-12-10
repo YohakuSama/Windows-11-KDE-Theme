@@ -102,7 +102,7 @@ PlasmoidItem {
         PlasmaCore.Action {
             id: taskManagerAction
             text: i18n("Task Manager")
-            icon.name: "utilities-system-monitor"
+            icon.name: "speedometer-symbolic"
             visible: backend.systemMonitorAvailable()
             enabled: visible
             priority: PlasmaCore.Action.HighPriority

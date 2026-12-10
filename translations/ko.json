@@ -434,5 +434,6 @@
   ", selected": ", 선택됨",
   "Use region defaults": "지역 기본값 사용",
   "@info:tooltip\u0004There is %1 new message.\u0000There are %1 new messages.": "새 메시지가 %1개 있습니다.",
-  "Show all user Places\u0004%1 more Place…\u0000%1 more Places…": "위치 %1개 더 보기…"
+  "Show all user Places\u0004%1 more Place…\u0000%1 more Places…": "위치 %1개 더 보기…",
+  "Windows Modern: Show Snap Layouts": "Windows Modern: 스냅 레이아웃 표시"
 }

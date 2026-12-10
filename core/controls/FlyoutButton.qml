@@ -101,11 +101,13 @@ PlasmaComponents.Button {
             ? (!control.enabled ? colors.accentDisabled
                 : control.down ? colors.accentPressed
                 : control.hovered || control.keyboardFocus ? colors.accentHovered : colors.accent)
-            : control.down ? colors.pressed
-            : control.hovered || control.keyboardFocus ? colors.hover
-            : control.quiet ? "transparent" : colors.surface
+            : control.quiet
+            ? (control.down ? colors.subtlePressed
+                : control.hovered || control.keyboardFocus ? colors.subtleHover : "transparent")
+            : (control.down ? colors.buttonPressed
+                : control.hovered || control.keyboardFocus ? colors.buttonHover : colors.buttonSurface)
         border.width: control.quiet && !control.selected && !control.keyboardFocus ? 0 : 1
-        border.color: control.keyboardFocus || (control.selected && control.enabled) ? colors.accent : colors.surfaceBorder
+        border.color: control.keyboardFocus || (control.selected && control.enabled) ? colors.accent : colors.buttonBorder
         opacity: control.enabled ? 1 : 0.55
     }
 }

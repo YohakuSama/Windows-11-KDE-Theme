@@ -16,13 +16,20 @@ QtObject {
     readonly property color background:       isDark ? "#202020" : "#F9F9F9"
     readonly property color surface:          isDark ? "#2C2C2C" : "#FFFFFF"
     readonly property color surfaceBorder:    ColorType.cardBorder(isDark)
+    // WinUI ControlFillColorDefault/Secondary/Tertiary & ControlStrokeColorDefault on Acrylic cards:
+    readonly property color buttonSurface:    isDark ? "#0FFFFFFF" : "#B3FFFFFF"
+    readonly property color buttonHover:      isDark ? "#15FFFFFF" : "#80F9F9F9"
+    readonly property color buttonPressed:    isDark ? "#08FFFFFF" : "#4DF9F9F9"
+    readonly property color buttonBorder:     isDark ? "#12FFFFFF" : "#0F000000"
+    readonly property color subtleHover:      isDark ? "#0FFFFFFF" : "#09000000"
+    readonly property color subtlePressed:    isDark ? "#0AFFFFFF" : "#06000000"
     readonly property color smoke:            ColorType.smokeFill()
     // Dark detached flyout base matches WinUI SolidBackgroundFillColorSecondary (#FF1C1C1C @326554);
     // alpha matches ColorType.cardFill(_, true) so the compositor algebraically un-blends the veil.
     readonly property color detachedPanel: isDark ? "#1C1C1C" : ColorType.cardFill(false, false)
     readonly property color acrylicPanel: ColorType.cardFill(isDark, true)
-    // WinUI LayerOnAcrylicFillColorDefault (#09FFFFFF Dark @326463); keeps calendar header darker than body.
-    readonly property color calendarBodyTint: isDark ? "#09FFFFFF" : "#80FFFFFF"
+    // WinUI LayerOnAcrylicFillColorDefault (#09FFFFFF Dark @326463, #40FFFFFF Light @326463).
+    readonly property color calendarBodyTint: isDark ? "#09FFFFFF" : "#40FFFFFF"
     readonly property color panelTint: isDark ? Qt.rgba(0, 0, 0, 0.10) : Qt.rgba(1, 1, 1, 0.30)
     readonly property color progressTrack: ColorType.trackFill(isDark)
     readonly property color panelBorder: ColorType.divider(isDark)

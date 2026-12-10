@@ -201,7 +201,7 @@ Item {
             enabled: root.trackEnabled
             hoverEnabled: true
             readonly property color valueBrush: ColorType.accentStateBrush(root.dark, root.accent,
-                enabled, hovered, pressed)
+                enabled, false, pressed)
             leftPadding: 0
             rightPadding: 0
             Accessible.name: root.sliderAccessibleName || root.iconSource

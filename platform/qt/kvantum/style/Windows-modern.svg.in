@@ -1806,22 +1806,22 @@
   <path d="m-213 214c-5.52 0-10 4.48-10 10s4.48 10 10 10 10-4.48 10-10-4.48-10-10-10zm-0.01 1a9 9 0 0 1 0.01 0 9 9 0 0 1 9 9 9 9 0 0 1-9 9 9 9 0 0 1-9-9 9 9 0 0 1 8.9902-9z" fill="${text}"/>
  </g>
  <g id="menu-checkbox-checked-normal" transform="translate(233,152)">
-  <rect width="16" height="16" opacity="0"/>
+  <rect x="-2" y="-2" width="20" height="20" opacity="0"/>
   <path d="M2.25 8.24Q2.25 8.045 2.392 7.903Q2.535 7.76 2.729 7.76Q2.924 7.76 3.066 7.903L6.083 10.912L12.934 4.069Q13.076 3.927 13.271 3.927Q13.465 3.927 13.608 4.069Q13.75 4.212 13.75 4.406Q13.75 4.601 13.608 4.743L6.42 11.931Q6.278 12.073 6.083 12.073Q5.889 12.073 5.746 11.931L2.392 8.576Q2.25 8.434 2.25 8.24Z" fill="${text}"/>
  </g>
  <g id="menu-checkbox-tristate-normal" transform="translate(233,168)">
-  <rect width="16" height="16" opacity="0"/>
+  <rect x="-2" y="-2" width="20" height="20" opacity="0"/>
   <rect x="4" y="7.25" width="8" height="1.5" rx=".75" fill="${text}"/>
  </g>
  <g id="menu-checkbox-normal" transform="translate(233,136)">
-  <rect width="16" height="16" opacity="0"/>
+  <rect x="-2" y="-2" width="20" height="20" opacity="0"/>
  </g>
  <g id="menu-radio-checked-normal" transform="translate(249,152)">
-  <rect width="16" height="16" opacity="0"/>
+  <rect x="-2" y="-2" width="20" height="20" opacity="0"/>
   <circle cx="8" cy="8" r="2.75" fill="${text}"/>
  </g>
  <g id="menu-radio-normal" transform="translate(249,136)">
-  <rect width="16" height="16" opacity="0"/>
+  <rect x="-2" y="-2" width="20" height="20" opacity="0"/>
  </g>
  <g id="checkbox-focused" transform="translate(413,-19)">
   <rect x="-243" y="214" width="20" height="20" fill="none" stroke-width="1.9048"/>
@@ -1850,22 +1850,22 @@
   <path d="m-213 254c-5.52 0-10 4.48-10 10s4.48 10 10 10 10-4.48 10-10-4.48-10-10-10zm0 5a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5z" fill="${contrast_ink}" opacity=".15"/>
  </g>
  <g id="menu-checkbox-checked-focused" transform="translate(233,200)">
-  <rect width="16" height="16" opacity="0"/>
+  <rect x="-2" y="-2" width="20" height="20" opacity="0"/>
   <path d="M2.25 8.24Q2.25 8.045 2.392 7.903Q2.535 7.76 2.729 7.76Q2.924 7.76 3.066 7.903L6.083 10.912L12.934 4.069Q13.076 3.927 13.271 3.927Q13.465 3.927 13.608 4.069Q13.75 4.212 13.75 4.406Q13.75 4.601 13.608 4.743L6.42 11.931Q6.278 12.073 6.083 12.073Q5.889 12.073 5.746 11.931L2.392 8.576Q2.25 8.434 2.25 8.24Z" fill="${text}"/>
  </g>
  <g id="menu-checkbox-tristate-focused" transform="translate(233,216)">
-  <rect width="16" height="16" opacity="0"/>
+  <rect x="-2" y="-2" width="20" height="20" opacity="0"/>
   <rect x="4" y="7.25" width="8" height="1.5" rx=".75" fill="${text}"/>
  </g>
  <g id="menu-checkbox-focused" transform="translate(233,184)">
-  <rect width="16" height="16" opacity="0"/>
+  <rect x="-2" y="-2" width="20" height="20" opacity="0"/>
  </g>
  <g id="menu-radio-checked-focused" transform="translate(249,200)">
-  <rect width="16" height="16" opacity="0"/>
+  <rect x="-2" y="-2" width="20" height="20" opacity="0"/>
   <circle cx="8" cy="8" r="2.75" fill="${text}"/>
  </g>
  <g id="menu-radio-focused" transform="translate(249,184)">
-  <rect width="16" height="16" opacity="0"/>
+  <rect x="-2" y="-2" width="20" height="20" opacity="0"/>
  </g>
  <g id="tab-close-focused" fill="${contrast_ink}">
   <rect x="267" y="680" width="20" height="20" rx="2" ry="2" opacity=".1" stroke-width="2"/>

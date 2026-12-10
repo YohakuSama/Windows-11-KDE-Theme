@@ -272,7 +272,7 @@ bool PanelPopupHost::setPopupCardsBlur(QQuickItem *content, const QVariantList &
 
 bool PanelPopupHost::playNotificationSound(const QString &eventId, const QString &appName)
 {
-    const KConfig globals(QStringLiteral("kdeglobals"), KConfig::SimpleConfig);
+    const KConfig globals(QStringLiteral("kdeglobals"), KConfig::CascadeConfig);
     const KConfigGroup sounds = globals.group(QStringLiteral("Sounds"));
     if (!sounds.readEntry(QStringLiteral("Enable"), true)) {
         return false;

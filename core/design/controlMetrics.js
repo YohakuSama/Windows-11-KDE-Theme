@@ -43,7 +43,8 @@ const controlNormalDuration = 250;
 const microInteractionDuration = 90;
 
 // Windows 11 26H2 Build 26300.9974 TaskbarThemeLight.xbf, TaskbarThemeDark.xbf & TaskListButtonResources.xbf:
-// Light ARGB: Primary=#B3FFFFFF, Secondary=#80FFFFFF, Tertiary=#4CFFFFFF, Stroke=#17000000,
+// Light ARGB: Primary=#B3FFFFFF, Secondary=#80FFFFFF, Tertiary=#4CFFFFFF,
+//             GradientStrokeSecondary=#05000000..#0F000000 (~#0A000000 rest/hover, #0F000000 active+hover),
 //             Quinary=#05000000, IconPressedOpacity=0.7.
 // Dark ARGB:  Primary=#15FFFFFF, Secondary=#0FFFFFFF, Tertiary=#0AFFFFFF, Stroke=#20FFFFFF,
 //             Quinary=#0AFFFFFF, IconPressedOpacity=0.8.
@@ -73,6 +74,8 @@ function taskbarTileStroke(dark, active, hovered, pressed, attention) {
         return "#00000000";
     if (pressed && !attention)
         return dark ? "#0AFFFFFF" : "#05000000";
+    if (!dark && !attention)
+        return active && hovered ? "#0F000000" : "#0A000000";
     return dark ? "#20FFFFFF" : "#17000000";
 }
 

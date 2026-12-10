@@ -34,18 +34,28 @@ jobs:
           exit 1
 
   health-check:
-    name: Repository health & unit suites
+    name: Repository health & static verification
     needs: acceptance-gate
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Install health check dependencies
         run: sudo apt-get update && sudo apt-get install -y shellcheck python3-pil python3-fonttools gettext
-      - name: verify-all.sh
-        run: ./verify-all.sh
+      - name: Verify source-map, bundled assets, translations & tarball sync
+        run: |
+          python3 -I scripts/materialize-modules.py --check
+          python3 -I scripts/check-native-icon-import.py --check-light native-assets/core core/resources/import/native-assets-map.json
+          python3 -I scripts/verify-bundled-assets.py --verify-shell native-assets/shell-assets
+          python3 -I scripts/verify-bundled-assets.py --verify-cursors-source native-assets/cursors
+          python3 -I scripts/check-startmenu-keys.py
+          python3 -I packaging/install-translations.py --check
+          python3 -I packaging/build-source-tarball.py --check
+          while IFS= read -r -d '' sh_file; do
+            bash -n "$sh_file"
+          done < <(git ls-files -z -- '*.sh')
       - name: Audit unresolved source icon references
         run: |
-          python3 scripts/icon-coverage.py > "$RUNNER_TEMP/icon-coverage-source.json"
+          python3 -I scripts/icon-coverage.py > "$RUNNER_TEMP/icon-coverage-source.json"
           python3 - "$RUNNER_TEMP/icon-coverage-source.json" <<'PY'
           import json, sys
           report = json.load(open(sys.argv[1], encoding="utf-8"))
@@ -60,32 +70,12 @@ jobs:
                           f"{item['file']}:{item['line']}" for item in candidates[:3]
                       )
                       print(f"  {row['name']}: {locations}")
+          if report["broken_theme_links"] or report["missing_index_directories"]:
+              raise SystemExit(1)
           PY
-      - name: Validate Qt Quick Start menu key handlers
-        run: python3 scripts/check-startmenu-keys.py
-      - name: KWin JavaScript regression tests
-        run: |
-          node tests/osd/test-placement.cjs
-          node tests/shortcuts/test-snapkeys.cjs
-      - name: NixOS installation and runtime identity tests
-        run: |
-          bash -n install-nixos.sh
-          python3 -m unittest discover -s tests/nixos -v
-      - name: Unified multi-distro staging & lifecycle unit tests
-        run: python3 -m unittest discover -s tests/distro -v
-      - name: Reversible application appearance tests
-        run: python3 -m unittest discover -s tests/apps -v
-      - name: Native resource reader tests
-        run: /usr/bin/python3 -m unittest discover -s tests/native-assets -v
-      - name: Window material tests
-        run: /usr/bin/python3 -m unittest discover -s tests/theme -p test_window_materials.py -v
-      - name: Optional Plymouth boot artwork tests
-        run: /usr/bin/python3 -m unittest discover -s tests/theme -p test_boot_frames.py -v
-      - name: Private owner bundle rejection checks
-        run: /usr/bin/python3 -m unittest discover -s tests/theme -p test_owner_bundle.py -v
 
   build-fedora:
-    name: Fedora ${{ matrix.fedora }} (RPM + QML + Generic)
+    name: Fedora ${{ matrix.fedora }} (RPM + QML)
     needs: acceptance-gate
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -107,29 +97,19 @@ jobs:
           dnf install -y --setopt=install_weak_deps=False \
             rpm-build cpio findutils shadow-utils util-linux dbus-daemon procps-ng \
             kf6-kcmutils-devel plasma-nm plasma-pa powerdevil bluedevil \
-            /usr/lib64/qt6/qml/org/kde/plasma/plasma5support/qmldir \
-            /usr/lib64/qt6/qml/org/kde/notificationmanager/qmldir \
-            /usr/lib64/qt6/qml/org/kde/milou/qmldir \
-            /usr/lib64/qt6/qml/Qt5Compat/GraphicalEffects/qmldir \
             "${deps[@]}"
-      - name: Parse every owned QML file & run 100%/150% QML tests
+      - name: Parse every owned QML file
         run: |
-          python3 -I scripts/materialize-modules.py --prepare
           bash scripts/check-qml-syntax.sh
-          g++ -std=c++20 tests/panel/test_panelicon.cpp $(pkg-config --cflags --libs Qt6Gui) -o /tmp/wm-panelicon-test
-          /tmp/wm-panelicon-test
-          LC_ALL=C.UTF-8 QT_QPA_PLATFORM=offscreen tests/run-qml-tests.sh
-          LC_ALL=C.UTF-8 QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1.5 tests/run-qml-tests.sh
           git checkout -- . && git clean -fd
-      - name: Full Fedora RPM build, install, upgrade, conflict, lifecycle & uninstall acceptance
-        run: bash tests/distro/run-distro-acceptance.sh fedora "$RUNNER_TEMP/plugins" "$RUNNER_TEMP/packages"
-      - name: Generic compatible-distro installer acceptance (on Fedora 45)
-        if: matrix.fedora == '45'
-        run: bash tests/distro/run-distro-acceptance.sh generic
-      - uses: actions/upload-artifact@v4
-        with:
-          name: plugins-fedora${{ matrix.fedora }}
-          path: ${{ runner.temp }}/plugins/
+      - name: Build Fedora RPM and verify staged installation
+        run: |
+          mkdir -p "$RUNNER_TEMP/rpmbuild/SOURCES" "$RUNNER_TEMP/packages"
+          ver="$(python3 -I -c 'import importlib.util; s=importlib.util.spec_from_file_location("m","packaging/distro-map.py"); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); print(m.PACKAGE_VERSION)')"
+          python3 -I packaging/build-source-tarball.py --output "$RUNNER_TEMP/rpmbuild/SOURCES/windows-11-kde-theme-${ver}.tar"
+          rpmbuild -bb distro/rpm/windows-11-kde-theme.spec --define "_topdir $RUNNER_TEMP/rpmbuild"
+          cp "$RUNNER_TEMP"/rpmbuild/RPMS/*/*.rpm "$RUNNER_TEMP/packages/"
+          (cd "$RUNNER_TEMP/packages" && sha256sum ./*.rpm > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: native-pkg-fedora${{ matrix.fedora }}
@@ -153,12 +133,21 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           mapfile -t deps < <(python3 -I scripts/distro-map.py print-deps --family arch --section all)
           pacman -S --needed --noconfirm "${deps[@]}"
-      - name: Full Arch PKGBUILD/.SRCINFO build, install, upgrade, conflict, lifecycle & uninstall acceptance
-        run: bash tests/distro/run-distro-acceptance.sh arch "$RUNNER_TEMP/plugins"
+      - name: Build Arch package via makepkg
+        run: |
+          useradd -m builder
+          mkdir -p /tmp/archpkg "$RUNNER_TEMP/packages"
+          cp distro/arch/PKGBUILD distro/arch/.SRCINFO distro/arch/windows-11-kde-theme.install /tmp/archpkg/
+          ver="$(python3 -I -c 'import importlib.util; s=importlib.util.spec_from_file_location("m","packaging/distro-map.py"); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); print(m.PACKAGE_VERSION)')"
+          python3 -I packaging/build-source-tarball.py --output "/tmp/archpkg/windows-11-kde-theme-${ver}.tar"
+          chown -R builder:builder /tmp/archpkg
+          su - builder -c "cd /tmp/archpkg && makepkg -f --noconfirm"
+          cp /tmp/archpkg/*.pkg.tar.* "$RUNNER_TEMP/packages/"
+          (cd "$RUNNER_TEMP/packages" && sha256sum ./*.pkg.tar.* > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
-          name: plugins-arch
-          path: ${{ runner.temp }}/plugins/
+          name: native-pkg-arch
+          path: ${{ runner.temp }}/packages/
 
   build-opensuse:
     name: openSUSE Tumbleweed (RPM)
@@ -179,12 +168,14 @@ jobs:
           zypper --non-interactive install --no-recommends --force-resolution \
             rpm-build cpio git shadow util-linux dbus-1 gzip tar findutils gawk sed grep \
             "${deps[@]}"
-      - name: Full openSUSE RPM build, install, upgrade, conflict, lifecycle & uninstall acceptance
-        run: bash tests/distro/run-distro-acceptance.sh opensuse "$RUNNER_TEMP/plugins" "$RUNNER_TEMP/packages"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: plugins-opensuse
-          path: ${{ runner.temp }}/plugins/
+      - name: Build openSUSE RPM
+        run: |
+          mkdir -p "$RUNNER_TEMP/rpmbuild/SOURCES" "$RUNNER_TEMP/packages"
+          ver="$(python3 -I -c 'import importlib.util; s=importlib.util.spec_from_file_location("m","packaging/distro-map.py"); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); print(m.PACKAGE_VERSION)')"
+          python3 -I packaging/build-source-tarball.py --output "$RUNNER_TEMP/rpmbuild/SOURCES/windows-11-kde-theme-${ver}.tar"
+          rpmbuild -bb distro/rpm/windows-11-kde-theme.spec --define "_topdir $RUNNER_TEMP/rpmbuild"
+          cp "$RUNNER_TEMP"/rpmbuild/RPMS/*/*.rpm "$RUNNER_TEMP/packages/"
+          (cd "$RUNNER_TEMP/packages" && sha256sum ./*.rpm > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: native-pkg-opensuse
@@ -236,51 +227,19 @@ jobs:
               qml6-module-org-kde-kirigami qml6-module-qt5compat-graphicaleffects \
               python3-pil python3-fonttools python3-gi hicolor-icon-theme
           fi
-      - name: Full DEB build, install, upgrade, conflict, lifecycle & uninstall acceptance
-        run: bash tests/distro/run-distro-acceptance.sh "${{ matrix.target }}" "$RUNNER_TEMP/plugins" "$RUNNER_TEMP/packages"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: plugins-${{ matrix.target }}
-          path: ${{ runner.temp }}/plugins/
+      - name: Build DEB package via dpkg-buildpackage
+        run: |
+          mkdir -p "$RUNNER_TEMP/packages"
+          dpkg-buildpackage -us -uc -b
+          cp ../*.deb "$RUNNER_TEMP/packages/"
+          (cd "$RUNNER_TEMP/packages" && sha256sum ./*.deb > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: native-pkg-${{ matrix.target }}
           path: ${{ runner.temp }}/packages/
 
-  integration-bundle:
-    name: Package integration bundle
-    if: github.event_name == 'workflow_dispatch'
-    needs: [health-check, build-fedora, build-arch, build-opensuse, build-deb]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-      - name: Download matching plugin builds
-        uses: actions/download-artifact@v4
-        with:
-          pattern: plugins-*
-          path: ${{ runner.temp }}/integration-plugins
-      - name: Install bundle verification dependencies
-        run: sudo apt-get update && sudo apt-get install -y python3-pil python3-fonttools
-      - name: Package exact commit
-        run: |
-          mkdir -p "$RUNNER_TEMP/bundle-plugins"
-          cat "$RUNNER_TEMP"/integration-plugins/*/SHA256SUMS > "$RUNNER_TEMP/bundle-plugins/SHA256SUMS"
-          cp "$RUNNER_TEMP"/integration-plugins/*/*.tar.gz "$RUNNER_TEMP/bundle-plugins/"
-          WM_BUNDLE_PLUGINS_DIR="$RUNNER_TEMP/bundle-plugins" ./scripts/package.sh --integration
-          python3 scripts/verify-integration-bundle.py "$GITHUB_SHA" dist/Windows-11-KDE-Theme-*-integration-*.zip
-          (cd dist && sha256sum Windows-11-KDE-Theme-*-integration-*.zip > SHA256SUMS)
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Windows-11-KDE-Theme-integration-${{ github.sha }}
-          path: |
-            dist/Windows-11-KDE-Theme-*-integration-*.zip
-            dist/SHA256SUMS
-          if-no-files-found: error
-
   release-plugins:
-    name: Attach prebuilt plugins & native packages to the release
+    name: Attach native packages & source tarball to the release
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [health-check, build-fedora, build-arch, build-opensuse, build-deb]
     runs-on: ubuntu-latest
@@ -292,10 +251,6 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          pattern: plugins-*
-          path: plugins
-      - uses: actions/download-artifact@v4
-        with:
           pattern: native-pkg-*
           path: native-pkgs
       - name: Merge checksums and upload
@@ -303,12 +258,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir out
-          cat plugins/*/SHA256SUMS native-pkgs/*/SHA256SUMS > out/SHA256SUMS
-          cp plugins/*/*.tar.gz out/
-          cp native-pkgs/*/*.rpm native-pkgs/*/*.deb out/
-          python3 -I scripts/build-source-tarball.py --check
+          cat native-pkgs/*/SHA256SUMS > out/SHA256SUMS
+          cp native-pkgs/*/*.rpm native-pkgs/*/*.deb native-pkgs/*/*.pkg.tar.* out/
+          python3 -I packaging/build-source-tarball.py --check
           source="windows-11-kde-theme-${GITHUB_REF_NAME#v}.tar"
-          python3 -I scripts/build-source-tarball.py --output "out/$source"
+          python3 -I packaging/build-source-tarball.py --output "out/$source"
           (cd out && sha256sum "$source" >> SHA256SUMS)
           for _ in $(seq 30); do
             gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1 && break

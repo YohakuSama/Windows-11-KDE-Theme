@@ -32,7 +32,7 @@ Item {
     readonly property string fillSource: fillCode ? shellSource(fillCode) : ""
     readonly property bool modernAvailable: known && outlineSource.length > 0 && (!fillCode || fillSource.length > 0)
     readonly property bool darkSurface: Kirigami.ColorUtils.brightnessForColor(foreground) === Kirigami.ColorUtils.Light
-    readonly property color fillColor: charging || pluggedIn ? (darkSurface ? "#9fd89f" : "#107c10")
+    readonly property color fillColor: charging ? (darkSurface ? "#9fd89f" : "#107c10")
         : percent <= 10 ? (darkSurface ? "#d92c2c" : "#c50f1f")
         : saver ? "#eaa300" : foreground
 

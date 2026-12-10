@@ -407,5 +407,6 @@
   ", selected": ", seleccionado",
   "Use region defaults": "Usar valores predeterminados de la región",
   "@info:tooltip\u0004There is %1 new message.\u0000There are %1 new messages.": "Hay %1 mensaje nuevo.\u0000Hay %1 mensajes nuevos.",
-  "Show all user Places\u0004%1 more Place…\u0000%1 more Places…": "%1 lugar más…\u0000%1 lugares más…"
+  "Show all user Places\u0004%1 more Place…\u0000%1 more Places…": "%1 lugar más…\u0000%1 lugares más…",
+  "Windows Modern: Show Snap Layouts": "Windows Modern: Mostrar diseños de acoplamiento"
 }
