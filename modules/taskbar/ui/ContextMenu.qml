@@ -410,7 +410,6 @@ PlasmaExtras.Menu {
         enabled: visible
 
         text: i18nc("action:inmenu", "Show in &Activities")
-        icon: menu.backend.nativeMenuIcon("actions/activities-symbolic")
 
         readonly property Connections activityInfoConnections: Connections {
             target: activityInfo

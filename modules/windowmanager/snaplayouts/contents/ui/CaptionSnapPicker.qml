@@ -176,7 +176,9 @@ PlasmaCore.Window {
                             ColorAnimation { duration: Kirigami.Units.shortDuration > 0 ? 90 : 0 }
                         }
                         Accessible.role: Accessible.Button
-                        Accessible.name: qsTr("Layout %1, position %2").arg(diagram.index + 1).arg(index + 1)
+                        Accessible.name: (typeof i18nd === "function"
+                            ? i18nd("plasma_applet_org.kde.windowsmodern.startmenu", "Layout %1, position %2", diagram.index + 1, index + 1)
+                            : qsTr("Layout %1, position %2").arg(diagram.index + 1).arg(index + 1))
                         Accessible.onPressAction: if (enabled) picker.cellChosen(diagram.index, index)
 
                         MouseArea {

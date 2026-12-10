@@ -273,22 +273,15 @@ Item {
                             objectName: "wmStartActionGlyph"
                             anchors.fill: parent
                             visible: nativeSource.length > 0
-                            // Prefer semantic Fluent glyphs; fall back to a generic
-                            // Fluent document glyph when a recent-file entry carries no MIME icon,
-                            // and fall back to semantic action glyphs so unknown custom action strings
-                            // never produce blank slots or raw KDE Breeze icons.
                             roleName: parent.recentDocumentRow
                                 ? (!row.modelData.icon ? "document-open-symbolic" : "")
                                 : parent.resolvedRole
-                            fallbackRoleName: parent.recentDocumentRow || parent.sectionTitleRow
-                                || !!row.modelData.checkable || !contextMenu.selectable(row.index)
-                                ? ""
-                                : Tools.jumpListFallbackIconRole(row.modelData.text, row.modelData.actionId || "")
+                            fallbackRoleName: ""
                         }
                         Kirigami.Icon {
                             objectName: "wmStartRecentDocumentIcon"
                             anchors.fill: parent
-                            visible: parent.recentDocumentRow && !!row.modelData.icon
+                            visible: (parent.recentDocumentRow || !actionGlyph.visible) && !!row.modelData.icon
                             source: visible ? row.modelData.icon : ""
                             fallback: parent.recentDocumentRow ? "application-octet-stream" : ""
                             isMask: false

@@ -75,9 +75,15 @@ function findAppByUrls(entries, urls) {
 }
 
 // Application identity, not a translated name or a generic icon role,
-// controls the two explicit Windows app replacements: Store and Task Manager.
+// controls the six verified Windows app replacements shared with Taskbar.
 const windowsApplicationIcons = Object.freeze({
+    "org.kde.dolphin": "org.kde.dolphin",
+    "org.kde.systemsettings": "org.kde.systemsettings",
+    "systemsettings": "org.kde.systemsettings",
+    "kdesystemsettings": "org.kde.systemsettings",
+    "org.kde.konsole": "org.kde.konsole",
     "org.kde.discover": "org.kde.discover",
+    "org.kde.gwenview": "org.kde.gwenview",
     "org.kde.plasma-systemmonitor": "org.kde.plasma-systemmonitor"
 });
 
@@ -85,11 +91,6 @@ const windowsApplicationIcons = Object.freeze({
 // a QIcon whose name is empty or has already been resolved by our global
 // theme. Recover these apps' own artwork instead of showing shell glyphs.
 const nativeApplicationIcons = Object.freeze({
-    "org.kde.dolphin": "org.kde.dolphin",
-    "org.kde.systemsettings": "preferences-system",
-    "systemsettings": "preferences-system",
-    "org.kde.konsole": "utilities-terminal",
-    "org.kde.gwenview": "gwenview",
     "org.kde.drkonqi.coredump.gui": "tools-report-bug",
     "org.kde.plasma.emojier": "preferences-desktop-emoticons",
     "org.kde.kinfocenter": "hwinfo",
@@ -615,7 +616,7 @@ const _actionIdRoles = Object.freeze({
     "_kicker_forgetRecentDocuments": "wm-clear-recent-symbolic",
     "forget": "wm-forget-item-symbolic",
     "forgetAll": "edit-clear-history-symbolic",
-    "_kicker_fileItem_openWith": "system-run-symbolic",
+    "_kicker_fileItem_openWith": "wm-open-with-symbolic",
     "_milou_open": "document-open-symbolic",
     "openNewWindow": "window-new-symbolic",
     "new-window": "window-new-symbolic",
@@ -686,11 +687,8 @@ function actionIconRole(action) {
         || (typeof action.icon === "string"
             ? action.icon
             : (typeof action.iconName === "string" ? action.iconName : ""));
-    if (!rawIcon) {
-        if (actionId || (Array.isArray(action.subActions) && action.subActions.length > 0))
-            return jumpListFallbackIconRole(action.text, actionId);
+    if (!rawIcon)
         return "";
-    }
     const clean = rawIcon.trim().replace(/\.svg$/i, "").replace(/^.*\//, "");
     return normalizeShellMenuIconRole(clean, action.text, "");
 }

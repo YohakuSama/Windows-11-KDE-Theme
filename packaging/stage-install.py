@@ -641,12 +641,6 @@ def cmd_stage(args: argparse.Namespace) -> int:
     for font_file in sorted(fonts_dst.glob("*.ttf")):
         (wm_native_fonts / font_file.name).symlink_to(f"../../../fonts/windows-modern-26h2/{font_file.name}")
 
-    # The version-checked native Konsole icon repair needs the upstream XML
-    # references, not the legacy themed toolbar layouts.
-    for name in ("stock-26.08-konsoleui.rc", "stock-26.08-sessionui.rc"):
-        _stage_file(mat_root / "config/kxmlgui5/konsole" / name,
-                    wm_share / "config/kxmlgui5/konsole" / name, 0o644)
-
     for rel_script in RUNTIME_SCRIPTS:
         src_script = mat_root / "scripts" / rel_script
         if not src_script.exists():
@@ -773,6 +767,8 @@ def cmd_verify(args: argparse.Namespace) -> int:
 
     for flavor in ("dark", "light"):
         req_file(share / f"plasma/desktoptheme/Windows-modern-{flavor}/metadata.desktop", f"desktoptheme {flavor}")
+        req_file(share / f"plasma/desktoptheme/Windows-modern-{flavor}/metadata.json", f"desktoptheme {flavor} metadata.json")
+        req_file(share / f"plasma/desktoptheme/Windows-modern-{flavor}/plasmarc", f"desktoptheme {flavor} plasmarc")
         req_file(share / f"aurorae/themes/windows-modern-{flavor}-aurorae/decoration.svg", f"aurorae {flavor}")
 
     for cs in ("WindowsModernDark.colors", "WindowsModernLight.colors"):

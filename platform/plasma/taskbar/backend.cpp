@@ -571,54 +571,6 @@ QIcon Backend::resolveJumpListMenuIcon(const QString &iconName,
         return {};
     };
 
-    auto jumpListFallbackStem = [](const QString &text, const QString &key) -> QString {
-        QString label = text;
-        label.remove(QLatin1Char('&'));
-        const QString combined = (key + QLatin1Char(' ') + label).trimmed().toLower();
-        if (combined.isEmpty()) {
-            return QStringLiteral("window-new-symbolic");
-        }
-        static const QRegularExpression reRecord(QStringLiteral("(record|screencast|录制|录像)"));
-        static const QRegularExpression reRegion(QStringLiteral("(rectangular|region|矩形|区域)"));
-        static const QRegularExpression reWindow(QStringLiteral("(window|窗口)"));
-        if (reRecord.match(combined).hasMatch()) {
-            if (reRegion.match(combined).hasMatch())
-                return QStringLiteral("media-record-symbolic");
-            if (reWindow.match(combined).hasMatch())
-                return QStringLiteral("preferences-desktop-animations-symbolic");
-            return QStringLiteral("camera-video-symbolic");
-        }
-        struct CompiledRule {
-            QRegularExpression re;
-            QString role;
-        };
-        static const QVector<CompiledRule> kRules = {
-            {QRegularExpression(QStringLiteral("(private|incognito|inprivate|隐私|隐身|无痕|プライベート|시크릿|priv[éea]|приват)")), QStringLiteral("wm-inprivate-symbolic")},
-            {QRegularExpression(QStringLiteral("(\\bcommunity\\b|社区|社群|论坛)")), QStringLiteral("preferences-desktop-feedback-symbolic")},
-            {QRegularExpression(QStringLiteral("(\\bfriends?\\b|好友|朋友)")), QStringLiteral("preferences-system-users-symbolic")},
-            {QRegularExpression(QStringLiteral("(profile|account|配置文件|配置方案|个人资料|账户|账号|プロファイル|프로필)")), QStringLiteral("user-identity-symbolic")},
-            {QRegularExpression(QStringLiteral("(rectangular|region|crop|矩形|区域)")), QStringLiteral("transform-crop-symbolic")},
-            {QRegularExpression(QStringLiteral("(cursor|pointer|光标|指针)")), QStringLiteral("preferences-desktop-cursors-symbolic")},
-            {QRegularExpression(QStringLiteral("(active\\s*window|windowshot|活动窗口|当前窗口)")), QStringLiteral("window-symbolic")},
-            {QRegularExpression(QStringLiteral("(entire\\s*desktop|whole\\s*desktop|fullscreenscreenshot|整个桌面|全桌面)")), QStringLiteral("view-fullscreen-symbolic")},
-            {QRegularExpression(QStringLiteral("(fullscreen|full\\s*screen|current\\s*monitor|big\\s*picture|当前显示器|大屏幕|全屏)")), QStringLiteral("video-display-symbolic")},
-            {QRegularExpression(QStringLiteral("(screenshot|capture|截图|捕获|拍照)")), QStringLiteral("camera-photo-symbolic")},
-            {QRegularExpression(QStringLiteral("(\\bstore\\b|\\bshop\\b|商店|商城)")), QStringLiteral("applications-all-symbolic")},
-            {QRegularExpression(QStringLiteral("(\\blibrary\\b|游戏库|^库$|\\s库$)")), QStringLiteral("preferences-desktop-gaming-symbolic")},
-            {QRegularExpression(QStringLiteral("(\\bservers?\\b|服务器)")), QStringLiteral("network-wired-symbolic")},
-            {QRegularExpression(QStringLiteral("(\\bnews\\b|新闻|资讯)")), QStringLiteral("view-list-details-symbolic")},
-            {QRegularExpression(QStringLiteral("(\\btab\\b|new\\s*tab|标签页|分页|タブ|탭)")), QStringLiteral("tab-new-symbolic")},
-            {QRegularExpression(QStringLiteral("(setting|preferenc|configure|设置|首选项)")), QStringLiteral("configure-symbolic")},
-            {QRegularExpression(QStringLiteral("(update|更新)")), QStringLiteral("update-low-symbolic")},
-        };
-        for (const auto &rule : kRules) {
-            if (rule.re.match(combined).hasMatch()) {
-                return rule.role;
-            }
-        }
-        return QStringLiteral("window-new-symbolic");
-    };
-
     static const QHash<QString, QString> kKcmOverrides = {
         {QStringLiteral("kcm_plasmakeyboard"), QStringLiteral("input-keyboard-virtual-symbolic")},
         {QStringLiteral("kcm_virtualkeyboard"), QStringLiteral("input-keyboard-virtual-symbolic")},
@@ -709,6 +661,10 @@ QIcon Backend::resolveJumpListMenuIcon(const QString &iconName,
         {QStringLiteral("org.fcitx.fcitx5"), QStringLiteral("input-keyboard-symbolic")},
     };
 
+    if (clean.isEmpty()) {
+        return {};
+    }
+
     QString mapped = clean;
     if (clean == QLatin1String("input-keyboard") && reVirtualKb.match(lowerLabel).hasMatch()) {
         mapped = QStringLiteral("input-keyboard-virtual-symbolic");
@@ -723,7 +679,7 @@ QIcon Backend::resolveJumpListMenuIcon(const QString &iconName,
             return direct;
         }
     }
-    return tryBareOrContextualRole(jumpListFallbackStem(actionText, storageId));
+    return QIcon::fromTheme(clean);
 }
 
 QVariantList Backend::jumpListActions(const QUrl &launcherUrl, QObject *parent)
@@ -882,10 +838,9 @@ QVariantList Backend::placesActions(const QUrl &launcherUrl, bool showAllPlaces,
             previousGroup = groupName;
         }
 
-        // Put all subsequent categories into a submenu.
+        // Put all subsequent categories into a submenu without forcing a synthetic icon.
         if (previousGroup != groupName) {
             QAction *subMenuAction = new QAction(groupName, parent);
-            subMenuAction->setIcon(nativeMenuIcon(QStringLiteral("actions/folder-symbolic")).value<QIcon>());
             subMenu = new QMenu();
             // Breeze and Oxygen have rounded corners on menus. They set this attribute in polish()
             // but at that time the underlying surface has already been created where setting this

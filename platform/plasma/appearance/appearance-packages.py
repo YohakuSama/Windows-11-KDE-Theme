@@ -409,6 +409,45 @@ def desktoptheme(root, destination, mode):
                                       b"Windows 11 26H2 Light desktop theme")
                              .replace(b"intensity=1.0\nsaturation=1.05",
                                       b"intensity=1.0\nsaturation=1.02"))
+        metadata_json = target / "metadata.json"
+        if metadata_json.is_file():
+            meta_obj = json.loads(metadata_json.read_text(encoding="utf-8"))
+            kp = meta_obj.get("KPlugin", {})
+            kp["Id"] = "Windows-modern-light"
+            light_names = {
+                "Name": "Windows 11 Light",
+                "Name[de]": "Windows 11 Hell",
+                "Name[es]": "Windows 11 Claro",
+                "Name[fr]": "Windows 11 Clair",
+                "Name[it]": "Windows 11 Chiaro",
+                "Name[ja]": "Windows 11 ライト",
+                "Name[ko]": "Windows 11 라이트",
+                "Name[pt_BR]": "Windows 11 Claro",
+                "Name[ru]": "Windows 11 Светлая",
+                "Name[zh_CN]": "Windows 11 浅色",
+                "Name[zh_TW]": "Windows 11 淺色",
+                "Description": "Windows 11 26H2 Light desktop theme for KDE Plasma 6.",
+                "Description[de]": "Windows 11 26H2 Helles Desktop-Design für KDE Plasma 6.",
+                "Description[es]": "Tema de escritorio claro Windows 11 26H2 para KDE Plasma 6.",
+                "Description[fr]": "Thème de bureau clair Windows 11 26H2 pour KDE Plasma 6.",
+                "Description[it]": "Tema desktop chiaro Windows 11 26H2 per KDE Plasma 6.",
+                "Description[ja]": "KDE Plasma 6 向け Windows 11 26H2 ライト デスクトップ テーマ。",
+                "Description[ko]": "KDE Plasma 6용 Windows 11 26H2 라이트 바탕 화면 테마입니다.",
+                "Description[pt_BR]": "Tema da área de trabalho claro do Windows 11 26H2 para KDE Plasma 6.",
+                "Description[ru]": "Светлая тема рабочего стола Windows 11 26H2 для KDE Plasma 6.",
+                "Description[zh_CN]": "适用于 KDE Plasma 6 的 Windows 11 26H2 浅色桌面主题。",
+                "Description[zh_TW]": "適用於 KDE Plasma 6 的 Windows 11 26H2 淺色桌面主題。",
+            }
+            kp.update(light_names)
+            metadata_json.write_text(json.dumps(meta_obj, indent=4, ensure_ascii=False) + "\n", encoding="utf-8")
+        plasmarc = target / "plasmarc"
+        if plasmarc.is_file():
+            plasmarc.write_bytes(
+                plasmarc.read_bytes().replace(
+                    b"intensity=1.0\nsaturation=1.05",
+                    b"intensity=1.0\nsaturation=1.02",
+                )
+            )
         generators = root / "scripts/theme"
         # Use the existing material generators, including their validation
         # of the frame IDs and masks. Do not duplicate their geometry.

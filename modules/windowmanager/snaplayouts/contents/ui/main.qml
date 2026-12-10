@@ -435,16 +435,10 @@ Item {
     }
 
     ShortcutHandler {
-        name: "Windows Modern: Show Konsole Snap Layouts"
-        text: qsTr("Windows Modern: Show Konsole Snap Layouts")
-        // No default global shortcut, and no effect without a live one-shot
-        // request from the active Konsole window.
-        onActivated: root.requestCaptionPicker()
-    }
-
-    ShortcutHandler {
         name: "Windows Modern: Show Snap Layouts"
-        text: qsTr("Windows Modern: Show Snap Layouts")
+        text: typeof i18nd === "function"
+            ? i18nd("plasma_applet_org.kde.windowsmodern.startmenu", "Windows Modern: Show Snap Layouts")
+            : qsTr("Windows Modern: Show Snap Layouts")
         onActivated: root.showKeyboardPicker()
     }
 

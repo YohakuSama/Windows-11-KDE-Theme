@@ -1,0 +1,38 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Yohaku"
+            }
+        ],
+        "Category": "Plasma 6 Themes",
+        "Description": "Windows 11 26H2 Dark desktop theme for KDE Plasma 6.",
+        "Description[de]": "Windows 11 26H2 Dunkles Desktop-Design für KDE Plasma 6.",
+        "Description[es]": "Tema de escritorio oscuro Windows 11 26H2 para KDE Plasma 6.",
+        "Description[fr]": "Thème de bureau sombre Windows 11 26H2 pour KDE Plasma 6.",
+        "Description[it]": "Tema desktop scuro Windows 11 26H2 per KDE Plasma 6.",
+        "Description[ja]": "KDE Plasma 6 向け Windows 11 26H2 ダーク デスクトップ テーマ。",
+        "Description[ko]": "KDE Plasma 6용 Windows 11 26H2 다크 바탕 화면 테마입니다.",
+        "Description[pt_BR]": "Tema da área de trabalho escuro do Windows 11 26H2 para KDE Plasma 6.",
+        "Description[ru]": "Тёмная тема рабочего стола Windows 11 26H2 для KDE Plasma 6.",
+        "Description[zh_CN]": "适用于 KDE Plasma 6 的 Windows 11 26H2 深色桌面主题。",
+        "Description[zh_TW]": "適用於 KDE Plasma 6 的 Windows 11 26H2 深色桌面主題。",
+        "EnabledByDefault": true,
+        "Id": "Windows-modern-dark",
+        "License": "GPL-3.0-only",
+        "Name": "Windows 11 Dark",
+        "Name[de]": "Windows 11 Dunkel",
+        "Name[es]": "Windows 11 Oscuro",
+        "Name[fr]": "Windows 11 Sombre",
+        "Name[it]": "Windows 11 Scuro",
+        "Name[ja]": "Windows 11 ダーク",
+        "Name[ko]": "Windows 11 다크",
+        "Name[pt_BR]": "Windows 11 Escuro",
+        "Name[ru]": "Windows 11 Тёмная",
+        "Name[zh_CN]": "Windows 11 深色",
+        "Name[zh_TW]": "Windows 11 深色",
+        "Version": "1.2.6",
+        "Website": "https://github.com/YohakuSama/Windows-11-KDE-Theme"
+    },
+    "X-Plasma-API": "5.0"
+}

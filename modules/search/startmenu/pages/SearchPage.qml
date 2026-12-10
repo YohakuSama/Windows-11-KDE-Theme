@@ -548,15 +548,8 @@ Item {
                     }
                 }
 
-                // Always offer an "Open" action so the menu is never empty.
-                if (acts.length === 0) {
-                    acts.push({
-                        text: i18n("Open"),
-                        icon: "window-new",
-                        actionId: "_milou_open",
-                        actionArgument: { matchIndex: resultDelegate.index }
-                    })
-                }
+                if (acts.length === 0)
+                    return
 
                 var pos = resultDelegate.mapToItem(searchPage, localX, localY)
                 searchPage.contextMenuRequested(acts, pos.x, pos.y, ctx)

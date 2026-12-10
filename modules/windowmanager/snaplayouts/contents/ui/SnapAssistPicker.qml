@@ -20,7 +20,9 @@ PlasmaCore.Window {
 
     property rect zoneRect: Qt.rect(0, 0, 1, 1)
     property var candidates: []
-    property string closeText: qsTr("Close")
+    property string closeText: typeof i18nd === "function"
+        ? i18nd("plasma_applet_org.kde.windowsmodern.startmenu", "Close")
+        : qsTr("Close")
 
     readonly property int contentInset: 8
     readonly property int topBarHeight: 26

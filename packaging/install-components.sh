@@ -174,9 +174,6 @@ wm_install_layout() {
     cp -r "$src" "$LAYOUT_DIR/"
     command -v kbuildsycoca6 &>/dev/null && kbuildsycoca6 2>/dev/null || true
     info "Panel layout installed."
-    if [ "$UID" -ne 0 ] && command -v kwriteconfig6 &>/dev/null; then
-        python3 "$SRC_DIR/scripts/keyboard-labels.py" || warn "Could not set keyboard layout labels."
-    fi
 }
 
 wm_install_lookfeel() {
@@ -386,26 +383,8 @@ wm_install_shortcuts() {
 
 wm_install_apps() {
     [ "$UID" -eq 0 ] && { warn "Apps are set up per user — skipping as root."; return 0; }
-    local backup_dir="$HOME/.local/share/windows-modern/backup" haruna_desktop k
-    local video_types=()
-    ensure_dir "$backup_dir"
     info "Setting up apps..."
-    install_packages haruna kwrite || warn "Haruna/KWrite not installed."
-    haruna_desktop="$(ls /usr/share/applications/org.kde.haruna.desktop 2>/dev/null || true)"
-    if [ -n "$haruna_desktop" ]; then
-        [ -f "$backup_dir/mimeapps.list" ] || cp "$HOME/.config/mimeapps.list" "$backup_dir/mimeapps.list" 2>/dev/null || touch "$backup_dir/mimeapps.list.none"
-        mapfile -t video_types < <(grep -m1 '^MimeType=' "$haruna_desktop" | cut -d= -f2 | tr ';' '\n' | grep '^video/')
-        [ "${#video_types[@]}" -gt 0 ] && xdg-mime default org.kde.haruna.desktop "${video_types[@]}" 2>/dev/null
-    fi
-    if [ ! -f "$backup_dir/spectaclerc.General" ]; then
-        for k in useReleaseToCapture autoSaveImage clipboardGroup; do
-            echo "$k=$(kreadconfig6 --file spectaclerc --group General --key "$k")"
-        done > "$backup_dir/spectaclerc.General"
-    fi
-    kwriteconfig6 --file spectaclerc --group General --key useReleaseToCapture true
-    kwriteconfig6 --file spectaclerc --group General --key autoSaveImage true
-    kwriteconfig6 --file spectaclerc --group General --key clipboardGroup PostScreenshotCopyImage
-    python3 "$SRC_DIR/scripts/app-appearance.py" apply-menu || warn "Native application appearance update failed."
+    python3 "$SRC_DIR/scripts/app-appearance.py" apply || warn "Native application appearance update failed."
     if busctl --user status org.kde.kglobalaccel &>/dev/null; then
         python3 "$SRC_DIR/scripts/windows-shortcuts.py" apply --group apps || warn "Ctrl+Shift+Esc not set."
     fi
