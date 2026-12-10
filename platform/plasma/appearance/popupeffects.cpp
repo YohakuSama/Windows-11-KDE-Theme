@@ -34,6 +34,9 @@ bool isItemVisibleInWindow(const QQuickItem *item, const QQuickWindow *window)
     if (!item || !window || item->window() != window) {
         return false;
     }
+    if (window->isExposed()) {
+        return item->isVisible();
+    }
     const QQuickItem *root = window->contentItem();
     for (const QQuickItem *cur = item; cur && cur != root; cur = cur->parentItem()) {
         if (!cur->property("visible").toBool()) {
@@ -360,9 +363,10 @@ bool PopupEffects::applyTrackedBlur(QQuickWindow *window, bool force)
     if (it->hasAppliedBlurState && it->lastMaskAllowed == allowed
         && it->lastMaskWindowRect == effectiveWindowRect
         && it->lastMaskCardBounds == cardBounds && it->lastMaskRadius == radius) {
-        if (force)
+        if (force) {
             KWindowEffects::enableBlurBehind(window, it->lastAppliedBlurEnabled, it->lastAppliedMask);
-        publishAcrylicState(it->content.data(), it->lastAppliedBlurEnabled);
+            publishAcrylicState(it->content.data(), it->lastAppliedBlurEnabled);
+        }
         return it->lastAppliedBlurEnabled;
     }
     it->lastMaskAllowed = allowed;

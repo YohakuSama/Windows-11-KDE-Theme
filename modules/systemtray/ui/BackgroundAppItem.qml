@@ -18,10 +18,10 @@ import "js/trayMetrics.js" as TrayMetrics
 AbstractItem {
     id: taskIcon
 
-    itemId: model.itemId
-    text: model.name
+    itemId: model?.itemId ?? ""
+    text: model?.name ?? ""
     mainText: text
-    subText: model.message
+    subText: model?.message ?? ""
     textFormat: Text.AutoText
     active: inVisibleLayout || mainText.length > 0 || subText.length > 0
 
@@ -35,7 +35,7 @@ AbstractItem {
         height: appIconExtent
         roundToIconSize: false
 
-        source: taskIcon.model.icon
+        source: taskIcon.model?.icon ?? ""
         active: false
     }
 
@@ -61,9 +61,11 @@ AbstractItem {
 
     function baseModelIndex() {
         const gridView = taskIcon.overflowGridView ?? taskIcon.trayRoot.hiddenLayout;
+        if (!gridView || !gridView.model)
+            return null;
         let index = gridView.model.index(taskIcon.index, 0);
-        while (index.model.hasOwnProperty("mapToSource") && index.valid) {
-            index = index.model.mapToSource(index)
+        while (index && index.valid && index.model && index.model.hasOwnProperty("mapToSource")) {
+            index = index.model.mapToSource(index);
         }
         return index;
     }
@@ -74,17 +76,19 @@ AbstractItem {
 
     onActivated: pos => {
         const index = baseModelIndex();
-        index.model.openBackgroundApp(index);
+        if (index && index.valid && index.model)
+            index.model.openBackgroundApp(index);
     }
 
     Menu {
         id: contextMenu
         MenuItem {
-            text: i18nc("@action:inmenu", "Quit %1", model.name)
+            text: i18nc("@action:inmenu", "Quit %1", taskIcon.model?.name ?? "")
             icon: "application-exit"
             onClicked: {
-                const index = baseModelIndex();
-                index.model.stopBackgroundApp(index);
+                const index = taskIcon.baseModelIndex();
+                if (index && index.valid && index.model)
+                    index.model.stopBackgroundApp(index);
             }
         }
     }

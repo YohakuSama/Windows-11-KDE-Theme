@@ -30,6 +30,7 @@ PlasmaCore.Window {
     readonly property int diagramRows: Math.ceil(Layouts.layouts.length / diagramColumns)
 
     visible: false
+    property real revealOffsetY: 0
     // KWin's in-process InternalWindow delivers keyboard events and outside-click
     // popupDone() dismissal via PopupInputFilter only when Qt.Popup is set without
     // Qt.X11BypassWindowManagerHint. Keep hover mode passive so title-bar hover never
@@ -37,7 +38,18 @@ PlasmaCore.Window {
     flags: (keyboardMode ? Qt.Popup : (Qt.X11BypassWindowManagerHint | Qt.WindowDoesNotAcceptFocus))
         | Qt.FramelessWindowHint
     onActiveChanged: if (visible && keyboardMode && !active) dismissed()
-    onVisibleChanged: if (!visible && keyboardMode) dismissed()
+    onVisibleChanged: {
+        if (visible && Kirigami.Units.shortDuration > 0) {
+            pickerTranslateAnim.from = picker.y < picker.anchorRect.y ? 6 : -6;
+            pickerEnterAnim.restart();
+        } else {
+            pickerEnterAnim.stop();
+            grid.opacity = 1.0;
+            picker.revealOffsetY = 0;
+            if (!visible && keyboardMode)
+                dismissed();
+        }
+    }
     width: diagramColumns * diagramWidth + (diagramColumns - 1) * gap + leftPadding + rightPadding
     height: diagramRows * diagramHeight + (diagramRows - 1) * gap + topPadding + bottomPadding
 
@@ -141,8 +153,35 @@ PlasmaCore.Window {
         }
         Kirigami.Theme.colorSet: Kirigami.Theme.Window
         Kirigami.Theme.inherit: false
+        readonly property bool isDark: Kirigami.Theme.backgroundColor.hslLightness < 0.5
+        readonly property real zoneStrokeAlpha: isDark ? 0.32 : 0.18
+        readonly property real disabledStrokeAlpha: isDark ? 0.14 : 0.09
         columns: picker.diagramColumns
         spacing: picker.gap
+        transform: Translate { y: picker.revealOffsetY }
+
+        ParallelAnimation {
+            id: pickerEnterAnim
+            NumberAnimation {
+                target: grid
+                property: "opacity"
+                from: 0.0
+                to: 1.0
+                duration: 140
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: [0, 0, 0, 1, 1, 1]
+            }
+            NumberAnimation {
+                id: pickerTranslateAnim
+                target: picker
+                property: "revealOffsetY"
+                from: -6
+                to: 0
+                duration: 140
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: [0, 0, 0, 1, 1, 1]
+            }
+        }
 
         Repeater {
             model: Layouts.layouts.length
@@ -168,7 +207,9 @@ PlasmaCore.Window {
                             && picker.selectedLayout === diagram.index && picker.selectedCell === index)
                         color: enabled && highlighted ? Kirigami.Theme.highlightColor : Qt.alpha(Kirigami.Theme.textColor, enabled ? 0.10 : 0.04)
                         border.width: Layouts.cellBorderWidth
-                        border.color: enabled && highlighted ? Kirigami.Theme.highlightColor : Qt.alpha(Kirigami.Theme.textColor, enabled ? 0.35 : 0.15)
+                        border.color: enabled && highlighted
+                            ? Kirigami.Theme.highlightColor
+                            : Qt.alpha(Kirigami.Theme.textColor, enabled ? grid.zoneStrokeAlpha : grid.disabledStrokeAlpha)
                         Behavior on color {
                             ColorAnimation { duration: Kirigami.Units.shortDuration > 0 ? 90 : 0 }
                         }

@@ -1,5 +1,6 @@
 /*
     SPDX-FileCopyrightText: 2016 Kai Uwe Broulik <kde@privat.broulik.de>
+    SPDX-FileCopyrightText: 2026 Windows Modern contributors
 
     SPDX-License-Identifier: GPL-2.0-or-later
 */
@@ -8,102 +9,68 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import org.kde.kirigami as Kirigami
-import org.kde.graphicaleffects as KGraphicalEffects
-import org.kde.plasma.plasmoid
 
 Item {
     id: root
+    objectName: "wmTaskBadgeOverlay"
 
     required property Item taskItem
     required property Item iconItem
 
-    readonly property bool verySmallIcon:
-        root.iconItem.width < Kirigami.Units.iconSizes.smallMedium ||
-        root.iconItem.height < Kirigami.Units.iconSizes.smallMedium
-    readonly property bool shiftBadgeDown: root.taskItem.audioStreamIcon !== null
-    readonly property int badgeMaskY: shiftBadgeDown ? root.height - badgeRect.height : 0
-    readonly property int offset: Math.round(Math.max(Kirigami.Units.smallSpacing / 2, badgeMask.width / 32))
-    readonly property int extraHorizontalOffset: verySmallIcon && badgeRect.text.length > 2 ? -2 : 0
+    readonly property bool dark: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.textColor)
+        === Kirigami.ColorUtils.Light
+    readonly property color rawAccent: Kirigami.Theme.focusColor.a > 0
+        ? Kirigami.Theme.focusColor : Kirigami.Theme.highlightColor
+    readonly property bool urgentBadge: Boolean(root.taskItem.smartLauncherItem?.urgent)
+        || Boolean((root.taskItem as Task)?.isAttentionState)
+    readonly property color badgeFill: urgentBadge
+        ? Qt.color(dark ? "#FF99A4" : "#C42B1C")
+        : Qt.rgba(rawAccent.r, rawAccent.g, rawAccent.b, 1.0)
 
-
-    // The small font is likely to not be small enough here for very space-constrained
-    // panels; allow going this much under it.
-    readonly property real smallestFractionOfSmallFontSize: 0.75
-    // If the actual height is less, scale the font down. If it's greater, scale it up.
-    readonly property int iconSizeForDefaultFontSize: Kirigami.Units.iconSizes.large
-    readonly property real badgeScaleFactor: Math.max(smallestFractionOfSmallFontSize, root.iconItem.height / iconSizeForDefaultFontSize)
-
-    Item {
-        id: badgeMask
-        anchors.fill: parent
-
-        Rectangle {
-
-            anchors.right: parent.right
-            anchors.rightMargin: -root.offset + root.extraHorizontalOffset
-            y: root.badgeMaskY
-
-            Behavior on y {
-                NumberAnimation { duration: Kirigami.Units.longDuration }
-            }
-
-            visible: Boolean(root.taskItem.smartLauncherItem?.countVisible)
-            width: badgeRect.width + root.offset * 2
-            height: badgeRect.height + root.offset * 2
-            radius: height
-
-            // Badge changes width based on number.
-            onWidthChanged: maskShaderSource.scheduleUpdate()
-            onVisibleChanged: maskShaderSource.scheduleUpdate()
-            onYChanged: maskShaderSource.scheduleUpdate()
-        }
+    function relativeLuminance(c: color): real {
+        const r = c.r <= 0.04045 ? c.r / 12.92 : Math.pow((c.r + 0.055) / 1.055, 2.4);
+        const g = c.g <= 0.04045 ? c.g / 12.92 : Math.pow((c.g + 0.055) / 1.055, 2.4);
+        const b = c.b <= 0.04045 ? c.b / 12.92 : Math.pow((c.b + 0.055) / 1.055, 2.4);
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     }
 
-    ShaderEffectSource {
-        id: iconShaderSource
-        sourceItem: root.iconItem
-        hideSource: GraphicsInfo.api !== GraphicsInfo.Software
-    }
+    readonly property color badgeForeground: relativeLuminance(badgeFill) <= 0.179
+        ? "#FFFFFF" : "#000000"
+    readonly property int unreadCount: root.taskItem.smartLauncherItem?.count ?? 0
+    readonly property string badgeText: unreadCount > 99
+        ? "99+"
+        : unreadCount.toLocaleString(Qt.locale(), 'f', 0)
 
-    ShaderEffectSource {
-        id: maskShaderSource
-        sourceItem: badgeMask
-        hideSource: true
-        live: false
-    }
-
-    KGraphicalEffects.BadgeEffect {
-        id: shader
-
-        anchors.fill: parent
-        source: iconShaderSource
-        mask: maskShaderSource
-
-        onWidthChanged: maskShaderSource.scheduleUpdate()
-        onHeightChanged: maskShaderSource.scheduleUpdate()
-    }
-
-    Kirigami.Badge {
+    Rectangle {
         id: badgeRect
-
+        objectName: "wmTaskBadgePill"
+        z: 2
+        visible: Boolean(root.taskItem.smartLauncherItem?.countVisible)
         anchors.right: parent.right
-        anchors.rightMargin: root.extraHorizontalOffset
-        y: root.badgeMaskY + root.offset
+        anchors.bottom: parent.bottom
+        height: 16
+        width: Math.max(16, Math.ceil(badgeLabel.implicitWidth) + (badgeLabel.text.length >= 2 ? 8 : 0))
+        radius: 8
+        color: root.badgeFill
+        scale: root.iconItem ? root.iconItem.scale : 1.0
 
-        Behavior on y {
-            NumberAnimation { duration: Kirigami.Units.longDuration }
+        Behavior on color {
+            enabled: Kirigami.Units.shortDuration > 0
+            ColorAnimation { duration: 120; easing.type: Easing.OutCubic }
         }
 
-        visible: Boolean(root.taskItem.smartLauncherItem?.countVisible)
-
-        padding: Math.floor(root.badgeScaleFactor * 2)
-
-        font.pointSize: Math.max(1, Math.floor(Kirigami.Theme.smallFont.pointSize * root.badgeScaleFactor))
-        font.weight: Font.DemiBold
-
-        text: {
-            let unreadCount = root.taskItem.smartLauncherItem?.count ?? 0;
-            return unreadCount > 99 ? "99+" : unreadCount.toLocaleString(Qt.locale(), 'f', 0);
+        Text {
+            id: badgeLabel
+            objectName: "wmTaskBadgeLabel"
+            anchors.centerIn: parent
+            text: root.badgeText
+            textFormat: Text.PlainText
+            font.family: Kirigami.Theme.defaultFont.family
+            font.pixelSize: 11
+            font.weight: Font.DemiBold
+            color: root.badgeForeground
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
         }
     }
 }

@@ -193,6 +193,10 @@ uninstall_component() {
             ;;
         showdesk)
             rm_path "$APPLETS_DIR/org.kde.windowsmodern.showdesktop"
+            if [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc" ]; then
+                sed -i 's/^plugin=org\.kde\.windowsmodern\.showdesktop$/plugin=org.kde.plasma.showdesktop/' \
+                    "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc" 2>/dev/null || true
+            fi
             info "Show Desktop uninstalled."
             ;;
         startmenu)
@@ -201,6 +205,10 @@ uninstall_component() {
                     || warn "Could not release Win+X shortcut."
             fi
             rm_path "$APPLETS_DIR/org.kde.windowsmodern.startmenu"
+            if [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc" ]; then
+                sed -i 's/^plugin=org\.kde\.windowsmodern\.startmenu$/plugin=org.kde.plasma.kickoff/' \
+                    "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc" 2>/dev/null || true
+            fi
             info "Start Menu uninstalled."
             ;;
         systray|systemtray)
@@ -220,6 +228,10 @@ uninstall_component() {
             # Legacy quicksettings plasmoid that was absorbed into the system tray
             rm_path "/usr/share/plasma/plasmoids/org.kde.windowsmodern.quicksettings"
             rm_path "$HOME/.local/share/plasma/plasmoids/org.kde.windowsmodern.quicksettings"
+            if [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc" ]; then
+                sed -i 's/^plugin=org\.kde\.windowsmodern\.systemtray$/plugin=org.kde.plasma.systemtray/' \
+                    "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc" 2>/dev/null || true
+            fi
             uninstalled_msg "$failures_before" "System Tray uninstalled. Restart plasmashell to complete."
             ;;
         icontasks)
@@ -264,6 +276,10 @@ uninstall_component() {
         digitalclock)
             rm_path "/usr/share/plasma/plasmoids/org.kde.windowsmodern.digitalclock"
             rm_path "$HOME/.local/share/plasma/plasmoids/org.kde.windowsmodern.digitalclock"
+            if [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc" ]; then
+                sed -i 's/^plugin=org\.kde\.windowsmodern\.digitalclock$/plugin=org.kde.plasma.digitalclock/' \
+                    "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc" 2>/dev/null || true
+            fi
             info "Digital Clock uninstalled. Restart plasmashell to complete."
             ;;
         taskbarbuttons)
@@ -362,6 +378,10 @@ uninstall_component() {
             if [ -f "$sound_backup" ] && command -v kwriteconfig6 &>/dev/null; then
                 kwriteconfig6 --notify --file kdeglobals --group Sounds --key Theme "$(cat "$sound_backup")"
                 rm -f "$sound_backup"
+            fi
+            if [ -f "$backup_dir/sound-enable" ] && command -v kwriteconfig6 &>/dev/null; then
+                kwriteconfig6 --notify --file kdeglobals --group Sounds --key Enable --type bool "$(cat "$backup_dir/sound-enable")"
+                rm -f "$backup_dir/sound-enable"
             fi
             if [ -f "$backup_dir/plasma_workspace.notifyrc" ]; then
                 mv -f "$backup_dir/plasma_workspace.notifyrc" "${XDG_CONFIG_HOME:-$HOME/.config}/plasma_workspace.notifyrc"

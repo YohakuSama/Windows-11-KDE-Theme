@@ -192,20 +192,37 @@ QVariant Backend::normalizedPanelIcon(const QVariant &decoration,
         return found;
     };
 
+    static int cachedDesktopIconRev = -1;
+    static QHash<QString, QString> desktopIconByUrl;
+    if (cachedDesktopIconRev != revision) {
+        desktopIconByUrl.clear();
+        cachedDesktopIconRev = revision;
+    }
+
     if (!launcherUrl.isEmpty()) {
-        const QUrl desktopUrl = tryDecodeApplicationsUrl(launcherUrl);
-        if (desktopUrl.isLocalFile() && KDesktopFile::isDesktopFile(desktopUrl.toLocalFile())) {
-            const QString desktopId = QFileInfo(desktopUrl.toLocalFile()).completeBaseName();
-            QString desktopIcon = KDesktopFile(desktopUrl.toLocalFile()).readIcon().trimmed();
-            if (desktopId == QLatin1String("systemsettings")
-                || desktopId == QLatin1String("org.kde.systemsettings")
-                || desktopId == QLatin1String("kdesystemsettings")) {
-                desktopIcon = QStringLiteral("org.kde.systemsettings");
+        const QString urlKey = launcherUrl.toString();
+        QString desktopIcon;
+        if (const auto it = desktopIconByUrl.constFind(urlKey); it != desktopIconByUrl.constEnd()) {
+            desktopIcon = it.value();
+        } else {
+            const QUrl desktopUrl = tryDecodeApplicationsUrl(launcherUrl);
+            if (desktopUrl.isLocalFile() && KDesktopFile::isDesktopFile(desktopUrl.toLocalFile())) {
+                const QString desktopId = QFileInfo(desktopUrl.toLocalFile()).completeBaseName();
+                desktopIcon = KDesktopFile(desktopUrl.toLocalFile()).readIcon().trimmed();
+                if (desktopId == QLatin1String("systemsettings")
+                    || desktopId == QLatin1String("org.kde.systemsettings")
+                    || desktopId == QLatin1String("kdesystemsettings")) {
+                    desktopIcon = QStringLiteral("org.kde.systemsettings");
+                }
             }
-            if (hasWindowsModernAppIcon(desktopIcon)) {
-                original = QIcon::fromTheme(desktopIcon);
-                cacheIdentity = QStringLiteral("desktop:") + desktopIcon;
+            if (desktopIconByUrl.size() >= 256) {
+                desktopIconByUrl.clear();
             }
+            desktopIconByUrl.insert(urlKey, desktopIcon);
+        }
+        if (!desktopIcon.isEmpty() && hasWindowsModernAppIcon(desktopIcon)) {
+            original = QIcon::fromTheme(desktopIcon);
+            cacheIdentity = QStringLiteral("desktop:") + desktopIcon;
         }
     }
 
@@ -520,16 +537,27 @@ QUrl Backend::tryDecodeApplicationsUrl(const QUrl &launcherUrl)
 
 QStringList Backend::applicationCategories(const QUrl &launcherUrl)
 {
-    const QUrl desktopEntryUrl = tryDecodeApplicationsUrl(launcherUrl);
-
-    if (!desktopEntryUrl.isValid() || !desktopEntryUrl.isLocalFile() || !KDesktopFile::isDesktopFile(desktopEntryUrl.toLocalFile())) {
+    if (launcherUrl.isEmpty()) {
         return QStringList();
     }
+    static QHash<QString, QStringList> categoriesCache;
+    const QString cacheKey = launcherUrl.toString();
+    if (const auto it = categoriesCache.constFind(cacheKey); it != categoriesCache.constEnd()) {
+        return it.value();
+    }
 
-    KDesktopFile desktopFile(desktopEntryUrl.toLocalFile());
-
-    // Since we can't have dynamic jump list actions, at least add the user's "Places" for file managers.
-    return desktopFile.desktopGroup().readXdgListEntry(QStringLiteral("Categories"));
+    const QUrl desktopEntryUrl = tryDecodeApplicationsUrl(launcherUrl);
+    QStringList cats;
+    if (desktopEntryUrl.isValid() && desktopEntryUrl.isLocalFile() && KDesktopFile::isDesktopFile(desktopEntryUrl.toLocalFile())) {
+        KDesktopFile desktopFile(desktopEntryUrl.toLocalFile());
+        // Since we can't have dynamic jump list actions, at least add the user's "Places" for file managers.
+        cats = desktopFile.desktopGroup().readXdgListEntry(QStringLiteral("Categories"));
+    }
+    if (categoriesCache.size() >= 256) {
+        categoriesCache.clear();
+    }
+    categoriesCache.insert(cacheKey, cats);
+    return cats;
 }
 
 QIcon Backend::resolveJumpListMenuIcon(const QString &iconName,

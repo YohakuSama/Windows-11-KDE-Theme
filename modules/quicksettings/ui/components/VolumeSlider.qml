@@ -10,6 +10,7 @@ Lib.Slider {
     id: root
 
     Volume.OutputSink { id: output }
+    Vol.GlobalConfig { id: volumeGlobalConfig }
     readonly property var sink: output.sink
     readonly property bool sinkAvailable: output.available && !!sink
 
@@ -34,12 +35,12 @@ Lib.Slider {
         sink.volume = v;
         if (v > 0 && sink.muted)
             sink.muted = false;
-        if (!pressed && sinkAvailable)
+        if (!pressed && sinkAvailable && (volumeGlobalConfig.audioFeedback ?? true))
             feedback.play(sink.index);
     }
 
     onReleased: {
-        if (sinkAvailable)
+        if (sinkAvailable && (volumeGlobalConfig.audioFeedback ?? true))
             feedback.play(sink.index);
     }
 

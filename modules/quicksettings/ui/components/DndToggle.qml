@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import org.kde.notificationmanager as NotificationManager
 import "../lib" as Lib
 import "../js/funcs.js" as Funcs
@@ -14,7 +15,7 @@ Lib.Tile {
     property double now: Date.now()
     Timer {
         interval: 60000
-        running: tile.visible
+        running: tile.visible && tile.Window.window !== null && tile.Window.window.visible
         repeat: true
         triggeredOnStart: true
         onTriggered: tile.now = Date.now()

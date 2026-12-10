@@ -1,14 +1,17 @@
 import QtQuick
+import QtCore
 import org.kde.plasma.core as PlasmaCore
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PlasmaComponents3
 import "../components" as Components
+import "../components/nativeAssetCache.js" as NativeAssets
 import "../js/controlMetrics.js" as ControlMetrics
 
 Item {
     id: root
 
-    property string iconSource: ""
+    property string iconName: ""
+    property string iconSource: iconName
     property string tooltipText: ""
 
     property int buttonSize: 20
@@ -20,15 +23,19 @@ Item {
     implicitWidth: Math.max(hitSize, glyph.nativeSource.length > 0 ? 0
         : Math.min(120, missingGlyphLabel.implicitWidth + 8))
     implicitHeight: hitSize
-    activeFocusOnTab: true
+    activeFocusOnTab: enabled && visible
+    opacity: enabled ? 1 : 0.45
     Accessible.role: Accessible.Button
     Accessible.name: root.tooltipText
-    Accessible.onPressAction: root.clicked()
+    Accessible.onPressAction: if (root.enabled) root.clicked()
 
-    function resolveIcon(role) { return glyph.resolveRole(role); }
-    Keys.onReturnPressed: event => { if (!event.isAutoRepeat) root.clicked(); }
-    Keys.onEnterPressed: event => { if (!event.isAutoRepeat) root.clicked(); }
-    Keys.onSpacePressed: event => { if (!event.isAutoRepeat) root.clicked(); }
+    function resolveIcon(role) {
+        return NativeAssets.resolveRole(role,
+            rel => StandardPaths.locate(StandardPaths.GenericDataLocation, rel, StandardPaths.LocateFile));
+    }
+    Keys.onReturnPressed: event => { if (root.enabled && !event.isAutoRepeat) root.clicked(); }
+    Keys.onEnterPressed: event => { if (root.enabled && !event.isAutoRepeat) root.clicked(); }
+    Keys.onSpacePressed: event => { if (root.enabled && !event.isAutoRepeat) root.clicked(); }
 
     Rectangle {
         anchors.fill: parent
@@ -49,7 +56,7 @@ Item {
         id: glyph
         width: root.buttonSize; height: root.buttonSize
         anchors.centerIn: parent
-        roleName: root.iconSource
+        roleName: root.iconSource || root.iconName
     }
     // Keep the action visible and usable when the owner has not imported
     // the original resource. Never silently fall through to a KDE glyph.
@@ -67,9 +74,10 @@ Item {
     MouseArea {
         id: mouseArea
         anchors.fill: parent
+        enabled: root.enabled
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
+        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         onClicked: function (mouse) {
             if (mouse.button === Qt.RightButton) {
                 root.rightClicked();

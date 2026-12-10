@@ -47,15 +47,30 @@ Item {
     readonly property var activeView: inCategory ? categoryGrid : allAppsList
     property var categoryChild: null
     property string categoryTitle: ""
+    property var closingCategoryItems: []
+    property string closingCategoryTitle: ""
+    readonly property var displayedCategoryItems: categoryChild || closingCategoryItems
+    readonly property string displayedCategoryTitle: inCategory ? categoryTitle : closingCategoryTitle
     property string categoryKey: ""
     property int categoryRow: 0
     property real categoryScrollY: 0
     readonly property bool inCategory: categoryMode && categoryChild !== null
+    readonly property var categoryRows: categoryCatalogLoader.item ? categoryCatalogLoader.item.rows : []
     readonly property bool letterIndexOpen: !categoryMode && alphabeticalView.letterIndexOpen
     function closeLetterIndex(restoreFocus) { alphabeticalView.closeLetterIndex(restoreFocus); }
-    onVisibleChanged: if (!visible) closeLetterIndex(false)
+    onVisibleChanged: {
+        if (!visible) {
+            closeLetterIndex(false);
+            closingCategoryItems = [];
+            closingCategoryTitle = "";
+        }
+    }
 
     function resetCategory() {
+        if (!visible || Kirigami.Units.shortDuration <= 0) {
+            closingCategoryItems = [];
+            closingCategoryTitle = "";
+        }
         categoryChild = null;
         categoryTitle = "";
         categoryKey = "";
@@ -122,7 +137,7 @@ Item {
     }
 
     function activateRow(row) {
-        const bucket = categoryCatalog.rows[row];
+        const bucket = categoryRows[row];
         if (!categoryMode || !bucket || inCategory) return;
         allAppsListView.cancelFlick();
         categoryScrollY = allAppsListView.contentY;
@@ -130,6 +145,8 @@ Item {
         categoryKey = bucket.key;
         categoryTitle = bucket.label;
         categoryChild = bucket.entries;
+        closingCategoryTitle = bucket.label;
+        closingCategoryItems = bucket.entries;
         categoryGrid.currentIndex = -1;
         categoryGrid.forceActiveFocus();
         Qt.callLater(function() {
@@ -209,25 +226,30 @@ Item {
         onNavigateToHeader: allAppsPage.keyNavUpFromList()
     }
 
-    WindowsCategories {
-        id: categoryCatalog
-        entries: alphabeticalView.sourceEntries
-        nativeModel: allAppsPage.categoryModel
-        usageModel: allAppsPage.categoryUsageModel
-        onRowsChanged: {
-            if (!allAppsPage.inCategory) return;
-            const row = rows.findIndex(bucket => bucket.key === allAppsPage.categoryKey);
-            if (row < 0) {
-                allAppsPage.resetCategory();
-                return;
+    Loader {
+        id: categoryCatalogLoader
+        active: allAppsPage.categoryMode
+        sourceComponent: WindowsCategories {
+            entries: alphabeticalView.sourceEntries
+            nativeModel: allAppsPage.categoryModel
+            usageModel: allAppsPage.categoryUsageModel
+            onRowsChanged: {
+                if (!allAppsPage.inCategory) return;
+                const row = rows.findIndex(bucket => bucket.key === allAppsPage.categoryKey);
+                if (row < 0) {
+                    allAppsPage.resetCategory();
+                    return;
+                }
+                const previous = allAppsPage.categoryChild[categoryGrid.currentIndex];
+                const key = previous ? String(previous.favoriteId || previous.url || "") : "";
+                allAppsPage.categoryRow = row;
+                allAppsPage.categoryTitle = rows[row].label;
+                allAppsPage.categoryChild = rows[row].entries;
+                allAppsPage.closingCategoryTitle = rows[row].label;
+                allAppsPage.closingCategoryItems = rows[row].entries;
+                categoryGrid.currentIndex = key ? rows[row].entries.findIndex(entry =>
+                    String(entry.favoriteId || entry.url || "") === key) : -1;
             }
-            const previous = allAppsPage.categoryChild[categoryGrid.currentIndex];
-            const key = previous ? String(previous.favoriteId || previous.url || "") : "";
-            allAppsPage.categoryRow = row;
-            allAppsPage.categoryTitle = rows[row].label;
-            allAppsPage.categoryChild = rows[row].entries;
-            categoryGrid.currentIndex = key ? rows[row].entries.findIndex(entry =>
-                String(entry.favoriteId || entry.url || "") === key) : -1;
         }
     }
 
@@ -246,7 +268,7 @@ Item {
         cellHeight: Math.min(Metrics.categoryCardExtent, Math.max(1, cellWidth - 16)) + 36
         boundsBehavior: Flickable.StopAtBounds
         currentIndex: -1
-        model: allAppsPage.categoryMode && allAppsPage.showAllSection ? categoryCatalog.rows : []
+        model: allAppsPage.categoryMode && allAppsPage.showAllSection ? allAppsPage.categoryRows : []
         function activateRow(row) { allAppsPage.activateRow(row); }
         header: allAppsPage.categoryMode ? allAppsPage.homeHeader : null
 
@@ -508,7 +530,8 @@ Item {
         parent: allAppsPage
         anchors.fill: parent
         z: 100
-        visible: allAppsPage.inCategory
+        visible: allAppsPage.inCategory || categorySurface.opacity > 0.001
+        enabled: allAppsPage.inCategory
         objectName: "wmStartCategoryOverlay"
 
         MouseArea {
@@ -527,7 +550,7 @@ Item {
             // Size from the model and available width, not a child layout
             // whose height feeds back into the surface's implicit height.
             readonly property int appColumns: width - 32 >= 340 ? 4 : width - 32 >= 240 ? 3 : 2
-            readonly property int appCount: allAppsPage.categoryChild ? allAppsPage.categoryChild.length : 0
+            readonly property int appCount: allAppsPage.displayedCategoryItems ? allAppsPage.displayedCategoryItems.length : 0
             readonly property int appCellHeight: Metrics.gridCellHeight
             height: Math.max(1, Math.min(parent.height - 24,
                 84 + Math.max(1, Math.ceil(appCount / appColumns)) * appCellHeight))
@@ -536,20 +559,26 @@ Item {
             shadow.yOffset: 6
             opacity: allAppsPage.inCategory ? 1 : 0
             scale: allAppsPage.inCategory ? 1 : 0.94
+            onOpacityChanged: {
+                if (!allAppsPage.inCategory && opacity <= 0.001) {
+                    allAppsPage.closingCategoryItems = [];
+                    allAppsPage.closingCategoryTitle = "";
+                }
+            }
             Behavior on opacity {
-                enabled: allAppsPage.inCategory
+                enabled: allAppsPage.visible && Kirigami.Units.shortDuration > 0
                 NumberAnimation {
-                    duration: Kirigami.Units.shortDuration
+                    duration: allAppsPage.inCategory ? 167 : 125
                     easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Metrics.openSpline
+                    easing.bezierCurve: allAppsPage.inCategory ? Metrics.openSpline : Metrics.closeSpline
                 }
             }
             Behavior on scale {
-                enabled: allAppsPage.inCategory
+                enabled: allAppsPage.visible && Kirigami.Units.shortDuration > 0
                 NumberAnimation {
-                    duration: Kirigami.Units.shortDuration
+                    duration: allAppsPage.inCategory ? 167 : 125
                     easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Metrics.openSpline
+                    easing.bezierCurve: allAppsPage.inCategory ? Metrics.openSpline : Metrics.closeSpline
                 }
             }
 
@@ -564,7 +593,7 @@ Item {
                     Layout.preferredHeight: 40
                     PlasmaComponents3.Label {
                         Layout.fillWidth: true
-                        text: allAppsPage.categoryTitle
+                        text: allAppsPage.displayedCategoryTitle
                         textFormat: Text.PlainText
                         font.pixelSize: 20
                         font.weight: Font.DemiBold
@@ -579,7 +608,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true
-                    model: allAppsPage.categoryChild || []
+                    model: allAppsPage.displayedCategoryItems || []
                     readonly property int columns: categorySurface.appColumns
                     layoutDirection: categoryGrid.LayoutMirroring.enabled ? Qt.RightToLeft : Qt.LeftToRight
                     keyNavigationEnabled: true

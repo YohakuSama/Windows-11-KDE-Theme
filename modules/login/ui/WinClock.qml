@@ -1,20 +1,27 @@
 /*
  * SPDX-FileCopyrightText: 2026 Jeysef
+ * SPDX-FileCopyrightText: 2026 Windows Modern contributors
  *
  * SPDX-License-Identifier: LGPL-2.0-or-later
  */
 
 import QtQuick
+import Qt5Compat.GraphicalEffects
 import org.kde.kirigami as Kirigami
 
 import "dateformat.js" as DateFormat
 
-Column {
+Item {
     id: root
 
     property real opacityWhenInactive: 1
     property real opacityWhenActive: 0
     property bool uiVisible: false
+
+    implicitWidth: clockColumn.implicitWidth
+    implicitHeight: clockColumn.implicitHeight
+    width: implicitWidth
+    height: implicitHeight
 
     // The locale's long date without the year, as the Windows login screen
     // shows it. dateformat.js is a copy of the digital clock's.
@@ -28,40 +35,75 @@ Column {
         dateText.text = root.dateLine(now);
     }
 
-    readonly property bool clockActive: visible && opacity > 0
+    readonly property bool clockActive: visible && opacity > 0.001
     onClockActiveChanged: if (clockActive) refresh()
 
-    spacing: Kirigami.Units.smallSpacing * WinStyle.clockLineSpacingFactor
+    property real wakeOffsetY: uiVisible ? -120 : 0
+    transform: Translate { y: root.wakeOffsetY }
     opacity: uiVisible ? opacityWhenActive : opacityWhenInactive
+    visible: opacity > 0.001
 
     Behavior on opacity {
-        OpacityAnimator {
-            duration: Kirigami.Units.veryLongDuration * 2
-            easing.type: Easing.InOutQuad
+        enabled: Kirigami.Units.shortDuration > 0
+        NumberAnimation {
+            duration: root.uiVisible ? 167 : 250
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: root.uiVisible
+                ? [1, 0, 1, 1, 1, 1]
+                : [0, 0, 0, 1, 1, 1]
         }
     }
 
-    Text {
-        id: timeText
-        text: Qt.formatTime(new Date(), Qt.locale().timeFormat(Locale.ShortFormat))
-        textFormat: Text.PlainText
-        font.family: WinStyle.fontFamily
-        font.weight: Font.DemiBold
-        font.pixelSize: WinStyle.clockTimePixelSize
-        color: WinStyle.foregroundColor
-        horizontalAlignment: Text.AlignHCenter
-        anchors.horizontalCenter: parent.horizontalCenter
+    Behavior on wakeOffsetY {
+        enabled: Kirigami.Units.shortDuration > 0
+        NumberAnimation {
+            duration: root.uiVisible ? 167 : 250
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: root.uiVisible
+                ? [1, 0, 1, 1, 1, 1]
+                : [0, 0, 0, 1, 1, 1]
+        }
     }
 
-    Text {
-        id: dateText
-        text: root.dateLine(new Date())
-        textFormat: Text.PlainText
-        font.family: WinStyle.fontFamily
-        font.pixelSize: WinStyle.clockDatePixelSize
-        color: WinStyle.secondaryForegroundColor
-        horizontalAlignment: Text.AlignHCenter
-        anchors.horizontalCenter: parent.horizontalCenter
+    DropShadow {
+        anchors.fill: clockColumn
+        source: clockColumn
+        visible: GraphicsInfo.api !== GraphicsInfo.Software
+        radius: 7
+        verticalOffset: 0.8
+        samples: 15
+        spread: 0.2
+        color: Qt.rgba(0, 0, 0, 0.7)
+    }
+
+    Column {
+        id: clockColumn
+        spacing: Kirigami.Units.smallSpacing * WinStyle.clockLineSpacingFactor
+
+        Text {
+            id: timeText
+            text: Qt.formatTime(new Date(), Qt.locale().timeFormat(Locale.ShortFormat))
+            textFormat: Text.PlainText
+            font.family: WinStyle.fontFamily
+            font.weight: Font.DemiBold
+            font.pixelSize: WinStyle.clockTimePixelSize
+            color: WinStyle.foregroundColor
+            horizontalAlignment: Text.AlignHCenter
+            anchors.horizontalCenter: parent.horizontalCenter
+            antialiasing: true
+        }
+
+        Text {
+            id: dateText
+            text: root.dateLine(new Date())
+            textFormat: Text.PlainText
+            font.family: WinStyle.fontFamily
+            font.pixelSize: WinStyle.clockDatePixelSize
+            color: WinStyle.secondaryForegroundColor
+            horizontalAlignment: Text.AlignHCenter
+            anchors.horizontalCenter: parent.horizontalCenter
+            antialiasing: true
+        }
     }
 
     Timer {

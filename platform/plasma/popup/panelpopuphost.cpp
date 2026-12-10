@@ -8,6 +8,7 @@
 
 #include <KConfig>
 #include <KConfigGroup>
+#include <KSharedConfig>
 
 #include <Plasma/Applet>
 #include <Plasma/Containment>
@@ -270,14 +271,20 @@ bool PanelPopupHost::setPopupCardsBlur(QQuickItem *content, const QVariantList &
     return m_popupEffects.setPopupCardsBlur(content, cards, radius, enabled);
 }
 
+bool PanelPopupHost::soundsEnabled() const
+{
+    const auto globals = KSharedConfig::openConfig(QStringLiteral("kdeglobals"), KConfig::CascadeConfig);
+    return KConfigGroup(globals, QStringLiteral("Sounds")).readEntry(QStringLiteral("Enable"), true);
+}
+
 bool PanelPopupHost::playNotificationSound(const QString &eventId, const QString &appName)
 {
-    const KConfig globals(QStringLiteral("kdeglobals"), KConfig::CascadeConfig);
-    const KConfigGroup sounds = globals.group(QStringLiteral("Sounds"));
+    const auto globals = KSharedConfig::openConfig(QStringLiteral("kdeglobals"), KConfig::CascadeConfig);
+    const KConfigGroup sounds(globals, QStringLiteral("Sounds"));
     if (!sounds.readEntry(QStringLiteral("Enable"), true)) {
         return false;
     }
-    const QString theme = sounds.readEntry(QStringLiteral("Theme"), QStringLiteral("freedesktop")).trimmed();
+    const QString theme = sounds.readEntry(QStringLiteral("Theme"), QStringLiteral("ocean")).trimmed();
     const QString effectiveEvent = eventId.trimmed().isEmpty()
         ? QStringLiteral("message-new-instant")
         : eventId.trimmed();
@@ -294,7 +301,7 @@ bool PanelPopupHost::playNotificationSound(const QString &eventId, const QString
         return false;
     }
     const QByteArray eventUtf8 = effectiveEvent.toUtf8();
-    const QByteArray themeUtf8 = (theme.isEmpty() ? QStringLiteral("freedesktop") : theme).toUtf8();
+    const QByteArray themeUtf8 = (theme.isEmpty() ? QStringLiteral("ocean") : theme).toUtf8();
     m_canberra->proplistSets(props, "event.id", eventUtf8.constData());
     m_canberra->proplistSets(props, "canberra.xdg-theme.name", themeUtf8.constData());
     m_canberra->proplistSets(props, "media.role", "event");

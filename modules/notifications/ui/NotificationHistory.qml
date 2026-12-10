@@ -536,6 +536,52 @@ ColumnLayout {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         HoverHandler { id: listHover }
+        add: Transition {
+            enabled: Kirigami.Units.shortDuration > 0
+            ParallelAnimation {
+                NumberAnimation {
+                    property: "opacity"
+                    from: 0.0
+                    to: 1.0
+                    duration: Kirigami.Units.shortDuration > 0 ? 180 : 0
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: [0, 0, 0, 1, 1, 1]
+                }
+                NumberAnimation {
+                    property: "x"
+                    from: list.LayoutMirroring.enabled ? -24 : 24
+                    to: 0
+                    duration: Kirigami.Units.shortDuration > 0 ? 180 : 0
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: [0, 0, 0, 1, 1, 1]
+                }
+            }
+        }
+        displaced: Transition {
+            enabled: Kirigami.Units.shortDuration > 0
+            ParallelAnimation {
+                NumberAnimation {
+                    property: "y"
+                    duration: Kirigami.Units.shortDuration > 0 ? 167 : 0
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: [0, 0, 0, 1, 1, 1]
+                }
+                NumberAnimation {
+                    property: "x"
+                    to: 0
+                    duration: Kirigami.Units.shortDuration > 0 ? 167 : 0
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: [0, 0, 0, 1, 1, 1]
+                }
+                NumberAnimation {
+                    property: "opacity"
+                    to: 1.0
+                    duration: Kirigami.Units.shortDuration > 0 ? 167 : 0
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: [0, 0, 0, 1, 1, 1]
+                }
+            }
+        }
         QQC2.ScrollBar.vertical: FluentScrollBar {
             objectName: "wmNotificationScrollBar"
             dark: history.themePalette.isDark
@@ -636,8 +682,10 @@ ColumnLayout {
             }
             readonly property bool isGroup: !!model?.isGroup
             readonly property bool inGroup: !!model?.isInGroup
-            readonly property bool isJob: model?.type === NotificationManager.Notifications.JobType
-            readonly property bool runningJob: isJob && model?.jobState !== NotificationManager.Notifications.JobStateStopped
+            readonly property bool isJob: Number(model?.type ?? -1) === Number(NotificationManager.Notifications.JobType)
+            readonly property bool runningJob: isJob
+                && Number(model?.jobState ?? NotificationManager.Notifications.JobStateStopped)
+                    !== Number(NotificationManager.Notifications.JobStateStopped)
             readonly property var notificationId: model?.notificationId
             readonly property bool canReply: {
                 // Plasma may clear inline reply on actual expiry without
@@ -695,73 +743,24 @@ ColumnLayout {
             readonly property string senderDisplayName: history.displaySenderName(model?.applicationName, model?.applicationIconName)
             readonly property string distinctIconName: history.distinctNotificationIcon(
                 model?.iconName, model?.applicationIconName, model?.desktopEntry, model?.notifyRcName, model?.applicationName)
-            // Plasma's ImageRole is absent when there is no decoded QImage.
-            // Kirigami can paint a transparent placeholder at the requested size
-            // even for an empty source, so dimensions alone are not sufficient.
-            readonly property bool hasValidImage: !isGroup
+            readonly property bool hasImageCandidate: !isGroup
                 && model?.image !== undefined && model?.image !== null && model?.image !== ""
-                && imageVisualProbe.valid
-                && imageVisualProbe.paintedWidth > 0
-                && imageVisualProbe.paintedHeight > 0
-            readonly property bool hasValidDistinctIcon: !isGroup
-                && !hasValidImage
-                && distinctIconName.length > 0
-                && iconVisualProbe.valid
-                && iconVisualProbe.status === Kirigami.Icon.Ready
-                && iconVisualProbe.paintedWidth > 0
-                && iconVisualProbe.paintedHeight > 0
-            readonly property bool hasLeadingVisual: hasValidImage || hasValidDistinctIcon
+            property bool leadingImageFailed: false
+            readonly property var watchedImage: model?.image
+            onWatchedImageChanged: leadingImageFailed = false
 
             onNotificationIdChanged: {
                 if (replyInput) replyInput.clear();
                 bodyExpanded = false;
                 swipeOffset = 0;
                 swipingOut = false;
+                leadingImageFailed = false;
+                appLogoIcon.fallbackStage = 0;
             }
 
             width: Math.max(1, list.width - (list.contentHeight > list.height + 2 ? 12 : 2))
             implicitHeight: content.implicitHeight
             height: implicitHeight
-
-            Item {
-                width: 0
-                height: 0
-                opacity: 0
-                enabled: false
-
-                Kirigami.Icon {
-                    id: requestedAppIcon
-                    width: ClockMetrics.appLogoIconSize
-                    height: ClockMetrics.appLogoIconSize
-                    source: !card.inGroup && !history.isSystemDaemon(card.model?.applicationName, card.model?.applicationIconName)
-                        ? String(card.model?.applicationIconName || "") : ""
-                    fallback: ""
-                }
-                Kirigami.Icon {
-                    id: systemFallbackAppIcon
-                    width: ClockMetrics.appLogoIconSize
-                    height: ClockMetrics.appLogoIconSize
-                    source: !card.inGroup ? "org.kde.systemsettings" : ""
-                    fallback: ""
-                }
-                Kirigami.Icon {
-                    id: imageVisualProbe
-                    width: 48
-                    height: 48
-                    source: (!card.isGroup && card.model?.image !== undefined && card.model?.image !== null)
-                        ? card.model.image : ""
-                    fallback: ""
-                    roundToIconSize: false
-                }
-                Kirigami.Icon {
-                    id: iconVisualProbe
-                    width: 48
-                    height: 48
-                    source: (!card.isGroup && !card.hasValidImage) ? card.distinctIconName : ""
-                    fallback: ""
-                    roundToIconSize: false
-                }
-            }
 
             function toggleExpandFromMenu() {
                 if (card.bodyExpandable)
@@ -868,7 +867,7 @@ ColumnLayout {
                 target: card
                 property: "swipeOffset"
                 to: 0
-                duration: 180
+                duration: Kirigami.Units.shortDuration > 0 ? 180 : 0
                 easing.type: Easing.OutCubic
             }
 
@@ -876,7 +875,7 @@ ColumnLayout {
                 id: swipeDismissAnim
                 target: card
                 property: "swipeOffset"
-                duration: 140
+                duration: Kirigami.Units.shortDuration > 0 ? 140 : 0
                 easing.type: Easing.OutQuad
                 onFinished: {
                     if (card.swipingOut) {
@@ -950,22 +949,36 @@ ColumnLayout {
                             objectName: "wmNotificationAppIcon"
                             Layout.preferredWidth: ClockMetrics.appLogoIconSize
                             Layout.preferredHeight: ClockMetrics.appLogoIconSize
-                            readonly property bool useRequested: String(requestedAppIcon.source).length > 0
-                                && requestedAppIcon.valid
-                                && requestedAppIcon.paintedWidth > 0
-                                && requestedAppIcon.paintedHeight > 0
-                            readonly property bool useSystemThemeIcon: !useRequested
-                                && systemFallbackAppIcon.valid
-                                && systemFallbackAppIcon.paintedWidth > 0
-                                && systemFallbackAppIcon.paintedHeight > 0
+                            readonly property string requestedSource: !card.inGroup
+                                && !history.isSystemDaemon(card.model?.applicationName, card.model?.applicationIconName)
+                                ? String(card.model?.applicationIconName || "").trim() : ""
                             readonly property string nativeFallbackSource: history.resolveNativeIcon("configure-symbolic")
                                 || history.resolveNativeIcon("notifications-symbolic")
-                            source: useRequested ? requestedAppIcon.source
-                                : (useSystemThemeIcon ? "org.kde.systemsettings" : nativeFallbackSource)
+                            property int fallbackStage: 0
+                            onRequestedSourceChanged: fallbackStage = 0
+                            readonly property int effectiveStage: requestedSource.length > 0
+                                ? fallbackStage : Math.max(1, fallbackStage)
+                            function checkAdvanceFallback() {
+                                if (card.inGroup || String(source).length === 0)
+                                    return;
+                                if (!valid || status === Kirigami.Icon.Error
+                                        || (status === Kirigami.Icon.Ready && paintedWidth <= 0)) {
+                                    if (effectiveStage === 0)
+                                        fallbackStage = 1;
+                                    else if (effectiveStage === 1 && nativeFallbackSource.length > 0)
+                                        fallbackStage = 2;
+                                }
+                            }
+                            source: card.inGroup ? ""
+                                : (effectiveStage === 0 ? requestedSource
+                                    : (effectiveStage === 1 ? "org.kde.systemsettings" : nativeFallbackSource))
                             fallback: ""
+                            onValidChanged: Qt.callLater(appLogoIcon.checkAdvanceFallback)
+                            onStatusChanged: Qt.callLater(appLogoIcon.checkAdvanceFallback)
+                            Component.onCompleted: Qt.callLater(appLogoIcon.checkAdvanceFallback)
                             visible: !card.inGroup && String(source).length > 0 && valid
                             roundToIconSize: false
-                            isMask: !useRequested && !useSystemThemeIcon
+                            isMask: effectiveStage >= 2
                             color: history.themePalette.text
                         }
 
@@ -987,7 +1000,7 @@ ColumnLayout {
                             glyphSize: 13
                             tooltipText: i18n("More options")
                             opacity: (groupHover.hovered || activeFocus || groupCloseBtn.activeFocus || (card.menuOpenForThis && history.contextMenuOnHeader)) ? 1.0 : 0.0
-                            Behavior on opacity { NumberAnimation { duration: 100 } }
+                            Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration > 0 ? 100 : 0 } }
                             onClicked: card.openContextMenu(groupMoreBtn, 0, groupMoreBtn.height + 4, true)
                         }
 
@@ -1001,7 +1014,7 @@ ColumnLayout {
                             tooltipText: i18n("Clear all notifications from %1", card.senderDisplayName)
                             visible: !!card.model?.closable
                             opacity: (groupHover.hovered || activeFocus || groupMoreBtn.activeFocus || (card.menuOpenForThis && history.contextMenuOnHeader)) ? 1.0 : 0.0
-                            Behavior on opacity { NumberAnimation { duration: 100 } }
+                            Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration > 0 ? 100 : 0 } }
                             onClicked: card.dismissCurrent()
                         }
                     }
@@ -1080,7 +1093,7 @@ ColumnLayout {
                                 glyphSize: 13
                                 tooltipText: i18n("More options")
                                 opacity: (cardHover.hovered || (card.menuOpenForThis && !history.contextMenuOnHeader) || activeFocus || cardCloseBtn.activeFocus) ? 1.0 : 0.0
-                                Behavior on opacity { NumberAnimation { duration: 100 } }
+                                Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration > 0 ? 100 : 0 } }
                                 onClicked: card.openContextMenu(moreOptionsBtn, 0, moreOptionsBtn.height + 4, false)
                             }
 
@@ -1094,7 +1107,7 @@ ColumnLayout {
                                 visible: !!card.model?.closable
                                 tooltipText: i18n("Dismiss notification")
                                 opacity: (cardHover.hovered || (card.menuOpenForThis && !history.contextMenuOnHeader) || activeFocus || moreOptionsBtn.activeFocus) ? 1.0 : 0.0
-                                Behavior on opacity { NumberAnimation { duration: 100 } }
+                                Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration > 0 ? 100 : 0 } }
                                 onClicked: card.dismissCurrent()
                             }
                         }
@@ -1112,14 +1125,28 @@ ColumnLayout {
 
                             Kirigami.Icon {
                                 id: leadingNotificationIcon
-                                visible: card.hasLeadingVisual
+                                readonly property bool tryingImage: card.hasImageCandidate && !card.leadingImageFailed
+                                readonly property bool hasCandidate: !card.isGroup
+                                    && (tryingImage || card.distinctIconName.length > 0)
+                                function checkLeadingVisual() {
+                                    if (!tryingImage)
+                                        return;
+                                    if (!valid || status === Kirigami.Icon.Error
+                                            || (status === Kirigami.Icon.Ready && paintedWidth <= 0)) {
+                                        card.leadingImageFailed = true;
+                                    }
+                                }
                                 Layout.preferredWidth: 48
                                 Layout.preferredHeight: 48
                                 Layout.alignment: Qt.AlignTop
-                                source: card.hasValidImage ? card.model?.image
-                                    : (card.hasValidDistinctIcon ? card.distinctIconName : "")
+                                source: tryingImage ? card.model?.image
+                                    : (!card.isGroup ? card.distinctIconName : "")
                                 fallback: ""
                                 roundToIconSize: false
+                                onValidChanged: Qt.callLater(leadingNotificationIcon.checkLeadingVisual)
+                                onStatusChanged: Qt.callLater(leadingNotificationIcon.checkLeadingVisual)
+                                Component.onCompleted: Qt.callLater(leadingNotificationIcon.checkLeadingVisual)
+                                visible: hasCandidate && valid && (status !== Kirigami.Icon.Ready || paintedWidth > 0)
                             }
 
                             ColumnLayout {
@@ -1236,11 +1263,11 @@ ColumnLayout {
                             visible: card.runningJob && !card.isGroup
                             FlyoutButton {
                                 visible: !!card.model?.suspendable
-                                text: card.model?.jobState === NotificationManager.Notifications.JobStateSuspended
+                                text: Number(card.model?.jobState ?? -1) === Number(NotificationManager.Notifications.JobStateSuspended)
                                     ? i18n("Resume") : i18n("Pause")
                                 onClicked: {
                                     const idx = history.notificationModel.index(card.sourceRow, 0);
-                                    if (card.model?.jobState === NotificationManager.Notifications.JobStateSuspended)
+                                    if (Number(card.model?.jobState ?? -1) === Number(NotificationManager.Notifications.JobStateSuspended))
                                         history.notificationModel.resumeJob(idx);
                                     else
                                         history.notificationModel.suspendJob(idx);

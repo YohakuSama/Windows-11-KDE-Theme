@@ -194,10 +194,11 @@ def plan_kvantum(directory, mode, selection, link=None, selection_bg=None):
         path = owned_file(directory / filename)
         old = path.read_bytes()
         new = patch(old.decode("utf-8"), spec, values)
-        if filename.endswith(".svg"):
-            ET.fromstring(new)
-        if old != new.encode("utf-8"):
-            pending[path] = (old, new.encode("utf-8"))
+        new_bytes = new.encode("utf-8")
+        if old != new_bytes:
+            if filename.endswith(".svg"):
+                ET.fromstring(new)
+            pending[path] = (old, new_bytes)
     return pending
 
 

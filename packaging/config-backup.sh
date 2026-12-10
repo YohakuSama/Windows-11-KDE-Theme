@@ -333,6 +333,10 @@ restore_backup_snapshot() {
         echo "Restore of $id did not complete; undo snapshot: $undo" >&2
         return 1
     fi
+    if command -v kreadconfig6 >/dev/null 2>&1 && command -v kwriteconfig6 >/dev/null 2>&1; then
+        restored_sound_theme="$(kreadconfig6 --file kdeglobals --group Sounds --key Theme --default ocean 2>/dev/null || echo ocean)"
+        kwriteconfig6 --notify --file kdeglobals --group Sounds --key Theme "$restored_sound_theme" 2>/dev/null || true
+    fi
     dbus-send --session --type=method_call --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure 2>/dev/null || true
     echo "Restored $id. Log out and back in to finish (shortcuts, fonts, GTK apps)."
 }

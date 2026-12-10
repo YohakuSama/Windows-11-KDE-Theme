@@ -953,7 +953,13 @@ void WindowsModernCornersEffect::syncOverviewDockBackdrops()
         if (!rootItem) {
             continue;
         }
-        QQuickItem *thumb = findThumbnailForWindowId(rootItem, w->internalId());
+        auto existingOv = m_overviewDocks.find(w);
+        QQuickItem *thumb = (existingOv != m_overviewDocks.end()
+                             && existingOv->thumbnailItem
+                             && existingOv->thumbnailItem->window() == view->window()
+                             && existingOv->thumbnailItem->isVisible())
+            ? existingOv->thumbnailItem.data()
+            : findThumbnailForWindowId(rootItem, w->internalId());
         if (!thumb) {
             continue;
         }
@@ -1333,6 +1339,17 @@ bool WindowsModernCornersEffect::isClientSidePopupApp(const KWin::EffectWindow *
     if (!w) {
         return false;
     }
+    const auto cachedIt = m_clientPopupCache.constFind(w);
+    if (cachedIt != m_clientPopupCache.constEnd()) {
+        return cachedIt.value() > 0;
+    }
+
+    auto cacheAndReturn = [this, w](bool excluded) -> bool {
+        if (!w->isDeleted()) {
+            m_clientPopupCache.insert(w, excluded ? int8_t(1) : int8_t(0));
+        }
+        return excluded;
+    };
 
     auto matchesSelfDrawnPopupFamily = [](const QString &ident) -> bool {
         if (ident.isEmpty()) {
@@ -1454,11 +1471,11 @@ bool WindowsModernCornersEffect::isClientSidePopupApp(const KWin::EffectWindow *
         const KWin::SurfaceInterface *surf = w->surface();
         const bool hasBlur = surf && !surf->blurRegion().isEmpty();
         if (!hasBlur && !rootParent->hasDecoration()) {
-            return true;
+            return cacheAndReturn(true);
         }
     }
 
-    return false;
+    return cacheAndReturn(false);
 }
 
 namespace
@@ -1766,7 +1783,10 @@ KWin::RectF WindowsModernCornersEffect::framelessShadowLogicalRect(const KWin::E
         && m_popups.contains(const_cast<KWin::EffectWindow *>(w));
     const double pad = double(isMenu ? kMenuShadowSpreadDip : kShadowSpreadDip) + 2.0;
     const double offY = double(isMenu ? kMenuShadowOffsetYDip : kFramelessShadowOffsetYDip);
-    return fg.adjusted(-pad, -(pad - offY), pad, pad + offY);
+    // Cover the +-6 DIP directional menu open reveal so concurrent taskbar repaints
+    // never leave an outer 6 DIP shadow strip behind.
+    const double slidePadY = (isMenu && !w->isDeleted()) ? 6.0 : 0.0;
+    return fg.adjusted(-pad, -(pad - offY + slidePadY), pad, pad + offY + slidePadY);
 }
 
 void WindowsModernCornersEffect::syncWindowState(KWin::EffectWindow *w, bool immediate)
@@ -2047,6 +2067,7 @@ void WindowsModernCornersEffect::handleWindowAdded(KWin::EffectWindow *w)
                                  [this, guardedW, isLive]() {
                                      if (isLive()) {
                                          KWin::EffectWindow *ew = guardedW.data();
+                                         m_clientPopupCache.remove(ew);
                                          syncWindowState(ew, false);
                                          syncPopupState(ew);
                                          applyPopupForceBlurRole(ew);
@@ -2184,6 +2205,7 @@ void WindowsModernCornersEffect::handleWindowDeleted(KWin::EffectWindow *w)
     }
     m_slidePopups.remove(w);
     m_popupCardsCache.remove(w);
+    m_clientPopupCache.remove(w);
     refreshModalSmokeStates();
 }
 
@@ -2275,6 +2297,9 @@ void WindowsModernCornersEffect::prePaintScreen(KWin::ScreenPrePaintData &data)
             const KWin::Rect interiorSafe = (fg.width() > 2.0 * inset && fg.height() > 2.0 * inset)
                 ? fg.adjusted(inset, inset, -inset, -inset).toRect()
                 : KWin::Rect();
+            if (!interiorSafe.isEmpty() && interiorSafe.contains(data.paint.boundingRect())) {
+                return;
+            }
             const KWin::Region ringRegion = interiorSafe.isEmpty()
                 ? KWin::Region(aligned)
                 : (KWin::Region(aligned) - interiorSafe);
@@ -2322,9 +2347,17 @@ void WindowsModernCornersEffect::prePaintScreen(KWin::ScreenPrePaintData &data)
                 it->currentSmokeWeight = it->targetSmokeWeight;
             } else {
                 const float step = float(std::min(1.0, dtMs / durationMs));
-                it->currentRadiiDip += (it->targetRadiiDip - it->currentRadiiDip) * step;
-                it->currentActiveWeight += (it->targetActiveWeight - it->currentActiveWeight) * step;
-                it->currentSmokeWeight += (it->targetSmokeWeight - it->currentSmokeWeight) * step;
+                const auto moveTowards = [](float cur, float tgt, float maxDelta) {
+                    const float diff = tgt - cur;
+                    return (std::abs(diff) <= maxDelta) ? tgt : (cur + std::copysign(maxDelta, diff));
+                };
+                const float rStep = step * kNormalCornerRadiusDip;
+                it->currentRadiiDip.setX(moveTowards(it->currentRadiiDip.x(), it->targetRadiiDip.x(), rStep));
+                it->currentRadiiDip.setY(moveTowards(it->currentRadiiDip.y(), it->targetRadiiDip.y(), rStep));
+                it->currentRadiiDip.setZ(moveTowards(it->currentRadiiDip.z(), it->targetRadiiDip.z(), rStep));
+                it->currentRadiiDip.setW(moveTowards(it->currentRadiiDip.w(), it->targetRadiiDip.w(), rStep));
+                it->currentActiveWeight = moveTowards(it->currentActiveWeight, it->targetActiveWeight, step);
+                it->currentSmokeWeight = moveTowards(it->currentSmokeWeight, it->targetSmokeWeight, step);
                 if (radiiNearlyEqual(it->currentRadiiDip, it->targetRadiiDip)) {
                     it->currentRadiiDip = it->targetRadiiDip;
                 }
@@ -2336,14 +2369,29 @@ void WindowsModernCornersEffect::prePaintScreen(KWin::ScreenPrePaintData &data)
                 }
             }
 
-            syncWindowState(w, false);
+            if (radiiDiff || smokeDiff) {
+                syncWindowState(w, false);
+            }
 
             const bool stillAnimating = !radiiNearlyEqual(it->currentRadiiDip, it->targetRadiiDip)
                 || std::abs(it->currentActiveWeight - it->targetActiveWeight) > 0.01f
                 || std::abs(it->currentSmokeWeight - it->targetSmokeWeight) > 0.01f;
             if (stillAnimating) {
                 anyAnimating = true;
-                if (it->hasFramelessShadow && KWin::effects) {
+                if (!radiiDiff && !smokeDiff && KWin::effects) {
+                    // Pure active-focus border/shadow transition: damage only the border + shadow ring
+                    // rather than re-shading the entire interior client surface.
+                    const KWin::RectF fg = w->frameGeometry();
+                    const KWin::Rect outer = (it->hasFramelessShadow ? framelessShadowLogicalRect(w) : w->expandedGeometry()).toAlignedRect();
+                    const double maxR = double(std::max({it->currentRadiiDip.x(), it->currentRadiiDip.y(),
+                                                         it->currentRadiiDip.z(), it->currentRadiiDip.w()})) + 2.0;
+                    if (fg.width() > 2.0 * maxR && fg.height() > 2.0 * maxR) {
+                        const KWin::Rect inner = fg.adjusted(maxR, maxR, -maxR, -maxR).toRect();
+                        KWin::effects->addRepaint(KWin::Region(outer) - inner);
+                    } else {
+                        KWin::effects->addRepaint(outer);
+                    }
+                } else if (it->hasFramelessShadow && KWin::effects) {
                     KWin::effects->addRepaint(framelessShadowLogicalRect(w));
                 } else {
                     w->addRepaintFull();
@@ -2507,7 +2555,7 @@ bool WindowsModernCornersEffect::paintWindowImpl(
             const double dx = data.xTranslation();
             const double dy = data.yTranslation();
             const double op = data.opacity();
-            if (std::abs(dx) > 0.001 || std::abs(dy) > 0.001 || (w->isDeleted() && op < 0.999)) {
+            if (std::abs(dx) > 0.001 || std::abs(dy) > 0.001 || (w->isDeleted() && op < 0.999999)) {
                 const KWin::RectF eg = w->expandedGeometry();
                 const KWin::RectF screenGeo = KWin::effects
                     ? KWin::effects->clientArea(KWin::FullScreenArea, w)
@@ -2550,7 +2598,7 @@ bool WindowsModernCornersEffect::paintWindowImpl(
                     // Restore 100% opacity and translate across the full clip span so BlurEffect::drawWindow,
                     // renderAcrylicBackdrop, and ItemRendererOpenGL slide at full 26H2 Acrylic opacity.
                     double oneMinusT = 0.0;
-                    if (op < 0.999) {
+                    if (op < 0.999999) {
                         const double t = std::clamp(op, 0.0, 1.0);
                         if (t <= 0.001) {
                             return true;
@@ -2814,7 +2862,11 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
         ? unionGlobal.adjusted(-kPyramidHaloDip, -kPyramidHaloDip, kPyramidHaloDip, kPyramidHaloDip)
               .toAlignedRect()
               .intersected(viewportLogical)
-        : cardUnionLogical;
+        : ((!useTaskbarWallpaper && clip)
+               ? viewport.mapFromDeviceCoordinatesAligned(deviceRegion.boundingRect())
+                     .adjusted(-2, -2, 2, 2)
+                     .intersected(cardUnionLogical)
+               : cardUnionLogical);
     if (blitLogical.isEmpty()) {
         return;
     }

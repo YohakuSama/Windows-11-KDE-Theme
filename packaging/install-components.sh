@@ -406,9 +406,15 @@ wm_install_sounds() {
     if command -v kwriteconfig6 >/dev/null && command -v kreadconfig6 >/dev/null; then
         ensure_dir "$backup_dir"
         [ -f "$backup_dir/sound-theme" ] || kreadconfig6 --file kdeglobals --group Sounds --key Theme --default ocean > "$backup_dir/sound-theme"
+        [ -f "$backup_dir/sound-enable" ] || kreadconfig6 --file kdeglobals --group Sounds --key Enable --default true > "$backup_dir/sound-enable"
         local target="windows-modern"
-        [ "$(kreadconfig6 --file kdeglobals --group General --key ColorScheme)" = "WindowsModernLight" ] && target="windows-modern-light"
+        if [ "${WM_SOUND_VARIANT:-}" = "light" ]; then
+            target="windows-modern-light"
+        elif [ "${WM_SOUND_VARIANT:-}" != "dark" ] && [ "$(kreadconfig6 --file kdeglobals --group General --key ColorScheme)" = "WindowsModernLight" ]; then
+            target="windows-modern-light"
+        fi
         kwriteconfig6 --notify --file kdeglobals --group Sounds --key Theme "$target"
+        kwriteconfig6 --notify --file kdeglobals --group Sounds --key Enable --type bool true
         if [ ! -L "$notifyrc" ]; then
             if [ ! -f "$backup_dir/plasma_workspace.notifyrc" ] && [ ! -f "$backup_dir/plasma_workspace.notifyrc.none" ]; then
                 [ -f "$notifyrc" ] && cp -a "$notifyrc" "$backup_dir/plasma_workspace.notifyrc" || : > "$backup_dir/plasma_workspace.notifyrc.none"
@@ -419,6 +425,10 @@ wm_install_sounds() {
                 kwriteconfig6 --file plasma_workspace.notifyrc --group Event/notification --key Action "Popup|Sound"
                 kwriteconfig6 --file plasma_workspace.notifyrc --group Event/notification --key Sound "message-new-instant"
             fi
+            [ -z "$(kreadconfig6 --file plasma_workspace.notifyrc --group Event/deviceAdded --key Action)" ] && \
+                kwriteconfig6 --file plasma_workspace.notifyrc --group Event/deviceAdded --key Action Sound
+            [ -z "$(kreadconfig6 --file plasma_workspace.notifyrc --group Event/deviceRemoved --key Action)" ] && \
+                kwriteconfig6 --file plasma_workspace.notifyrc --group Event/deviceRemoved --key Action Sound
         fi
     fi
     info "Windows 11 26H2 sound theme installed."

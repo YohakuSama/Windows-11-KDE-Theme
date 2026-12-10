@@ -311,7 +311,7 @@ def wallpaper_tints(package, sync=None):
     return colors, validate
 
 
-def patch_window_svg(svg, active, inactive):
+def patch_window_svg(svg, active, inactive, *, validate_xml=True):
     # Keep the existing Kvantum artwork and every non-window role intact.
     # The two window paths already implement active/inactive state selection.
     for element, color in (("window-normal", active), ("window-normal-inactive", inactive)):
@@ -346,7 +346,8 @@ def patch_window_svg(svg, active, inactive):
                 svg, count = re.subn(pattern, lambda match: match[1] + color + match[2], svg)
                 if count != 1:
                     raise ValueError("Unexpected or missing Kvantum toolbar element: " + role)
-    ET.fromstring(svg)
+    if validate_xml:
+        ET.fromstring(svg)
     return svg
 
 
@@ -385,8 +386,10 @@ def plan_local(aurorae_dir, kvantum_dir, colors, owned_file=None):
             kvantum = kvantum_dir / ("Windows-modernDark.svg" if mode == "dark" else "Windows-modern.svg")
             if kvantum.exists() or kvantum.is_symlink():
                 old = check_owned(kvantum).read_bytes()
-                new = patch_window_svg(old.decode("utf-8"), active or base, base).encode("utf-8")
+                new_str = patch_window_svg(old.decode("utf-8"), active or base, base, validate_xml=False)
+                new = new_str.encode("utf-8")
                 if old != new:
+                    ET.fromstring(new_str)
                     pending[kvantum] = (old, new)
     return pending
 

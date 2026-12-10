@@ -3,6 +3,7 @@ Name=Windows 11 Dark
 Comment=Windows 11 26H2 system sounds (Dark mode)
 Inherits=freedesktop
 Directories=stereo
+Example=theme-demo
 
 [stereo]
 OutputProfile=stereo

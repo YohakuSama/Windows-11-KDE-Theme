@@ -256,6 +256,7 @@ menu() {
     echo -e "    ${BOLD}18${RESET}) Dependencies only (Kvantum, Python runtime, C++ build headers)"
     echo -e "    ${BOLD}19${RESET}) Fonts: Windows 11 26H2 Segoe UI & Cascadia Mono"
     echo -e "    ${BOLD}20${RESET}) Desktop right-click context menu (C++ — requires compiler)"
+    echo -e "    ${BOLD}21${RESET}) Sounds: Windows 11 26H2 system sound theme (Dark & Light)"
     echo ""
     echo -e "    ${BOLD}0${RESET})  Quit"
     echo ""
@@ -289,6 +290,7 @@ menu() {
         18) install_component deps ;;
         19) install_component fonts ;;
         20) install_component contextmenu ;;
+        21) install_component sounds ;;
         0)  echo "Nothing installed."; exit 0 ;;
         *)  err "Invalid choice."; exit 1 ;;
     esac
@@ -390,7 +392,7 @@ case "${1:-menu}" in
         python3 -I "$SRC_DIR/scripts/install-translations.py" || FAILED_COMPONENTS+=(translations)
         ;;
     *)
-        install_component "$1"
+        WM_SOUND_VARIANT="$variant_from_flag" install_component "$1"
         ;;
 esac
 

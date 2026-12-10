@@ -106,6 +106,19 @@ MouseArea {
         }
     }
     property bool wasExpanded: false
+    property bool flyoutPrewarmed: false
+    property bool flyoutWantOpen: false
+    property bool flyoutSyncLoad: false
+    readonly property ExpandedRepresentation clockPopupContent: clockPopupLoader.item as ExpandedRepresentation
+
+    Timer {
+        id: clockFlyoutPrewarmTimer
+        interval: 2000
+        running: !main.flyoutPrewarmed
+        repeat: false
+        onTriggered: main.flyoutPrewarmed = true
+    }
+
     function toggleFlyout(previous = plasmoidItem.flyoutOpen) {
         clockDialog.toggle(previous);
     }
@@ -218,24 +231,26 @@ MouseArea {
             const mirrored = Qt.application.layoutDirection === Qt.RightToLeft;
             const offset = PopupGeometry.notificationSlideOffset(
                 edge, main.effectiveScreenGeometry, main.panelGeometry, mirrored);
-            provider.setNotificationPopupSlide(clockPopupContent, offset, mirrored);
+            provider.setNotificationPopupSlide(main.clockPopupContent || clockPopupHost, offset, mirrored);
         }
         onVisibleChanged: {
             if (visible) {
+                main.flyoutPrewarmed = true;
                 lastMappedHeight = height;
                 applyNotificationSlide();
-                if (clockPopupContent) clockPopupContent.scheduleSplitBlur(true);
+                if (main.clockPopupContent) main.clockPopupContent.scheduleSplitBlur(true);
                 clockGeometryProbe.restart();
             } else {
+                main.flyoutWantOpen = false;
                 lastMappedHeight = 0;
                 clockGeometryProbe.stop();
                 clockGeometryProbe.retryCount = 0;
-                if (clockPopupContent && !main.plasmoidItem.allowSplitAcrylic)
-                    clockPopupContent.scheduleSplitBlur(false);
+                if (main.clockPopupContent && !main.plasmoidItem.allowSplitAcrylic)
+                    main.clockPopupContent.scheduleSplitBlur(false);
             }
         }
         onWidthChanged: if (visible) {
-            if (clockPopupContent) clockPopupContent.scheduleSplitBlurGeometry();
+            if (main.clockPopupContent) main.clockPopupContent.scheduleSplitBlurGeometry();
             clockGeometryProbe.restart();
         }
         onHeightChanged: if (visible) {
@@ -246,7 +261,7 @@ MouseArea {
                 clockDialog.visualParent = null;
                 clockDialog.visualParent = clockPopupAnchor;
             }
-            if (clockPopupContent) clockPopupContent.scheduleSplitBlurGeometry();
+            if (main.clockPopupContent) main.clockPopupContent.scheduleSplitBlurGeometry();
             clockGeometryProbe.restart();
         }
         onXChanged: if (visible) clockGeometryProbe.restart()
@@ -259,28 +274,58 @@ MouseArea {
                 console.warn("WM_POPUP clock: panel anchor not mapped");
                 return;
             }
+            main.flyoutSyncLoad = true;
+            main.flyoutWantOpen = true;
+            main.flyoutPrewarmed = true;
             clockPopupAnchor.sync();
             if (main.popupCoordinator)
                 main.popupCoordinator.prepareShellPopup("clock", clockDialog);
             applyNotificationSlide();
-            if (clockPopupContent)
-                clockPopupContent.applySplitBlur(true);
+            if (main.clockPopupContent)
+                main.clockPopupContent.applySplitBlur(true);
             visible = true;
             requestActivate();
         }
 
-        mainItem: ExpandedRepresentation {
-            id: clockPopupContent
-            clockApplet: main.plasmoidItem
-            splitBlurProvider: main.plasmoidItem.splitBlurProvider
-            allowSplitAcrylic: main.plasmoidItem.allowSplitAcrylic
-            popupGeometryPending: clockGeometryProbe.running
-            popupWindowY: clockDialog.y
-            popupWindowHeight: clockDialog.height
+        mainItem: FocusScope {
+            id: clockPopupHost
+            implicitWidth: main.clockPopupContent ? main.clockPopupContent.implicitWidth : 336
+            implicitHeight: main.clockPopupContent ? main.clockPopupContent.implicitHeight : 480
             width: implicitWidth
             height: implicitHeight
+            Layout.minimumWidth: implicitWidth
+            Layout.preferredWidth: implicitWidth
+            Layout.maximumWidth: implicitWidth
+            Layout.minimumHeight: implicitHeight
+            Layout.preferredHeight: implicitHeight
+            Layout.maximumHeight: implicitHeight
             focus: true
             Keys.onEscapePressed: clockDialog.dismissFromUser()
+
+            Loader {
+                id: clockPopupLoader
+                anchors.fill: parent
+                active: main.flyoutPrewarmed || main.flyoutWantOpen || clockDialog.visible
+                    || Boolean(main.plasmoidItem.expanded) || main.plasmoidItem.flyoutOpen
+                asynchronous: !(main.flyoutSyncLoad || main.flyoutWantOpen || clockDialog.visible
+                    || Boolean(main.plasmoidItem.expanded) || main.plasmoidItem.flyoutOpen)
+                onLoaded: {
+                    if (clockDialog.visible || main.flyoutWantOpen) {
+                        clockDialog.applyNotificationSlide();
+                        if (main.clockPopupContent)
+                            main.clockPopupContent.applySplitBlur(true);
+                    }
+                }
+                sourceComponent: ExpandedRepresentation {
+                    clockApplet: main.plasmoidItem
+                    splitBlurProvider: main.plasmoidItem.splitBlurProvider
+                    allowSplitAcrylic: main.plasmoidItem.allowSplitAcrylic
+                    popupGeometryPending: clockGeometryProbe.running
+                    popupWindowY: clockDialog.y
+                    popupWindowHeight: clockDialog.height
+                    focus: true
+                }
+            }
         }
     }
 

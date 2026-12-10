@@ -47,8 +47,104 @@ Item {
         availableWidth / (quickHome || quickDetail ? TrayMetrics.quickPanelWidth : TrayMetrics.standardFlyoutWidth),
         availableHeight / TrayMetrics.quickDetailMinimumHeight))
     property bool closingQuickSettingsRoute: false
+    property Item previousAnimatedApplet: null
+    property bool popupOpenSettled: false
+    readonly property bool drillAnimating: homeDrillAnim.running || detailDrillAnim.running
     readonly property Item effectiveApplet: container.displayedApplet
     readonly property bool effectiveQuickRoute: trayState.expanded ? trayState.quickSettingsRoute : closingQuickSettingsRoute
+
+    function resetDrillTransforms() {
+        homeDrillAnim.stop();
+        detailDrillAnim.stop();
+        homeDrillTranslate.x = 0;
+        actionPanel.opacity = 1;
+        detailDrillTranslate.x = 0;
+        container.opacity = 1;
+    }
+
+    function playHomeDrillEntrance(offsetX) {
+        detailDrillAnim.stop();
+        detailDrillTranslate.x = 0;
+        container.opacity = 1;
+        if (Kirigami.Units.shortDuration <= 0) {
+            resetDrillTransforms();
+            return;
+        }
+        homeDrillAnim.stop();
+        homeDrillTranslate.x = offsetX;
+        actionPanel.opacity = 0;
+        homeDrillAnim.start();
+    }
+
+    function playDetailDrillEntrance(offsetX) {
+        homeDrillAnim.stop();
+        homeDrillTranslate.x = 0;
+        actionPanel.opacity = 1;
+        if (Kirigami.Units.shortDuration <= 0) {
+            resetDrillTransforms();
+            return;
+        }
+        detailDrillAnim.stop();
+        detailDrillTranslate.x = offsetX;
+        container.opacity = 0;
+        detailDrillAnim.start();
+    }
+
+    onEffectiveAppletChanged: {
+        const prev = previousAnimatedApplet;
+        previousAnimatedApplet = effectiveApplet;
+        if (!popupOpenSettled || !popupDialog.visible || !trayState.expanded || trayState.overflowOpen) {
+            resetDrillTransforms();
+            return;
+        }
+        const mirrored = LayoutMirroring.enabled || Qt.application.layoutDirection === Qt.RightToLeft;
+        const distance = Math.max(12, Math.round(28 * uiScale));
+        if (effectiveApplet !== null) {
+            playDetailDrillEntrance(mirrored ? -distance : distance);
+        } else if (prev !== null) {
+            playHomeDrillEntrance(mirrored ? distance : -distance);
+        }
+    }
+
+    ParallelAnimation {
+        id: homeDrillAnim
+        NumberAnimation {
+            target: homeDrillTranslate
+            property: "x"
+            to: 0
+            duration: Kirigami.Units.shortDuration > 0 ? 167 : 0
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0, 0, 0, 1, 1, 1]
+        }
+        NumberAnimation {
+            target: actionPanel
+            property: "opacity"
+            to: 1
+            duration: Kirigami.Units.shortDuration > 0 ? 167 : 0
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0, 0, 0, 1, 1, 1]
+        }
+    }
+
+    ParallelAnimation {
+        id: detailDrillAnim
+        NumberAnimation {
+            target: detailDrillTranslate
+            property: "x"
+            to: 0
+            duration: Kirigami.Units.shortDuration > 0 ? 167 : 0
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0, 0, 0, 1, 1, 1]
+        }
+        NumberAnimation {
+            target: container
+            property: "opacity"
+            to: 1
+            duration: Kirigami.Units.shortDuration > 0 ? 167 : 0
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0, 0, 0, 1, 1, 1]
+        }
+    }
     Connections {
         target: popup.trayState
         function onExpandedChanged() {
@@ -145,8 +241,20 @@ Item {
     Connections {
         target: popup.popupDialog
         function onVisibleChanged() {
-            if (popup.popupDialog.visible && popup.quickHome)
-                container.triggerOpportunisticWifiScan();
+            if (popup.popupDialog.visible) {
+                popup.previousAnimatedApplet = popup.effectiveApplet;
+                popup.resetDrillTransforms();
+                Qt.callLater(() => {
+                    if (popup.popupDialog.visible)
+                        popup.popupOpenSettled = true;
+                });
+                if (popup.quickHome)
+                    container.triggerOpportunisticWifiScan();
+            } else {
+                popup.popupOpenSettled = false;
+                popup.previousAnimatedApplet = null;
+                popup.resetDrillTransforms();
+            }
         }
     }
 
@@ -375,6 +483,7 @@ Item {
                 Layout.maximumHeight: popup.mediaHeight
                 Layout.bottomMargin: popup.mediaGap
                 uiScale: popup.uiScale
+                playerModel: mediaModel
                 player: mediaModel.currentPlayer
                 acrylic: popup.splitAcrylic
                 visible: popup.separatedMedia
@@ -392,9 +501,11 @@ Item {
                 Layout.minimumHeight: popup.quickCardHeight
                 Layout.maximumHeight: popup.quickCardHeight
                 visible: !popup.effectiveApplet
+                clip: popup.drillAnimating
                 ActionPanel {
                     id: actionPanel
                     anchors.fill: parent
+                    transform: Translate { id: homeDrillTranslate; x: 0 }
                     uiScale: popup.uiScale
                     availableHeight: popup.settingsBudget
                     frameInset: 0
@@ -410,20 +521,27 @@ Item {
         }
 
         // Container for the active applet (themed or unknown)
-        PlasmoidPopupsContainer {
-            id: container
-            trayRoot: popup.trayRoot
-            trayState: popup.trayState
-            shellAccent: popup.shellAccent
+        Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             visible: popup.effectiveApplet !== null
-            Layout.topMargin: popup.themedActive || mergeHeadings ? 0 : popup.popupDialog.margins.top
+            clip: popup.drillAnimating
+            Layout.topMargin: popup.themedActive || container.mergeHeadings ? 0 : popup.popupDialog.margins.top
             Layout.minimumWidth: popup.themedActive ? 0 : Kirigami.Units.gridUnit * 12
             Layout.minimumHeight: popup.themedActive ? 0 : Kirigami.Units.gridUnit * 12
-            KeyNavigation.up: pinButton
-            KeyNavigation.backtab: pinButton
-            onVisibleChanged: if (visible) forceActiveFocus()
+
+            PlasmoidPopupsContainer {
+                id: container
+                anchors.fill: parent
+                transform: Translate { id: detailDrillTranslate; x: 0 }
+                trayRoot: popup.trayRoot
+                trayState: popup.trayState
+                shellAccent: popup.shellAccent
+                visible: popup.effectiveApplet !== null
+                KeyNavigation.up: pinButton
+                KeyNavigation.backtab: pinButton
+                onVisibleChanged: if (visible) forceActiveFocus()
+            }
         }
     }
 

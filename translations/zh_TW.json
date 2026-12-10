@@ -503,5 +503,21 @@
   "Show media controls": "顯示媒體控制項",
   "Login Failed": "登入失敗",
   "Type in Username and Password": "輸入使用者名稱與密碼",
-  "@info:placeholder no entries in the task switcher\u0004No open windows": "沒有開啟的視窗"
+  "@info:placeholder no entries in the task switcher\u0004No open windows": "沒有開啟的視窗",
+  "Browse": "瀏覽",
+  "Command history": "命令歷程記錄",
+  "Type the name of a program, folder, document, or Internet resource, and Plasma will open it for you.": "請輸入程式、資料夾、文件或網際網路資源的名稱，Plasma 將為您開啟。",
+  "You'll see your clipboard history here once you've copied something.": "複製內容後，您將在此處看到剪貼簿歷程記錄。",
+  "Microphone": "麥克風",
+  "Unpin %1": "取消釘選 %1",
+  "Edit quick settings": "編輯快速設定",
+  "Done": "完成",
+  "Volume mixer": "音量混音程式",
+  "Previous media player": "上一個媒體播放器",
+  "Next media player": "下一個媒體播放器",
+  "Quick settings tiles:": "快速設定磚：",
+  "Kaomoji": "顏文字",
+  "Symbols": "符號",
+  "No results found for \"%1\"": "找不到「%1」的相關結果",
+  "@info more events on the picked day than are listed\u0004+%1 more\u0000+%1 more": "另有 %1 項"
 }

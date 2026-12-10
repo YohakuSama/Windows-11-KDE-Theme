@@ -76,10 +76,10 @@ in
       wm_data="''${XDG_DATA_HOME:-$HOME/.local/share}"
       wm_state="''${XDG_STATE_HOME:-$HOME/.local/state}"
 
-      # Coexistence guard: never clobber an active imperative ./install-nixos.sh snapshot.
+      # Coexistence guard: never clobber an active imperative test snapshot.
       if [ -f "$wm_state/windows-modern-nixos-test/original/manifest.json" ] || \
          [ -f "$wm_state/windows-modern-nixos-test/owned-state" ]; then
-        echo "Windows Modern (Home Manager): active install-nixos.sh snapshot detected; skipping imperative config sync to preserve rollback state."
+        echo "Windows Modern (Home Manager): active imperative snapshot detected; run 'windows-11-kde-theme restore' first to preserve rollback state."
       else
         mkdir -p "$wm_config/Kvantum" \
                  "$wm_data/color-schemes" \
@@ -149,8 +149,9 @@ in
           "$kwrite" --file plasmanotifyrc --group Notifications --key LowPriorityHistory --type bool true
         fi
 
-        ${lib.optionalString (cfg.privateAssets.enable && cfg.privateAssets.installSounds) ''
-          "$kwrite" --file kdeglobals --group Sounds --key Theme "${soundThemeName}"
+        ${if (cfg.privateAssets.enable && cfg.privateAssets.installSounds) then ''
+          "$kwrite" --notify --file kdeglobals --group Sounds --key Theme "${soundThemeName}"
+          "$kwrite" --notify --file kdeglobals --group Sounds --key Enable --type bool true
           if [ ! -L "$wm_config/plasma_workspace.notifyrc" ]; then
             kread="${pkgs.kdePackages.kconfig}/bin/kreadconfig6"
             if [ -z "$("$kread" --file plasma_workspace.notifyrc --group Event/startkde --key Action)" ]; then
@@ -160,6 +161,31 @@ in
               "$kwrite" --file plasma_workspace.notifyrc --group Event/notification --key Action "Popup|Sound"
               "$kwrite" --file plasma_workspace.notifyrc --group Event/notification --key Sound "message-new-instant"
             fi
+            for wm_dev_ev in deviceAdded deviceRemoved; do
+              if [ -z "$("$kread" --file plasma_workspace.notifyrc --group "Event/$wm_dev_ev" --key Action)" ]; then
+                "$kwrite" --file plasma_workspace.notifyrc --group "Event/$wm_dev_ev" --key Action "Sound"
+              fi
+            done
+          fi
+        '' else ''
+          kread="${pkgs.kdePackages.kconfig}/bin/kreadconfig6"
+          wm_cur_sound="$("$kread" --file kdeglobals --group Sounds --key Theme)"
+          if [ "$wm_cur_sound" = "windows-modern" ] || [ "$wm_cur_sound" = "windows-modern-light" ]; then
+            "$kwrite" --notify --file kdeglobals --group Sounds --key Theme "ocean"
+          fi
+          if [ ! -L "$wm_config/plasma_workspace.notifyrc" ] && [ -f "$wm_config/plasma_workspace.notifyrc" ]; then
+            if [ "$("$kread" --file plasma_workspace.notifyrc --group Event/startkde --key Action)" = "Sound" ]; then
+              "$kwrite" --file plasma_workspace.notifyrc --group Event/startkde --key Action --delete
+            fi
+            if [ "$("$kread" --file plasma_workspace.notifyrc --group Event/notification --key Action)" = "Popup|Sound" ]; then
+              "$kwrite" --file plasma_workspace.notifyrc --group Event/notification --key Action --delete
+              "$kwrite" --file plasma_workspace.notifyrc --group Event/notification --key Sound --delete
+            fi
+            for wm_dev_ev in deviceAdded deviceRemoved; do
+              if [ "$("$kread" --file plasma_workspace.notifyrc --group "Event/$wm_dev_ev" --key Action)" = "Sound" ]; then
+                "$kwrite" --file plasma_workspace.notifyrc --group "Event/$wm_dev_ev" --key Action --delete
+              fi
+            done
           fi
         ''}
 

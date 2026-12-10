@@ -71,6 +71,7 @@ Item {
         ignoreUnknownSignals: true
         function onPopupBlurPreferencesChanged() {
             root.scheduleDialogBlur();
+            quickLinksDialog.applyQuickLinksEffects();
         }
     }
     // A mapped popup must not retain the focus group of a replaced host.
@@ -80,8 +81,10 @@ Item {
             root.applyDialogSlide();
             root.scheduleDialogBlur();
         }
-        if (quickLinksDialog && quickLinksDialog.visible)
+        if (quickLinksDialog && quickLinksDialog.visible) {
             quickLinksDialog.applyQuickLinksSlide();
+            quickLinksDialog.applyQuickLinksEffects();
+        }
     }
     Connections {
         target: main.panelContainment
@@ -227,16 +230,22 @@ Item {
         if (!startButton || !quickLinksAnchor.Window.window || !quickLinksAnchor.visible
             || startButton.width <= 0 || startButton.height <= 0)
             return;
-        const entries = [
-            { text: i18n("Software Center"), icon: "applications-all-symbolic", command: "plasma-discover" },
-            { text: i18n("Power Management"), icon: "preferences-system-power-management-symbolic", command: "systemsettings kcm_powerdevilprofilesconfig" },
-            { text: i18n("System Information"), icon: "computer-symbolic", command: "kinfocenter" },
-            { text: i18n("System Monitor"), icon: "speedometer-symbolic", command: "plasma-systemmonitor" },
-            { text: i18n("Settings"), icon: "preferences-system-symbolic", command: "systemsettings" },
-            { text: i18n("File Manager"), icon: "system-file-manager-symbolic", command: "dolphin" },
-            { text: i18n("Terminal"), icon: "utilities-terminal-symbolic", command: "konsole" },
-            { text: i18n("Search"), icon: "edit-find-symbolic", command: "", search: true }
+        const rawEntries = [
+            { text: i18n("Software Center"), icon: "applications-all-symbolic", command: "plasma-discover", section: 0 },
+            { text: i18n("Power Management"), icon: "preferences-system-power-management-symbolic", command: "systemsettings kcm_powerdevilprofilesconfig", section: 0 },
+            { text: i18n("System Information"), icon: "computer-symbolic", command: "kinfocenter", section: 0 },
+            { text: i18n("System Monitor"), icon: "speedometer-symbolic", command: "plasma-systemmonitor", section: 1 },
+            { text: i18n("Settings"), icon: "preferences-system-symbolic", command: "systemsettings", section: 1 },
+            { text: i18n("File Manager"), icon: "system-file-manager-symbolic", command: "dolphin", section: 1 },
+            { text: i18n("Terminal"), icon: "utilities-terminal-symbolic", command: "konsole", section: 1 },
+            { text: i18n("Search"), icon: "edit-find-symbolic", command: "", search: true, section: 2 }
         ].filter(entry => entry.search || String(StandardPaths.findExecutable(entry.command.split(" ")[0], [])).length > 0);
+        const entries = [];
+        for (let i = 0; i < rawEntries.length; ++i) {
+            if (i > 0 && rawEntries[i].section !== rawEntries[i - 1].section)
+                entries.push({ separator: true, text: "" });
+            entries.push(rawEntries[i]);
+        }
         quickLinksList.model = entries;
         if (root.visible)
             root.closeMenu();
@@ -261,7 +270,8 @@ Item {
         if (popupCoordinator)
             popupCoordinator.prepareShellPopup("start", quickLinksDialog);
         quickLinksDialog.applyQuickLinksSlide();
-        quickLinksList.currentIndex = fromPointer ? -1 : 0;
+        quickLinksDialog.applyQuickLinksEffects(true);
+        quickLinksList.currentIndex = fromPointer ? -1 : quickLinksList.firstSelectableIndex(0, 1);
         quickLinksDialog.visible = true;
         quickLinksDialog.requestActivate();
         quickLinksList.positionViewAtBeginning();
@@ -306,11 +316,30 @@ Item {
                 : Plasmoid.location === PlasmaCore.Types.RightEdge ? "right" : "";
             const offset = PopupGeometry.panelSlideOffset(
                 edge, main.effectiveScreenGeometry, main.panelGeometry, main.panelExtent);
-            main.splitBlurProvider.setPanelPopupSlide(quickLinksList, Plasmoid.location, offset);
+            main.splitBlurProvider.setPanelPopupSlide(quickLinksSurface, Plasmoid.location, offset);
         }
-        onWidthChanged: if (visible) applyQuickLinksSlide()
-        onHeightChanged: if (visible) applyQuickLinksSlide()
-        onVisibleChanged: if (visible) applyQuickLinksSlide()
+        function applyQuickLinksEffects(preOpen = false) {
+            if (!root.popupHost || typeof root.popupHost.setPopupCardsBlur !== "function")
+                return;
+            root.popupHost.setPopupCardsBlur(
+                quickLinksSurface,
+                [quickLinksSurface],
+                ControlMetrics.flyoutCornerRadius ?? ControlMetrics.overlayCornerRadius,
+                (quickLinksDialog.visible || preOpen) && root.menuTranslucent);
+        }
+        onWidthChanged: if (visible) {
+            applyQuickLinksSlide();
+            applyQuickLinksEffects();
+        }
+        onHeightChanged: if (visible) {
+            applyQuickLinksSlide();
+            applyQuickLinksEffects();
+        }
+        onVisibleChanged: {
+            if (visible)
+                applyQuickLinksSlide();
+            applyQuickLinksEffects();
+        }
         function closeCoordinatedPopup() {
             applyQuickLinksSlide();
             visible = false;
@@ -322,66 +351,126 @@ Item {
                 main.popupCoordinator.restoreShellPopupFocus();
         }
 
-        ListView {
-            id: quickLinksList
-            clip: true
-            LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
-            LayoutMirroring.childrenInherit: true
-            model: []
-            readonly property int rowHeight: StartMetrics.menuRowExtent(quickLinksMetrics.height)
-            implicitWidth: Math.max(1, Math.min(
-                main.effectiveScreenGeometry.width - (main.verticalPanel ? main.panelExtent : 0) - 32,
-                Math.max(232, ...model.map(entry => Math.ceil(quickLinksMetrics.advanceWidth(entry.text)) + 68))))
-            implicitHeight: Math.max(1, Math.min(count * rowHeight,
-                main.effectiveScreenGeometry.height - (main.verticalPanel ? 0 : main.panelExtent) - 32))
+        Item {
+            id: quickLinksContainer
+            implicitWidth: quickLinksList.implicitWidth
+            implicitHeight: quickLinksList.implicitHeight
             Layout.minimumWidth: implicitWidth
             Layout.maximumWidth: implicitWidth
             Layout.minimumHeight: implicitHeight
             Layout.maximumHeight: implicitHeight
-            FontMetrics { id: quickLinksMetrics; font: Kirigami.Theme.defaultFont }
-            function focusRow() {
-                if (currentIndex >= 0 && currentItem)
-                    currentItem.forceActiveFocus();
-                else
-                    forceActiveFocus();
+
+            Item {
+                id: quickLinksSurface
+                x: -quickLinksDialog.margins.left
+                y: -quickLinksDialog.margins.top
+                width: Math.max(0, quickLinksContainer.width + quickLinksDialog.margins.left + quickLinksDialog.margins.right)
+                height: Math.max(0, quickLinksContainer.height + quickLinksDialog.margins.top + quickLinksDialog.margins.bottom)
+                enabled: false
+                onWidthChanged: if (quickLinksDialog.visible) quickLinksDialog.applyQuickLinksEffects()
+                onHeightChanged: if (quickLinksDialog.visible) quickLinksDialog.applyQuickLinksEffects()
             }
-            function moveRow(direction) {
-                if (count <= 0) return;
-                if (currentIndex < 0)
-                    currentIndex = direction >= 0 ? 0 : count - 1;
-                else
-                    currentIndex = (currentIndex + direction + count) % count;
-                positionViewAtIndex(currentIndex, ListView.Contain);
-                focusRow();
-            }
-            Keys.onEscapePressed: quickLinksDialog.dismiss()
-            Keys.onUpPressed: moveRow(-1)
-            Keys.onDownPressed: moveRow(1)
-            Keys.onBacktabPressed: moveRow(-1)
-            Keys.onTabPressed: event => moveRow(event.modifiers & Qt.ShiftModifier ? -1 : 1)
-            Keys.onReturnPressed: event => { if (!event.isAutoRepeat && currentItem) currentItem.activated(); }
-            Keys.onEnterPressed: event => { if (!event.isAutoRepeat && currentItem) currentItem.activated(); }
-            Keys.onSpacePressed: event => { if (!event.isAutoRepeat && currentItem) currentItem.activated(); }
-            delegate: PowerOption {
-                required property var modelData
-                required property int index
-                width: quickLinksList.width
-                iconSource: modelData.icon
-                label: modelData.text
-                onHovered: {
-                    quickLinksList.currentIndex = index;
-                    if (!activeFocus)
-                        quickLinksList.forceActiveFocus();
+
+            ListView {
+                id: quickLinksList
+                anchors.fill: parent
+                clip: true
+                LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+                LayoutMirroring.childrenInherit: true
+                model: []
+                readonly property int rowHeight: StartMetrics.menuRowExtent(quickLinksMetrics.height)
+                readonly property int separatorHeight: StartMetrics.menuSeparatorHeight
+                readonly property int totalModelHeight: model.reduce(
+                    (sum, entry) => sum + (entry.separator ? separatorHeight : rowHeight), 0)
+                implicitWidth: Math.max(1, Math.min(
+                    main.effectiveScreenGeometry.width - (main.verticalPanel ? main.panelExtent : 0) - 32,
+                    Math.max(232, ...model.map(entry => entry.separator ? 0 : Math.ceil(quickLinksMetrics.advanceWidth(entry.text)) + 68))))
+                implicitHeight: Math.max(1, Math.min(totalModelHeight,
+                    main.effectiveScreenGeometry.height - (main.verticalPanel ? 0 : main.panelExtent) - 32))
+                FontMetrics { id: quickLinksMetrics; font: Kirigami.Theme.defaultFont }
+                function firstSelectableIndex(start, step) {
+                    if (count <= 0) return -1;
+                    for (let n = 0; n < count; ++n) {
+                        const idx = ((start + n * step) % count + count) % count;
+                        if (!model[idx]?.separator)
+                            return idx;
+                    }
+                    return -1;
                 }
-                onNavigationRequested: direction => quickLinksList.moveRow(direction)
-                onActivated: {
-                    const entry = modelData;
-                    if (entry.search) {
-                        quickLinksDialog.visible = false;
-                        main.openSearch(null, false);
-                    } else if (commandSource.exec(entry.command)) {
-                        // Launch before releasing the popup's Wayland focus.
-                        quickLinksDialog.visible = false;
+                function focusRow() {
+                    if (currentIndex >= 0 && currentItem)
+                        currentItem.forceActiveFocus();
+                    else
+                        forceActiveFocus();
+                }
+                function moveRow(direction) {
+                    if (count <= 0) return;
+                    const step = direction >= 0 ? 1 : -1;
+                    const start = currentIndex < 0
+                        ? (step > 0 ? 0 : count - 1)
+                        : currentIndex + step;
+                    const next = firstSelectableIndex(start, step);
+                    if (next < 0) return;
+                    currentIndex = next;
+                    positionViewAtIndex(currentIndex, ListView.Contain);
+                    focusRow();
+                }
+                Keys.onEscapePressed: quickLinksDialog.dismiss()
+                Keys.onUpPressed: moveRow(-1)
+                Keys.onDownPressed: moveRow(1)
+                Keys.onBacktabPressed: moveRow(-1)
+                Keys.onTabPressed: event => moveRow(event.modifiers & Qt.ShiftModifier ? -1 : 1)
+                Keys.onReturnPressed: event => { if (!event.isAutoRepeat && currentItem && !model[currentIndex]?.separator) currentItem.activated(); }
+                Keys.onEnterPressed: event => { if (!event.isAutoRepeat && currentItem && !model[currentIndex]?.separator) currentItem.activated(); }
+                Keys.onSpacePressed: event => { if (!event.isAutoRepeat && currentItem && !model[currentIndex]?.separator) currentItem.activated(); }
+                delegate: Item {
+                    id: quickLinkRow
+                    required property var modelData
+                    required property int index
+                    readonly property bool isSeparator: !!modelData.separator
+                    width: quickLinksList.width
+                    height: isSeparator ? quickLinksList.separatorHeight : quickLinksList.rowHeight
+                    enabled: !isSeparator
+                    signal activated()
+                    onActivated: if (quickLinkOption) quickLinkOption.activated()
+                    onActiveFocusChanged: if (activeFocus && quickLinkOption) quickLinkOption.forceActiveFocus()
+
+                    Rectangle {
+                        visible: quickLinkRow.isSeparator
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.leftMargin: StartMetrics.contextMenuSeparatorInset
+                        anchors.rightMargin: StartMetrics.contextMenuSeparatorInset
+                        anchors.verticalCenter: parent.verticalCenter
+                        height: 1
+                        color: FooterColors.divider(FooterColors.isDark(Kirigami.Theme.backgroundColor))
+                    }
+
+                    PowerOption {
+                        id: quickLinkOption
+                        visible: !quickLinkRow.isSeparator
+                        enabled: !quickLinkRow.isSeparator
+                        width: parent.width
+                        iconSource: quickLinkRow.isSeparator ? "" : quickLinkRow.modelData.icon
+                        label: quickLinkRow.isSeparator ? "" : quickLinkRow.modelData.text
+                        onHovered: {
+                            if (quickLinkRow.isSeparator) return;
+                            quickLinksList.currentIndex = quickLinkRow.index;
+                            if (!activeFocus)
+                                quickLinksList.forceActiveFocus();
+                        }
+                        onNavigationRequested: direction => quickLinksList.moveRow(direction)
+                        onActivated: {
+                            if (quickLinkRow.isSeparator) return;
+                            const entry = quickLinkRow.modelData;
+                            if (entry.search) {
+                                quickLinksDialog.visible = false;
+                                main.openSearch(null, false);
+                            } else if (commandSource.exec(entry.command)) {
+                                // Launch before releasing the popup's Wayland focus.
+                                quickLinksDialog.visible = false;
+                            }
+                        }
                     }
                 }
             }
@@ -452,7 +541,26 @@ Item {
                 ? PlasmaCore.Dialog.SolidBackground
                 : PlasmaCore.Dialog.StandardBackground;
         }
-        onBackgroundHintsChanged: scheduleDialogBlur()
+        readonly property var popupHost: main.splitBlurProvider
+        readonly property bool menuTranslucent: root.backgroundHints !== PlasmaCore.Dialog.SolidBackground
+        property bool searchPrewarmed: false
+        property string pendingSingleRunner: ""
+        readonly property var searchPage: searchPageLoader.item
+        property bool categoryViewActivated: Plasmoid.configuration.allAppsViewMode === 2
+
+        Timer {
+            id: searchPrewarmTimer
+            interval: 2000
+            running: !root.searchPrewarmed
+            repeat: false
+            onTriggered: root.searchPrewarmed = true
+        }
+
+        onBackgroundHintsChanged: {
+            scheduleDialogBlur();
+            if (quickLinksDialog.visible)
+                quickLinksDialog.applyQuickLinksEffects();
+        }
         onWidthChanged: scheduleDialogBlur()
         onHeightChanged: scheduleDialogBlur()
 
@@ -510,13 +618,33 @@ Item {
             modeMenu.close();
             sharedContextMenu.close();
             powerMenu.close();
+            homeDrillBackAnim.stop();
+            allAppsPage.opacity = 1;
+            allAppsPage.drillOffsetX = 0;
             leftColumnState = 3;
             recommendedPage.reset();
+            if (root.visible && Kirigami.Units.shortDuration > 0) {
+                recommendedDrillInAnim.restart();
+            } else {
+                recommendedDrillInAnim.stop();
+                recommendedPage.opacity = 1;
+                recommendedPage.drillOffsetX = 0;
+            }
         }
 
         function closeRecommendations() {
             if (leftColumnState !== 3) return;
+            recommendedDrillInAnim.stop();
+            recommendedPage.opacity = 1;
+            recommendedPage.drillOffsetX = 0;
             leftColumnState = recommendationReturnState;
+            if (root.visible && Kirigami.Units.shortDuration > 0) {
+                homeDrillBackAnim.restart();
+            } else {
+                homeDrillBackAnim.stop();
+                allAppsPage.opacity = 1;
+                allAppsPage.drillOffsetX = 0;
+            }
             allAppsPage.activeScroller.forceLayout();
             const header = allAppsPage.activeScroller.headerItem;
             if (header && header.moreRecommendationsButton && header.moreRecommendationsButton.visible)
@@ -528,6 +656,7 @@ Item {
 
         onSearchingChanged: {
             if (searching) {
+                searchPrewarmed = true;
                 modeMenu.close();
                 sharedContextMenu.close();
                 powerMenu.close();
@@ -535,8 +664,10 @@ Item {
                 allAppsPage.closeLetterIndex(false);
                 leftColumnState = 2;
                 // Reset scroll position when entering search mode.
-                searchPage.resultsView.contentY = 0;
-                searchPage.resultsView.currentIndex = 0;
+                if (searchPage) {
+                    searchPage.resultsView.contentY = 0;
+                    searchPage.resultsView.currentIndex = 0;
+                }
             } else {
                 leftColumnState = 0;
             }
@@ -567,6 +698,14 @@ Item {
             }
             recommendationReturnState = 0;
             recommendationReturnY = 0;
+            homeDrillBackAnim.stop();
+            recommendedDrillInAnim.stop();
+            allAppsPage.opacity = 1;
+            allAppsPage.drillOffsetX = 0;
+            recommendedPage.opacity = 1;
+            recommendedPage.drillOffsetX = 0;
+            if (Plasmoid.configuration.allAppsViewMode === 2)
+                categoryViewActivated = true;
             // Nothing highlighted until hovered or picked with the arrow keys,
             // as on Windows (a ListView makes its first item current as soon
             // as it has items, so the first pinned app always looked selected).
@@ -579,13 +718,18 @@ Item {
             allAppsPage.allAppsList.currentIndex = -1;
             allAppsPage.allAppsList.positionViewAtBeginning();
             // Reset the search filter pills to "All".
-            searchPage.resultsView.singleRunner = "";
+            pendingSingleRunner = "";
+            if (searchPage)
+                searchPage.resultsView.singleRunner = "";
             taskbarSearchAnchor = searchAnchor || null;
             taskbarSearchBox = !!taskbarBox;
             if (searching === wantSearch) {
                 if (wantSearch) {
-                    searchPage.resultsView.contentY = 0;
-                    searchPage.resultsView.currentIndex = 0;
+                    searchPrewarmed = true;
+                    if (searchPage) {
+                        searchPage.resultsView.contentY = 0;
+                        searchPage.resultsView.currentIndex = 0;
+                    }
                     leftColumnState = 2;
                 } else {
                     leftColumnState = 0;
@@ -702,17 +846,22 @@ Item {
 
             // KDE provides real freedesktop membership. WindowsCategories
             // maps it to Windows-style buckets instead of exposing KDE labels.
-            Kicker.AppsModel {
-                id: nativeCategoryModel
-                flat: true
-                sorted: true
-                showTopLevelItems: true
-                showSeparators: false
-                appletInterface: main.launcherApplet
+            // Defer construction until Category view (viewMode === 2) is active.
+            Loader {
+                id: categoryAppsModel
+                active: root.categoryViewActivated || Plasmoid.configuration.allAppsViewMode === 2
+                sourceComponent: Kicker.AppsModel {
+                    flat: true
+                    sorted: true
+                    showTopLevelItems: true
+                    showSeparators: false
+                    appletInterface: main.launcherApplet
+                }
             }
 
             Connections {
-                target: nativeCategoryModel
+                target: categoryAppsModel.item
+                ignoreUnknownSignals: true
                 function onModelAboutToBeReset() {
                     allAppsPage.resetCategory();
                 }
@@ -754,15 +903,20 @@ Item {
                     if (startSearch.searchText.length > 0) root.searching = true;
                     sharedContextMenu?.close();
                     // Explicitly push the query to Milou ResultsView.
-                    if (startSearch.searchText.length === 0)
-                        searchPage.resultsView.singleRunner = "";
-                    searchPage.resultsView.queryString = startSearch.searchText;
-                    // Reset scroll to top on new query — only when
-                    // the search page is active to avoid warnings
-                    // from setting properties on a non-visible view.
-                    if (root.leftColumnState === 2) {
-                        searchPage.resultsView.contentY = 0;
-                        searchPage.resultsView.currentIndex = 0;
+                    if (startSearch.searchText.length === 0) {
+                        root.pendingSingleRunner = "";
+                        if (root.searchPage)
+                            root.searchPage.resultsView.singleRunner = "";
+                    }
+                    if (root.searchPage) {
+                        root.searchPage.resultsView.queryString = startSearch.searchText;
+                        // Reset scroll to top on new query — only when
+                        // the search page is active to avoid warnings
+                        // from setting properties on a non-visible view.
+                        if (root.leftColumnState === 2) {
+                            root.searchPage.resultsView.contentY = 0;
+                            root.searchPage.resultsView.currentIndex = 0;
+                        }
                     }
                 }
                 onSearchFocusResults: rootItem.focusActivePageResults()
@@ -814,12 +968,36 @@ Item {
                     id: allAppsPage
                     anchors.fill: parent
                     visible: root.leftColumnState < 2
+                    property real drillOffsetX: 0
+                    transform: Translate { x: allAppsPage.drillOffsetX }
+                    ParallelAnimation {
+                        id: homeDrillBackAnim
+                        NumberAnimation {
+                            target: allAppsPage
+                            property: "opacity"
+                            from: 0.0
+                            to: 1.0
+                            duration: 167
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: StartMetrics.openSpline
+                        }
+                        NumberAnimation {
+                            target: allAppsPage
+                            property: "drillOffsetX"
+                            from: rootItem.LayoutMirroring.enabled ? 28 : -28
+                            to: 0
+                            duration: 167
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: StartMetrics.openSpline
+                        }
+                    }
                     scrollbarEdgeOffset: Math.max(0, rootItem.margin - 4)
                     showAllSection: Plasmoid.configuration.showAllSection
                     flatModel: sortedAppsModel
-                    categoryModel: nativeCategoryModel
-                    categoryUsageModel: categoryPopularity
+                    categoryModel: categoryAppsModel.item
+                    categoryUsageModel: categoryMode ? categoryPopularity : null
                     categoryMode: Plasmoid.configuration.allAppsViewMode === 2
+                    onCategoryModeChanged: if (categoryMode) root.categoryViewActivated = true
                     gridMode: Plasmoid.configuration.allAppsViewMode === 1
                     alphabeticalGrouping: Plasmoid.configuration.allAppsSortMode === 0
                         || Plasmoid.configuration.allAppsSortMode === 1
@@ -1001,11 +1179,25 @@ Item {
                     id: recommendedPage
                     anchors.fill: parent
                     visible: root.leftColumnState === 3
-                    opacity: visible ? 1 : 0
-                    Behavior on opacity {
-                        enabled: recommendedPage.visible
+                    property real drillOffsetX: 0
+                    transform: Translate { x: recommendedPage.drillOffsetX }
+                    ParallelAnimation {
+                        id: recommendedDrillInAnim
                         NumberAnimation {
-                            duration: Kirigami.Units.shortDuration
+                            target: recommendedPage
+                            property: "opacity"
+                            from: 0.0
+                            to: 1.0
+                            duration: 167
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: StartMetrics.openSpline
+                        }
+                        NumberAnimation {
+                            target: recommendedPage
+                            property: "drillOffsetX"
+                            from: rootItem.LayoutMirroring.enabled ? -28 : 28
+                            to: 0
+                            duration: 167
                             easing.type: Easing.BezierSpline
                             easing.bezierCurve: StartMetrics.openSpline
                         }
@@ -1052,7 +1244,9 @@ Item {
                             && Plasmoid.configuration.showRecentApps ? categoryPopularity : null
                         showQuickSearches: Plasmoid.configuration.showSearchQuickSearches
                         onSearchRequested: query => {
-                            searchPage.resultsView.singleRunner = "krunner_systemsettings";
+                            root.pendingSingleRunner = "krunner_systemsettings";
+                            if (root.searchPage)
+                                root.searchPage.resultsView.singleRunner = "krunner_systemsettings";
                             startSearch.searchText = query;
                             startSearch.focusSearch();
                         }
@@ -1060,20 +1254,33 @@ Item {
                     }
                 }
 
-                SearchPage {
-                    id: searchPage
+                Loader {
+                    id: searchPageLoader
                     anchors.fill: parent
-                    visible: root.searching && startSearch.searchText.length > 0
-                    scrollbarEdgeOffset: Math.max(0, rootItem.margin - 4)
-                    searching: root.searching
-                    appLookup: urls => rootItem.lookupAppByUrls(urls)
-                    favoritesModel: main.launcherFavorites
-                    appsModel: sortedAppsModel
-                    onApplicationActivated: root.closeMenu()
-                    onFocusSearchRequested: startSearch.focusSearch()
-                    onContextMenuRequested: function(actions, x, y, context) {
-                        var pos = searchPage.mapToItem(sharedContextMenu, x, y);
-                        rootItem.openContextMenu(actions, pos.x, pos.y, context);
+                    active: root.searching || root.searchPrewarmed
+                    asynchronous: !root.searching
+                    visible: root.searching && startSearch.searchText.length > 0 && status === Loader.Ready
+                    onLoaded: {
+                        item.resultsView.singleRunner = root.pendingSingleRunner;
+                        item.resultsView.queryString = startSearch.searchText;
+                        if (root.searching) {
+                            item.resultsView.contentY = 0;
+                            item.resultsView.currentIndex = 0;
+                        }
+                    }
+                    sourceComponent: SearchPage {
+                        id: loadedSearchPage
+                        scrollbarEdgeOffset: Math.max(0, rootItem.margin - 4)
+                        searching: root.searching
+                        appLookup: urls => rootItem.lookupAppByUrls(urls)
+                        favoritesModel: main.launcherFavorites
+                        appsModel: sortedAppsModel
+                        onApplicationActivated: root.closeMenu()
+                        onFocusSearchRequested: startSearch.focusSearch()
+                        onContextMenuRequested: function(actions, x, y, context) {
+                            var pos = loadedSearchPage.mapToItem(sharedContextMenu, x, y);
+                            rootItem.openContextMenu(actions, pos.x, pos.y, context);
+                        }
                     }
                 }
             }
@@ -1119,9 +1326,27 @@ Item {
                         Layout.maximumWidth: rootItem.width * 0.32
                         Layout.preferredHeight: 40
                         Layout.alignment: Qt.AlignVCenter
+                        leftPadding: 6
+                        rightPadding: Plasmoid.configuration.hideAccountIdentity ? 6 : 10
+                        topPadding: 4
+                        bottomPadding: 4
                         Accessible.name: i18n("Account")
                         Accessible.description: accountButton.text || i18n("Account")
                         onClicked: rootItem.toggleFooterMenu(accountButton, true)
+                        background: Rectangle {
+                            radius: ControlMetrics.controlCornerRadius
+                            readonly property bool menuActive: powerMenu.opened && powerMenu.visualParent === accountButton
+                            color: FooterColors.rowFill(
+                                FooterColors.isDark(Kirigami.Theme.backgroundColor),
+                                menuActive || accountButton.visualFocus,
+                                accountButton.hovered,
+                                accountButton.down)
+                            Behavior on color {
+                                ColorAnimation {
+                                    duration: Kirigami.Units.shortDuration > 0 ? ControlMetrics.microInteractionDuration : 0
+                                }
+                            }
+                        }
                         contentItem: RowLayout {
                             spacing: Kirigami.Units.smallSpacing
                             Item {
@@ -1143,7 +1368,7 @@ Item {
                                     cache: false
                                     fillMode: Image.PreserveAspectCrop
                                     visible: status === Image.Ready
-                                    layer.enabled: visible && GraphicsInfo.api !== GraphicsInfo.Software
+                                    layer.enabled: visible && GraphicsInfo.api !== GraphicsInfo.Software && (Window.window ? Window.window.visible : true)
                                     layer.effect: OpacityMask {
                                         maskSource: Rectangle {
                                             width: avatarArea.width
@@ -1193,10 +1418,25 @@ Item {
                         text: i18n("Power")
                         icon.width: 16
                         icon.height: 16
+                        padding: 0
                         display: PlasmaComponents3.AbstractButton.IconOnly
                         Layout.preferredWidth: 36
                         Layout.preferredHeight: 36
                         Layout.alignment: Qt.AlignVCenter
+                        background: Rectangle {
+                            radius: ControlMetrics.controlCornerRadius
+                            readonly property bool menuActive: powerMenu.opened && powerMenu.visualParent === powerButton
+                            color: FooterColors.rowFill(
+                                FooterColors.isDark(Kirigami.Theme.backgroundColor),
+                                menuActive || powerButton.visualFocus,
+                                powerButton.hovered,
+                                powerButton.down)
+                            Behavior on color {
+                                ColorAnimation {
+                                    duration: Kirigami.Units.shortDuration > 0 ? ControlMetrics.microInteractionDuration : 0
+                                }
+                            }
+                        }
                         contentItem: Item {
                             NativeGlyph {
                                 anchors.centerIn: parent
@@ -1277,9 +1517,9 @@ Item {
                 // Milou runner actions: invoke the named action on the
                 // current match via ResultsView.runAction().
                 if (actionId === "_milou_runner_action" && context && context.kind === "milou") {
-                    if (argument && typeof argument.actionIndex !== "undefined") {
-                        searchPage.resultsView.currentIndex = argument.matchIndex
-                        searchPage.resultsView.runAction(argument.actionIndex)
+                    if (argument && typeof argument.actionIndex !== "undefined" && root.searchPage) {
+                        root.searchPage.resultsView.currentIndex = argument.matchIndex
+                        root.searchPage.resultsView.runAction(argument.actionIndex)
                     }
                     return
                 }
@@ -1287,9 +1527,9 @@ Item {
                 // "Open" fallback for results with no runner actions
                 // (e.g. plain app launches from krunner_services).
                 if (actionId === "_milou_open" && context && context.kind === "milou") {
-                    if (argument) {
-                        searchPage.resultsView.currentIndex = argument.matchIndex
-                        searchPage.resultsView.runCurrentIndex(null)
+                    if (argument && root.searchPage) {
+                        root.searchPage.resultsView.currentIndex = argument.matchIndex
+                        root.searchPage.resultsView.runCurrentIndex(null)
                     }
                     return
                 }
@@ -1316,7 +1556,7 @@ Item {
                     root.leftColumnState = 1;
                 const page = root.leftColumnState === 0 ? root.pinnedPage
                            : root.leftColumnState === 1 ? allAppsPage
-                           : root.leftColumnState === 3 ? recommendedPage : searchPage;
+                           : root.leftColumnState === 3 ? recommendedPage : root.searchPage;
                 if (!page)
                     return;
                 if (direction < 0)
@@ -1339,8 +1579,8 @@ Item {
                     allAppsPage.tryActivate(Math.max(0, allAppsPage.activeView.currentIndex));
                 } else if (root.leftColumnState === 3) {
                     recommendedPage.focusResults();
-                } else if (root.leftColumnState === 2 && searchPage.resultsView.count > 0) {
-                    searchPage.tryActivate(Math.max(0, searchPage.resultsView.currentIndex), 0);
+                } else if (root.leftColumnState === 2 && root.searchPage && root.searchPage.resultsView.count > 0) {
+                    root.searchPage.tryActivate(Math.max(0, root.searchPage.resultsView.currentIndex), 0);
                 } else if (!root.searching) {
                     accountButton.forceActiveFocus();
                 }
@@ -1354,8 +1594,8 @@ Item {
                     allAppsPage.activateCurrent();
                 } else if (root.leftColumnState === 3) {
                     recommendedPage.activateCurrent();
-                } else if (root.leftColumnState === 2) {
-                    searchPage.activateCurrent();
+                } else if (root.leftColumnState === 2 && root.searchPage) {
+                    root.searchPage.activateCurrent();
                 }
             }
 
@@ -1495,7 +1735,8 @@ Item {
             if (!main.launcherRootModel)
                 return;
             main.launcherRootModel.refresh();
-            nativeCategoryModel.refresh();
+            if (categoryAppsModel.item)
+                categoryAppsModel.item.refresh();
             setModels();
         }
 

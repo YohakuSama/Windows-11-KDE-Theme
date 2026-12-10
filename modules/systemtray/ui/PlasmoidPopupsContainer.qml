@@ -27,13 +27,22 @@ FocusScope {
     required property SystemTrayState trayState
     property color shellAccent: Kirigami.Theme.focusColor.a > 0 ? Kirigami.Theme.focusColor : Kirigami.Theme.highlightColor
 
-    // Keep warm NetworkManager and BlueZ proxy models AND persistent warm
-    // NetworkPage / BluetoothPage instances so entering Wi-Fi or Bluetooth
-    // displays pre-built delegates immediately with zero creation flash.
+    // Defer heavy warm NetworkPage and BluetoothPage prewarming until 1500ms
+    // after startup so they do not contend with plasmashell boot; demand-load
+    // immediately if opened earlier.
+    property bool prewarmReady: false
+    Timer {
+        id: prewarmTimer
+        interval: 1500
+        repeat: false
+        running: true
+        onTriggered: mainStack.prewarmReady = true
+    }
+
     PlasmaNM.NetworkModel { id: sharedNetworkModel }
     PlasmaNM.AppletProxyModel {
         id: sharedAppletProxyModel
-        sourceModel: sharedNetworkModel
+        sourceModel: (mainStack.prewarmReady || mainStack.warmNetworkActive) ? sharedNetworkModel : null
     }
     PlasmaNM.Handler { id: sharedNetworkHandler }
     PlasmaNM.AvailableDevices { id: sharedAvailableDevices }
@@ -41,7 +50,8 @@ FocusScope {
     PlasmaBt.DevicesProxyModel {
         id: sharedBluetoothDevices
         hideBlockedDevices: true
-        Component.onCompleted: sourceModel = PlasmaBt.SharedDevicesStateProxyModel
+        sourceModel: (mainStack.prewarmReady || mainStack.warmBluetoothActive)
+            ? PlasmaBt.SharedDevicesStateProxyModel : null
     }
     property double lastOpportunisticScanMs: 0
     function triggerOpportunisticWifiScan() {
@@ -69,9 +79,13 @@ FocusScope {
         : retainedRouteName
     readonly property bool warmNetworkActive: displayedApplet !== null && activeRouteName === "network"
     readonly property bool warmBluetoothActive: displayedApplet !== null && activeRouteName === "bluetooth"
+    onWarmNetworkActiveChanged: if (warmNetworkActive) prewarmReady = true
+    onWarmBluetoothActiveChanged: if (warmBluetoothActive) prewarmReady = true
 
     // Whether the active applet is one we render a themed flyout for.
     readonly property bool themedActive: activeRouteName !== ""
+    readonly property Item warmNetworkPage: warmNetworkLoader.item as Item
+    readonly property Item warmBluetoothPage: warmBluetoothLoader.item as Item
     readonly property Item currentItem: warmNetworkActive ? warmNetworkPage
         : warmBluetoothActive ? warmBluetoothPage
         : innerStack.currentItem
@@ -107,33 +121,39 @@ FocusScope {
         id: flyoutRouter
     }
 
-    Components.NetworkPage {
-        id: warmNetworkPage
+    Loader {
+        id: warmNetworkLoader
         anchors.fill: parent
+        active: mainStack.prewarmReady || mainStack.warmNetworkActive
         visible: mainStack.warmNetworkActive
         focus: mainStack.warmNetworkActive
-        shellAccent: mainStack.shellAccent
-        sharedModel: sharedNetworkModel
-        sharedProxyModel: sharedAppletProxyModel
-        sharedHandler: sharedNetworkHandler
-        sharedAvailableDevices: sharedAvailableDevices
-        sharedEnabledConnections: sharedEnabledConnections
-        requestEntryScan: mainStack.triggerOpportunisticWifiScan
-        KeyNavigation.up: mainStack.KeyNavigation.up
-        KeyNavigation.backtab: mainStack.KeyNavigation.backtab
-        onBack: mainStack.trayState.backFromApplet()
+        sourceComponent: Components.NetworkPage {
+            shellAccent: mainStack.shellAccent
+            sharedModel: sharedNetworkModel
+            sharedProxyModel: sharedAppletProxyModel
+            sharedHandler: sharedNetworkHandler
+            sharedAvailableDevices: sharedAvailableDevices
+            sharedEnabledConnections: sharedEnabledConnections
+            requestEntryScan: mainStack.triggerOpportunisticWifiScan
+            KeyNavigation.up: mainStack.KeyNavigation.up
+            KeyNavigation.backtab: mainStack.KeyNavigation.backtab
+            onBack: mainStack.trayState.backFromApplet()
+        }
     }
 
-    Components.BluetoothPage {
-        id: warmBluetoothPage
+    Loader {
+        id: warmBluetoothLoader
         anchors.fill: parent
+        active: mainStack.prewarmReady || mainStack.warmBluetoothActive
         visible: mainStack.warmBluetoothActive
         focus: mainStack.warmBluetoothActive
-        shellAccent: mainStack.shellAccent
-        sharedDevicesModel: sharedBluetoothDevices
-        KeyNavigation.up: mainStack.KeyNavigation.up
-        KeyNavigation.backtab: mainStack.KeyNavigation.backtab
-        onBack: mainStack.trayState.backFromApplet()
+        sourceComponent: Components.BluetoothPage {
+            shellAccent: mainStack.shellAccent
+            sharedDevicesModel: sharedBluetoothDevices
+            KeyNavigation.up: mainStack.KeyNavigation.up
+            KeyNavigation.backtab: mainStack.KeyNavigation.backtab
+            onBack: mainStack.trayState.backFromApplet()
+        }
     }
 
     QQC2.StackView {
@@ -171,14 +191,14 @@ FocusScope {
         if (name === "network") {
             if (!innerStack.empty)
                 innerStack.clear(QQC2.StackView.Immediate);
-            if (mainStack.trayRoot.expanded)
+            if (mainStack.trayRoot.expanded && warmNetworkPage)
                 warmNetworkPage.forceActiveFocus();
             return;
         }
         if (name === "bluetooth") {
             if (!innerStack.empty)
                 innerStack.clear(QQC2.StackView.Immediate);
-            if (mainStack.trayRoot.expanded)
+            if (mainStack.trayRoot.expanded && warmBluetoothPage)
                 warmBluetoothPage.forceActiveFocus();
             return;
         }

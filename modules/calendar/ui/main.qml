@@ -160,7 +160,8 @@ PlasmoidItem {
                 member: "Notify",
                 signature: "(susssasa{sv}i)",
                 arguments: [i18n("Focus"), 0, "preferences-system-time",
-                    i18n("Focus session complete"), i18n("Your focus session has ended."), [], {}, -1]
+                    i18n("Focus session complete"), i18n("Your focus session has ended."), [],
+                    {"sound-name": "alarm-clock-elapsed"}, -1]
             });
         }
     }

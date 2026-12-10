@@ -50,11 +50,11 @@ let
     fi
   '';
 
-  plasmaBuildInputs = with k; [
+  plasmaBuildInputs = (with k; [
     qtbase qtdeclarative kconfig ki18n kio kservice kwindowsystem kxmlgui
     kglobalaccel knotifications kpackage kiconthemes kjobwidgets kitemmodels
     libplasma plasma-workspace plasma-activities plasma-activities-stats libksysguard
-  ];
+  ]) ++ [ pkgs.libcanberra ];
 
   buildPlasmaPlugin = { pname, subPath, pluginId, namespace ? "applets" }:
     pkgs.stdenv.mkDerivation {

@@ -36,6 +36,8 @@ DISTRO_PACKAGES: dict[str, dict[str, tuple[str, ...]]] = {
             "python3-fonttools",
             "python3-gobject",
             "hicolor-icon-theme",
+            "libcanberra",
+            "sound-theme-freedesktop",
         ),
         "build": (
             "gcc-c++",
@@ -95,6 +97,8 @@ DISTRO_PACKAGES: dict[str, dict[str, tuple[str, ...]]] = {
             "python3-fonttools",
             "python3-gobject",
             "hicolor-icon-theme",
+            "libcanberra",
+            "sound-theme-freedesktop",
         ),
         "build": (
             "gcc-c++",
@@ -175,6 +179,8 @@ DISTRO_PACKAGES: dict[str, dict[str, tuple[str, ...]]] = {
             "python-fonttools",
             "python-gobject",
             "hicolor-icon-theme",
+            "libcanberra",
+            "sound-theme-freedesktop",
         ),
         "build": (
             "gcc",
@@ -208,6 +214,9 @@ DISTRO_PACKAGES: dict[str, dict[str, tuple[str, ...]]] = {
             "python3-fonttools",
             "python3-gi",
             "hicolor-icon-theme",
+            "libcanberra0",
+            "libcanberra-pulse",
+            "sound-theme-freedesktop",
         ),
         "build": (
             "g++",
@@ -265,6 +274,9 @@ DISTRO_PACKAGES: dict[str, dict[str, tuple[str, ...]]] = {
             "python3-fonttools",
             "python3-gi",
             "hicolor-icon-theme",
+            "libcanberra0",
+            "libcanberra-pulse",
+            "sound-theme-freedesktop",
         ),
         "build": (
             "g++",

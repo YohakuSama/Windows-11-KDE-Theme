@@ -7,6 +7,7 @@
 #include <KAuthorized>
 #include <KConfig>
 #include <KConfigGroup>
+#include <KSharedConfig>
 #include <KPluginFactory>
 #include <KService>
 #include <KTerminalLauncherJob>
@@ -159,14 +160,14 @@ protected:
         if (!menu || !qApp) return;
         // Desktop surfaces follow the Plasma theme, even when Qt apps
         // still use their previous Kvantum palette after a live switch.
-        const KConfig plasmaConfig(QStringLiteral("plasmarc"), KConfig::CascadeConfig);
-        const auto name = KConfigGroup(&plasmaConfig, QStringLiteral("Theme")).readEntry("name", QString());
-        const KConfig globalConfig(QStringLiteral("kdeglobals"), KConfig::CascadeConfig);
-        const auto scheme = KConfigGroup(&globalConfig, QStringLiteral("General")).readEntry("ColorScheme", QString());
+        const auto plasmaConfig = KSharedConfig::openConfig(QStringLiteral("plasmarc"), KConfig::CascadeConfig);
+        const auto name = KConfigGroup(plasmaConfig, QStringLiteral("Theme")).readEntry("name", QString());
+        const auto globalConfig = KSharedConfig::openConfig(QStringLiteral("kdeglobals"), KConfig::CascadeConfig);
+        const auto scheme = KConfigGroup(globalConfig, QStringLiteral("General")).readEntry("ColorScheme", QString());
         const bool dark = DesktopMenuLayout::darkMode(name, scheme,
             qApp->palette().color(QPalette::Window).lightness() < 128);
-        const KConfig kwinConfig(QStringLiteral("kwinrc"), KConfig::CascadeConfig);
-        const bool blurPlugin = KConfigGroup(&kwinConfig, QStringLiteral("Plugins"))
+        const auto kwinConfig = KSharedConfig::openConfig(QStringLiteral("kwinrc"), KConfig::CascadeConfig);
+        const bool blurPlugin = KConfigGroup(kwinConfig, QStringLiteral("Plugins"))
                                     .readEntry("blurEnabled", true);
         const bool translucent = PopupEffects::transparencyEffectsEnabled()
             && blurPlugin && KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind);

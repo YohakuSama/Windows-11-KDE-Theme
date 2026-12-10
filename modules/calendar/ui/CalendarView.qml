@@ -240,11 +240,60 @@ ColumnLayout {
     spacing: Kirigami.Units.smallSpacing
     focus: true
 
-    function resetToToday() {
+    property real pageSlideOffsetY: 0
+    property real pageSlideOpacity: 1.0
+
+    ParallelAnimation {
+        id: pageSlideAnim
+        NumberAnimation {
+            id: pageSlideTranslateAnim
+            target: calendarView
+            property: "pageSlideOffsetY"
+            from: 24
+            to: 0
+            duration: 167
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0, 0, 0, 1, 1, 1]
+        }
+        NumberAnimation {
+            target: calendarView
+            property: "pageSlideOpacity"
+            from: 0.25
+            to: 1.0
+            duration: 167
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0, 0, 0, 1, 1, 1]
+        }
+    }
+
+    function triggerPageSlide(direction) {
+        if (!calendarView.visible || !calendarView.applet.flyoutOpen
+                || Kirigami.Units.shortDuration <= 0 || direction === 0) {
+            pageSlideAnim.stop();
+            pageSlideOffsetY = 0;
+            pageSlideOpacity = 1.0;
+            return;
+        }
+        pageSlideAnim.stop();
+        pageSlideTranslateAnim.from = direction > 0 ? 24 : -24;
+        pageSlideAnim.restart();
+    }
+
+    function resetToToday(animateSlide = true) {
+        const prevMonthIndex = displayedMonthIndex;
+        const targetMonthIndex = today.getFullYear() * 12 + today.getMonth();
+        const wasMonthZoom = zoom === CalendarView.Zoom.Month;
         resetWheelInput();
         clearPointerShiftGuard();
         selectDate(today);
         zoom = CalendarView.Zoom.Month;
+        if (animateSlide && wasMonthZoom && targetMonthIndex !== prevMonthIndex) {
+            triggerPageSlide(targetMonthIndex > prevMonthIndex ? 1 : -1);
+        } else if (!animateSlide) {
+            pageSlideAnim.stop();
+            pageSlideOffsetY = 0;
+            pageSlideOpacity = 1.0;
+        }
     }
 
     function selectDate(date) {
@@ -255,10 +304,12 @@ ColumnLayout {
 
     function previousMonth() {
         --displayedMonthIndex;
+        triggerPageSlide(-1);
     }
 
     function nextMonth() {
         ++displayedMonthIndex;
+        triggerPageSlide(1);
     }
 
     // The chevrons, Page Up/Down and the wheel page by month, year or
@@ -276,15 +327,20 @@ ColumnLayout {
             break;
         case CalendarView.Zoom.Year:
             displayedMonthIndex += 12 * step;
+            triggerPageSlide(step);
             break;
         case CalendarView.Zoom.Decade:
             displayedMonthIndex += 120 * step;
+            triggerPageSlide(step);
             break;
         }
     }
 
     function zoomOut() {
         if (!inputBlocked && zoom < CalendarView.Zoom.Decade) {
+            pageSlideAnim.stop();
+            pageSlideOffsetY = 0;
+            pageSlideOpacity = 1.0;
             zoom++;
         }
     }
@@ -294,7 +350,7 @@ ColumnLayout {
         target: calendarView.applet
         function onFlyoutOpenChanged() {
             if (calendarView.applet.flyoutOpen) {
-                calendarView.resetToToday();
+                calendarView.resetToToday(false);
             }
         }
     }
@@ -357,18 +413,22 @@ ColumnLayout {
         visible: opacity > 0
         enabled: active
         opacity: active ? 1 : 0
-        scale: active ? 1 : (calendarView.zoom > level ? 0.9 : 1.1)
+        scale: active ? 1 : (calendarView.zoom > level ? 0.92 : 1.08)
 
         Behavior on opacity {
+            enabled: Kirigami.Units.shortDuration > 0
             NumberAnimation {
-                duration: Kirigami.Units.longDuration
-                easing.type: Easing.OutCubic
+                duration: Kirigami.Units.shortDuration > 0 ? 167 : 0
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: [0, 0, 0, 1, 1, 1]
             }
         }
         Behavior on scale {
+            enabled: Kirigami.Units.shortDuration > 0
             NumberAnimation {
-                duration: Kirigami.Units.longDuration
-                easing.type: Easing.OutCubic
+                duration: Kirigami.Units.shortDuration > 0 ? 167 : 0
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: [0, 0, 0, 1, 1, 1]
             }
         }
     }
@@ -445,8 +505,9 @@ ColumnLayout {
                                                       : (headerButton.containsMouse || headerTitle.activeFocus ? wmColors.hover : "transparent")
 
                     Behavior on color {
+                        enabled: Kirigami.Units.shortDuration > 0
                         ColorAnimation {
-                            duration: Kirigami.Units.shortDuration
+                            duration: Kirigami.Units.shortDuration > 0 ? ControlMetrics.microInteractionDuration : 0
                             easing.type: Easing.InOutQuad
                         }
                     }
@@ -495,6 +556,12 @@ ColumnLayout {
             font.pixelSize: 12
             font.weight: Font.DemiBold
         }
+
+        Item {
+            id: pageSlideViewport
+            anchors.fill: parent
+            opacity: calendarView.pageSlideOpacity
+            transform: Translate { y: calendarView.pageSlideOffsetY }
 
         ZoomLevel {
             anchors.fill: parent
@@ -618,6 +685,7 @@ ColumnLayout {
                     calendarView.zoom = CalendarView.Zoom.Year;
                 }
             }
+        }
         }
 
         // Scroll wheel over the grid pages at the current zoom level.

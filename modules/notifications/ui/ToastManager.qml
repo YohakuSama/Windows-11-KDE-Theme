@@ -47,11 +47,17 @@ Item {
     property var seenUpdatedById: ({})
     property var selfDismissedIds: ({})
     property double lastFallbackSoundMs: 0
+    property string lastAbsorbedSoundKey: ""
 
     function playToastSound(idx, senderName) {
-        if (toastHost.settings.notificationSoundsInhibited
-                || (toastHost.inhibited && !toastHost.effectiveInhibited)
-                || !idx || !idx.valid)
+        if (!idx || !idx.valid)
+            return;
+        const audioHost = toastHost.splitBlurProvider || toastHost.clockApplet?.popupCoordinator;
+        if (audioHost && typeof audioHost.soundsEnabled === "function" && !audioHost.soundsEnabled())
+            return;
+        if (toastHost.inhibited && (toastHost.settings.notificationSoundsInhibited
+                || !!toastHost.clockApplet?.focusSession?.running
+                || !toastHost.effectiveInhibited))
             return;
         if (Number(popupModel.data(idx, NotificationManager.Notifications.TypeRole))
                 === Number(NotificationManager.Notifications.JobType))
@@ -75,7 +81,6 @@ Item {
         const now = Date.now();
         if (now - toastHost.lastFallbackSoundMs < 350)
             return;
-        const audioHost = toastHost.splitBlurProvider || toastHost.clockApplet?.popupCoordinator;
         if (audioHost && typeof audioHost.playNotificationSound === "function") {
             toastHost.lastFallbackSoundMs = now;
             audioHost.playNotificationSound("message-new-instant", String(senderName || ""));
@@ -351,8 +356,20 @@ Item {
                         !== Number(NotificationManager.Notifications.NotificationType))
                     continue;
                 popupModel.stopTimeout(idx);
-                if (toastHost.flyoutOpen)
-                    toastRoot.enqueueDismissTarget(toastRoot.targetForIndex(idx), true);
+                if (toastHost.flyoutOpen && toastHost.ownsPresenter) {
+                    const target = toastRoot.targetForIndex(idx);
+                    if (!toastHost.inhibited && target && (!roles || roles.length === 0
+                            || roles.includes(NotificationManager.Notifications.UpdatedRole))) {
+                        const revKey = String(target.id) + ":" + String(target.revision ?? 0);
+                        if (toastHost.lastAbsorbedSoundKey !== revKey) {
+                            toastHost.lastAbsorbedSoundKey = revKey;
+                            toastHost.playToastSound(idx, toastHost.displaySenderName(
+                                popupModel.data(idx, NotificationManager.Notifications.ApplicationNameRole),
+                                popupModel.data(idx, NotificationManager.Notifications.ApplicationIconNameRole)));
+                        }
+                    }
+                    toastRoot.enqueueDismissTarget(target, true);
+                }
                 // Popup-only notifications can survive Win+N. Reset their
                 // presentation timer even while the dialog is hidden.
                 const notificationId = popupModel.data(idx, NotificationManager.Notifications.IdRole);
@@ -775,6 +792,15 @@ Item {
                             item.managedNotificationId = Number(target.id);
                             popupModel.stopTimeout(idx);
                             if (toastHost.flyoutOpen && toastHost.ownsPresenter) {
+                                if (!toastHost.inhibited) {
+                                    const revKey = String(target.id) + ":" + String(target.revision ?? 0);
+                                    if (toastHost.lastAbsorbedSoundKey !== revKey) {
+                                        toastHost.lastAbsorbedSoundKey = revKey;
+                                        toastHost.playToastSound(idx, toastHost.displaySenderName(
+                                            popupModel.data(idx, NotificationManager.Notifications.ApplicationNameRole),
+                                            popupModel.data(idx, NotificationManager.Notifications.ApplicationIconNameRole)));
+                                    }
+                                }
                                 toastRoot.enqueueDismissTarget(target, true);
                                 return;
                             }
@@ -812,8 +838,10 @@ Item {
                         readonly property int index: slot.index
                         readonly property var model: slot.model
                         readonly property alias cardSurfaceItem: surface
-                        readonly property bool isJob: (model?.type ?? -1) === NotificationManager.Notifications.JobType
-                        readonly property bool runningJob: isJob && (model?.jobState ?? -1) !== NotificationManager.Notifications.JobStateStopped
+                        readonly property bool isJob: Number(model?.type ?? -1) === Number(NotificationManager.Notifications.JobType)
+                        readonly property bool runningJob: isJob
+                            && Number(model?.jobState ?? NotificationManager.Notifications.JobStateStopped)
+                                !== Number(NotificationManager.Notifications.JobStateStopped)
                         // KDE exposes IdRole as notificationId; id is reserved by QML.
                         readonly property var notificationId: model?.notificationId
                         readonly property bool persistentPopup: NotificationPresentation.persistentToast(
@@ -1093,7 +1121,7 @@ Item {
                             target: toastCard
                             property: "swipeOffset"
                             to: 0
-                            duration: 180
+                            duration: Kirigami.Units.shortDuration > 0 ? 180 : 0
                             easing.type: Easing.OutCubic
                         }
 
@@ -1101,7 +1129,7 @@ Item {
                             id: swipeOut
                             target: toastCard
                             property: "swipeOffset"
-                            duration: 140
+                            duration: Kirigami.Units.shortDuration > 0 ? 140 : 0
                             easing.type: Easing.OutQuad
                             onFinished: {
                                 if (toastCard.swipingOut) {

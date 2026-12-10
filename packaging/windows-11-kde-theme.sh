@@ -121,7 +121,7 @@ load_nix_session_helper() {
 preflight_nix_session() {
     [ -f "$SHARE_ROOT/windows-modern/nix-runtime" ] || return 0
     if [ -e "${XDG_STATE_HOME:-$HOME/.local/state}/windows-modern-nixos-test/owned-state" ]; then
-        err "Restore the active install-nixos.sh installation first."
+        err "Restore the active imperative NixOS test state first (windows-11-kde-theme restore)."
         return 1
     fi
     if { [ -e "$NIX_SESSION_SCRIPT" ] || [ -L "$NIX_SESSION_SCRIPT" ]; } &&
@@ -782,6 +782,7 @@ apply_mode_settings() {
             # a missing selection. Preserve explicitly selected other themes.
             if [ "$select_sound" = 1 ] && [ -f "$SHARE_ROOT/sounds/$sound_theme/index.theme" ]; then
                 kwriteconfig6 --notify --file kdeglobals --group Sounds --key Theme "$sound_theme"
+                kwriteconfig6 --notify --file kdeglobals --group Sounds --key Enable --type bool true
             fi
             return 0
         fi
@@ -808,6 +809,9 @@ apply_mode_settings() {
     kwriteconfig6 --file kcmicons --group Icons --key Theme "$icons"
     if [ -f "$SHARE_ROOT/sounds/$sound_theme/index.theme" ] && { [ "$select_sound" = 1 ] || [ "$current_sound_theme" = windows-modern ] || [ "$current_sound_theme" = windows-modern-light ]; }; then
         kwriteconfig6 --notify --file kdeglobals --group Sounds --key Theme "$sound_theme"
+        if [ "$select_sound" = 1 ]; then
+            kwriteconfig6 --notify --file kdeglobals --group Sounds --key Enable --type bool true
+        fi
     fi
     kwriteconfig6 --file plasmarc --group Theme --key name "Windows-modern-$mode"
     kwriteconfig6 --file Kvantum/kvantum.kvconfig --group General --key theme "$kvtheme"
@@ -996,6 +1000,8 @@ apply_kde_core_config() {
         printf '%s\tplasma_workspace.notifyrc\tEvent/startkde\tAction\tSound\n' "$op_if"
         printf '%s\tplasma_workspace.notifyrc\tEvent/notification\tAction\tPopup|Sound\n' "$op_if"
         printf '%s\tplasma_workspace.notifyrc\tEvent/notification\tSound\tmessage-new-instant\n' "$op_if"
+        printf 'if_missing\tplasma_workspace.notifyrc\tEvent/deviceAdded\tAction\tSound\n'
+        printf 'if_missing\tplasma_workspace.notifyrc\tEvent/deviceRemoved\tAction\tSound\n'
     } | kcfg_batch
 
     if [ "$INSTALL_SCOPE" = "user" ]; then
@@ -1293,7 +1299,20 @@ cmd_deactivate() {
         kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle "Breeze"
         kwriteconfig6 --file kdeglobals --group Icons --key Theme "breeze"
         kwriteconfig6 --file kcmicons --group Icons --key Theme "breeze"
-        kwriteconfig6 --file kdeglobals --group Sounds --key Theme "ocean"
+        kwriteconfig6 --notify --file kdeglobals --group Sounds --key Theme "ocean"
+        if [ "$(kreadconfig6 --file plasma_workspace.notifyrc --group Event/startkde --key Action 2>/dev/null || true)" = "Sound" ]; then
+            kwriteconfig6 --file plasma_workspace.notifyrc --group Event/startkde --key Action --delete 2>/dev/null || true
+        fi
+        if [ "$(kreadconfig6 --file plasma_workspace.notifyrc --group Event/notification --key Action 2>/dev/null || true)" = "Popup|Sound" ]; then
+            kwriteconfig6 --file plasma_workspace.notifyrc --group Event/notification --key Action --delete 2>/dev/null || true
+            kwriteconfig6 --file plasma_workspace.notifyrc --group Event/notification --key Sound --delete 2>/dev/null || true
+        fi
+        local dev_ev
+        for dev_ev in deviceAdded deviceRemoved; do
+            if [ "$(kreadconfig6 --file plasma_workspace.notifyrc --group "Event/$dev_ev" --key Action 2>/dev/null || true)" = "Sound" ]; then
+                kwriteconfig6 --file plasma_workspace.notifyrc --group "Event/$dev_ev" --key Action --delete 2>/dev/null || true
+            fi
+        done
         kwriteconfig6 --file kdeglobals --group WindowsModernAccent --key Palette --delete 2>/dev/null || true
         local fkey fval
         for fkey in font fixed menuFont smallestReadableFont toolBarFont; do

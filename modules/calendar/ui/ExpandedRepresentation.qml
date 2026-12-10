@@ -393,9 +393,50 @@ FocusScope {
                     spacing: 8
 
                     Item {
+                        id: dateHeaderHost
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        // Date heading is passive; the adjacent chevron expands the calendar.
+
+                        readonly property bool canJumpToToday: calendarView.displayedYear !== calendarView.today.getFullYear()
+                            || calendarView.displayedMonth !== calendarView.today.getMonth()
+                            || calendarView.zoom !== CalendarView.Zoom.Month
+                            || calendarView.selectedDate.getFullYear() !== calendarView.today.getFullYear()
+                            || calendarView.selectedDate.getMonth() !== calendarView.today.getMonth()
+                            || calendarView.selectedDate.getDate() !== calendarView.today.getDate()
+
+                        function jumpToToday() {
+                            if (!canJumpToToday)
+                                return;
+                            if (!expandedRoot.calendarExpanded && expandedRoot.calendarCanExpand)
+                                expandedRoot.calendarExpanded = true;
+                            calendarView.resetToToday();
+                        }
+
+                        activeFocusOnTab: canJumpToToday
+                        Accessible.role: canJumpToToday ? Accessible.Button : Accessible.StaticText
+                        Accessible.name: dateHeader.text + (lunarHeaderLabel.visible ? ", " + lunarHeaderLabel.text : "")
+                        Accessible.onPressAction: jumpToToday()
+                        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) jumpToToday(); }
+                        Keys.onEnterPressed: event => { if (!event.isAutoRepeat) jumpToToday(); }
+                        Keys.onSpacePressed: event => { if (!event.isAutoRepeat) jumpToToday(); }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            anchors.topMargin: 4
+                            anchors.bottomMargin: 4
+                            anchors.leftMargin: -4
+                            anchors.rightMargin: 4
+                            radius: ControlMetrics.controlCornerRadius
+                            color: !dateHeaderHost.canJumpToToday ? "transparent"
+                                : (dateHeaderMouse.containsPress ? wmColors.pressed
+                                    : (dateHeaderMouse.containsMouse || dateHeaderHost.activeFocus
+                                        ? wmColors.hover : "transparent"))
+                            Behavior on color {
+                                enabled: Kirigami.Units.shortDuration > 0
+                                ColorAnimation { duration: ControlMetrics.microInteractionDuration }
+                            }
+                        }
+
                         ColumnLayout {
                             id: dateHeaderColumn
                             anchors.left: parent.left
@@ -428,6 +469,16 @@ FocusScope {
                                 color: wmColors.textSecondary
                                 font.pixelSize: 11
                             }
+                        }
+
+                        MouseArea {
+                            id: dateHeaderMouse
+                            objectName: "wmCalendarJumpToTodayArea"
+                            anchors.fill: parent
+                            enabled: dateHeaderHost.canJumpToToday
+                            hoverEnabled: enabled
+                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: dateHeaderHost.jumpToToday()
                         }
                     }
 
@@ -470,6 +521,40 @@ FocusScope {
                     anchors.rightMargin: expandedRoot.sectionInset
                     height: calendarView.naturalHeight
                     visible: expandedRoot.calendarBodyShown
+                    property real revealOffsetY: 0
+                    transform: Translate { y: calendarBody.revealOffsetY }
+
+                    ParallelAnimation {
+                        id: calendarBodyRevealAnim
+                        NumberAnimation {
+                            target: calendarBody
+                            property: "opacity"
+                            from: 0.0
+                            to: 1.0
+                            duration: 167
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: [0, 0, 0, 1, 1, 1]
+                        }
+                        NumberAnimation {
+                            target: calendarBody
+                            property: "revealOffsetY"
+                            from: 14
+                            to: 0
+                            duration: 167
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: [0, 0, 0, 1, 1, 1]
+                        }
+                    }
+
+                    onVisibleChanged: {
+                        if (visible && expandedRoot.clockApplet.flyoutOpen && Kirigami.Units.shortDuration > 0) {
+                            calendarBodyRevealAnim.restart();
+                        } else {
+                            calendarBodyRevealAnim.stop();
+                            opacity = 1.0;
+                            revealOffsetY = 0;
+                        }
+                    }
 
                     CalendarView {
                         id: calendarView

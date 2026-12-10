@@ -67,6 +67,7 @@ public:
                                       qreal radius, bool enabled);
     Q_INVOKABLE bool setPopupCardsBlur(QQuickItem *content, const QVariantList &cards,
                                       qreal radius, bool enabled);
+    Q_INVOKABLE bool soundsEnabled();
     Q_INVOKABLE bool playNotificationSound(const QString &eventId = QStringLiteral("message-new-instant"),
                                            const QString &appName = QString());
 

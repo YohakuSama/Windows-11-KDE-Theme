@@ -55,10 +55,11 @@ RowLayout {
         elide: Text.ElideRight
     }
 
-    PlasmaComponents3.Button {
+    FlyoutButton {
         objectName: "wmDetailAction"
         visible: header.showAction
         text: header.actionText
+        shellAccent: header.shellAccent
         Layout.preferredHeight: TrayMetrics.detailActionButtonHeight
         Layout.alignment: Qt.AlignVCenter
         onClicked: header.actionTriggered()

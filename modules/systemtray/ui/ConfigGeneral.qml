@@ -36,6 +36,12 @@ KCMUtils.ScrollViewKCM {
     property bool cfg_showAllItems
     property int cfg_scale: 100
     property bool cfg_pin: false
+    property bool cfg_showAirplane: true
+    property bool cfg_showBatterySaver: true
+    property bool cfg_showNightLight: true
+    property bool cfg_showColorScheme: true
+    property bool cfg_showMicMute: true
+    property bool cfg_showHotspot: true
     property list<string> cfg_shownItems: []
     property list<string> cfg_hiddenItems: []
     property list<string> cfg_extraItems: []
@@ -354,6 +360,43 @@ KCMUtils.ScrollViewKCM {
                 text: i18n("Keep Quick Settings open when clicking outside")
                 checked: iconsPage.cfg_pin
                 onToggled: iconsPage.cfg_pin = checked
+            }
+
+            QQC2.CheckBox {
+                Kirigami.FormData.label: i18n("Quick settings tiles:")
+                text: i18n("Airplane mode")
+                checked: iconsPage.cfg_showAirplane
+                onToggled: iconsPage.cfg_showAirplane = checked
+            }
+
+            QQC2.CheckBox {
+                text: i18n("Energy saver")
+                checked: iconsPage.cfg_showBatterySaver
+                onToggled: iconsPage.cfg_showBatterySaver = checked
+            }
+
+            QQC2.CheckBox {
+                text: i18n("Night Light")
+                checked: iconsPage.cfg_showNightLight
+                onToggled: iconsPage.cfg_showNightLight = checked
+            }
+
+            QQC2.CheckBox {
+                text: i18n("Dark Mode")
+                checked: iconsPage.cfg_showColorScheme
+                onToggled: iconsPage.cfg_showColorScheme = checked
+            }
+
+            QQC2.CheckBox {
+                text: i18n("Microphone")
+                checked: iconsPage.cfg_showMicMute
+                onToggled: iconsPage.cfg_showMicMute = checked
+            }
+
+            QQC2.CheckBox {
+                text: i18n("Hotspot")
+                checked: iconsPage.cfg_showHotspot
+                onToggled: iconsPage.cfg_showHotspot = checked
             }
         }
     }

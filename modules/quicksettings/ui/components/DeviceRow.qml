@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PlasmaComponents3
+import "../lib" as Lib
 import "../js/colorType.js" as ColorType
 import "../js/controlMetrics.js" as ControlMetrics
 import "../js/trayMetrics.js" as TrayMetrics
@@ -117,9 +118,10 @@ Rectangle {
 
             // Put the primary action on the device's centerline, like
             // Bluetooth's Connect button. Bound its width for long translations.
-            PlasmaComponents3.Button {
+            Lib.FlyoutButton {
                 id: defaultAction
                 objectName: "wmDeviceDefaultAction"
+                primary: !row.mounted
                 Layout.alignment: Qt.AlignVCenter
                 Layout.minimumWidth: 0
                 Layout.maximumWidth: Math.max(1, Math.floor(body.width * 0.45))
@@ -127,14 +129,13 @@ Rectangle {
                 visible: row.hasDefault && row.present
                 enabled: row.canOperate
                 text: row.defaultText
-                icon.source: defaultActionPaint.nativeSource
-                contentItem: NativeButtonContent {
-                    id: defaultActionPaint
-                    button: defaultAction
-                    roleName: row.actionIconRole(row.defaultName, row.actions?.defaultActionIcon || "")
-                    preserveActionIcon: true
+                nativeIconName: row.actionIconRole(row.defaultName, row.actions?.defaultActionIcon || "")
+                preserveActionIcon: true
+                display: PlasmaComponents3.AbstractButton.TextBesideIcon
+                PlasmaComponents3.ToolTip {
+                    text: defaultAction.text
+                    visible: defaultAction.hovered
                 }
-                PlasmaComponents3.ToolTip { text: defaultAction.text }
                 onClicked: row.triggerAction(row.defaultName)
             }
 
@@ -156,7 +157,7 @@ Rectangle {
         Repeater {
             id: otherActions
             model: row.actions ?? null
-            delegate: PlasmaComponents3.Button {
+            delegate: Lib.FlyoutButton {
                 id: otherAction
                 // Native KDE DeviceItem uses the delegate model object for
                 // these uppercase role names. QML property names cannot
@@ -169,16 +170,15 @@ Rectangle {
                 visible: row.expanded && row.canOperate
                 enabled: row.canOperate
                 text: model.Text
-                icon.source: otherActionPaint.nativeSource
-                contentItem: NativeButtonContent {
-                    id: otherActionPaint
-                    button: otherAction
-                    roleName: row.actionIconRole(otherAction.model.Name, otherAction.model.Icon)
-                    leadingAligned: true
-                    preserveActionIcon: true
+                nativeIconName: row.actionIconRole(otherAction.model.Name, otherAction.model.Icon)
+                leadingAligned: true
+                preserveActionIcon: true
+                display: PlasmaComponents3.AbstractButton.TextBesideIcon
+                PlasmaComponents3.ToolTip {
+                    text: otherAction.text
+                    visible: otherAction.hovered
                 }
-                PlasmaComponents3.ToolTip { text: otherAction.text }
-                onClicked: row.triggerAction(model.Name)
+                onClicked: row.triggerAction(otherAction.model.Name)
             }
         }
     }

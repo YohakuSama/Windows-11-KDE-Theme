@@ -27,6 +27,84 @@ ColumnLayout {
     property real availableHeight: Infinity
     property color shellAccent: ColorType.shellAccentSource(Kirigami.Theme.focusColor, Kirigami.Theme.highlightColor)
     property bool acrylic: false
+    property bool editMode: false
+
+    readonly property var editableTileSpecs: [
+        {
+            tile: airplaneTile,
+            configKey: "showAirplane",
+            shown: Plasmoid.configuration.showAirplane,
+            capable: airplaneTile.available,
+            title: i18n("Airplane mode"),
+            icon: "network-flightmode-on-symbolic"
+        },
+        {
+            tile: batterySaverTile,
+            configKey: "showBatterySaver",
+            shown: Plasmoid.configuration.showBatterySaver,
+            capable: batterySaverTile.available,
+            title: i18n("Energy saver"),
+            icon: "wm-energy-saver-symbolic"
+        },
+        {
+            tile: nightLightTile,
+            configKey: "showNightLight",
+            shown: Plasmoid.configuration.showNightLight,
+            capable: nightLightTile.available,
+            title: i18n("Night Light"),
+            icon: "wm-night-light-symbolic"
+        },
+        {
+            tile: colorSchemeTile,
+            configKey: "showColorScheme",
+            shown: Plasmoid.configuration.showColorScheme,
+            capable: true,
+            title: i18n("Dark Mode"),
+            icon: "wm-dark-mode-symbolic"
+        },
+        {
+            tile: micTile,
+            configKey: "showMicMute",
+            shown: Plasmoid.configuration.showMicMute,
+            capable: micTile.available,
+            title: i18n("Microphone"),
+            icon: "microphone-sensitivity-high-symbolic"
+        },
+        {
+            tile: hotspotTile,
+            configKey: "showHotspot",
+            shown: Plasmoid.configuration.showHotspot,
+            capable: hotspotTile.hotspotSupported || hotspotTile.hotspotActive,
+            title: i18n("Hotspot"),
+            icon: "network-wireless-hotspot-symbolic"
+        }
+    ]
+    readonly property var hiddenAvailableTiles: editableTileSpecs.filter(entry => entry.capable && !entry.shown)
+
+    function setTileShown(configKey, shown) {
+        switch (configKey) {
+        case "showAirplane":
+            Plasmoid.configuration.showAirplane = shown;
+            break;
+        case "showBatterySaver":
+            Plasmoid.configuration.showBatterySaver = shown;
+            break;
+        case "showNightLight":
+            Plasmoid.configuration.showNightLight = shown;
+            break;
+        case "showColorScheme":
+            Plasmoid.configuration.showColorScheme = shown;
+            break;
+        case "showMicMute":
+            Plasmoid.configuration.showMicMute = shown;
+            break;
+        case "showHotspot":
+            Plasmoid.configuration.showHotspot = shown;
+            break;
+        default:
+            break;
+        }
+    }
 
     // Outer spacing includes the native KSVG dialog frame when present.
     // The separated media window has no native frame and supplies the
@@ -69,12 +147,18 @@ ColumnLayout {
 
     // Only this viewport scrolls; the sliders and footer remain fixed.
     function resetScroll() {
+        editMode = false;
         toggleViewport.cancelDrag();
-        toggleViewport.cancelFlick();
-        toggleViewport.contentY = 0;
+        toggleViewport.setOffsetImmediately(0);
     }
 
-    onVisibleChanged: if (!visible && toggleViewport) toggleViewport.cancelDrag()
+    onVisibleChanged: {
+        if (!visible) {
+            editMode = false;
+            if (toggleViewport)
+                toggleViewport.cancelDrag();
+        }
+    }
 
     // The 26H2 reference has page dots and a single directional arrow
     // only when more than two rows are available. No idle scrollbar rail.
@@ -151,12 +235,13 @@ ColumnLayout {
             }
 
             function setOffsetImmediately(offset) {
+                pageScrollAnim.stop();
                 cancelFlick();
                 contentY = Order.clampOffset(offset, maxOffset);
             }
 
             function settleRows() {
-                if (dragKey !== "" || moving || flicking) return;
+                if (dragKey !== "" || moving || flicking || pageScrollAnim.running) return;
                 const next = Order.snapOffset(contentY, rowStride, maxOffset);
                 if (Math.abs(next - contentY) > 0.5) setOffsetImmediately(next);
             }
@@ -165,13 +250,31 @@ ColumnLayout {
             }
 
             function showPage(index) {
-                setOffsetImmediately(Order.snapOffset(pageCount > 1
-                    ? index * maxOffset / (pageCount - 1) : 0, rowStride, maxOffset));
+                const targetOffset = Order.clampOffset(Order.snapOffset(pageCount > 1
+                    ? index * maxOffset / (pageCount - 1) : 0, rowStride, maxOffset), maxOffset);
+                cancelFlick();
+                if (Kirigami.Units.shortDuration > 0 && Math.abs(targetOffset - contentY) > 0.5) {
+                    pageScrollAnim.stop();
+                    pageScrollAnim.from = contentY;
+                    pageScrollAnim.to = targetOffset;
+                    pageScrollAnim.start();
+                } else {
+                    setOffsetImmediately(targetOffset);
+                }
+            }
+
+            NumberAnimation {
+                id: pageScrollAnim
+                target: toggleViewport
+                property: "contentY"
+                duration: Kirigami.Units.shortDuration > 0 ? 167 : 0
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: [0, 0, 0, 1, 1, 1]
             }
 
             // WheelHandler can move contentY without emitting movementEnded.
             // Settle after the last delta, without interfering with drag/reorder.
-            onContentYChanged: if (ready && dragKey === "") rowSettle.restart()
+            onContentYChanged: if (ready && dragKey === "" && !pageScrollAnim.running) rowSettle.restart()
             onMovementEnded: settleRows()
             onMaxOffsetChanged: if (ready && dragKey === "") {
                 Qt.callLater(() => {
@@ -407,6 +510,87 @@ ColumnLayout {
                     included: Plasmoid.configuration.showHotspot && (hotspotSupported || hotspotActive)
                     visible: included
                 }
+
+                // Edit mode top-right unpin/hide badges on toggleable tiles
+                Repeater {
+                    model: actionPanel.editableTileSpecs
+                    delegate: Item {
+                        id: unpinBadge
+                        required property var modelData
+                        readonly property Item targetTile: modelData.tile
+                        readonly property int badgeExtent: Math.max(18, Math.round(20 * actionPanel.uiScale))
+                        readonly property int badgeInset: Math.max(2, Math.round(3 * actionPanel.uiScale))
+                        objectName: "wmQuickTileUnpin_" + modelData.configKey
+                        visible: actionPanel.editMode && targetTile !== null && targetTile.included
+                        width: badgeExtent
+                        height: badgeExtent
+                        x: targetTile
+                            ? (toggleViewport.mirrored
+                                ? targetTile.x + badgeInset
+                                : targetTile.x + targetTile.width - width - badgeInset)
+                            : 0
+                        y: targetTile ? targetTile.y + badgeInset : 0
+                        z: targetTile && targetTile.reordering ? 12 : 3
+                        transform: Translate {
+                            x: unpinBadge.targetTile && unpinBadge.targetTile.reordering
+                                ? toggleViewport.dragOffsetX : 0
+                            y: unpinBadge.targetTile && unpinBadge.targetTile.reordering
+                                ? toggleViewport.dragOffsetY : 0
+                        }
+                        activeFocusOnTab: visible
+                        Accessible.role: Accessible.Button
+                        Accessible.name: i18n("Unpin %1", modelData.title)
+                        Accessible.onPressAction: actionPanel.setTileShown(modelData.configKey, false)
+                        Keys.onReturnPressed: event => {
+                            if (!event.isAutoRepeat)
+                                actionPanel.setTileShown(unpinBadge.modelData.configKey, false);
+                        }
+                        Keys.onEnterPressed: event => {
+                            if (!event.isAutoRepeat)
+                                actionPanel.setTileShown(unpinBadge.modelData.configKey, false);
+                        }
+                        Keys.onSpacePressed: event => {
+                            if (!event.isAutoRepeat)
+                                actionPanel.setTileShown(unpinBadge.modelData.configKey, false);
+                        }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: width / 2
+                            color: actionPanel.dark
+                                ? (badgeMouse.containsPress ? "#474747"
+                                    : (badgeMouse.containsMouse || unpinBadge.activeFocus) ? "#545454" : "#3A3A3A")
+                                : (badgeMouse.containsPress ? "#DFDFDF"
+                                    : (badgeMouse.containsMouse || unpinBadge.activeFocus) ? "#EDEDED" : "#FFFFFF")
+                            border.width: 1
+                            border.color: unpinBadge.activeFocus
+                                ? actionPanel.shellAccent
+                                : ColorType.cardBorder(actionPanel.dark)
+                        }
+
+                        Components.NativeGlyph {
+                            anchors.centerIn: parent
+                            width: Math.max(10, Math.round(11 * actionPanel.uiScale))
+                            height: width
+                            roleName: "window-unpin-symbolic"
+                            fallbackRoleName: "list-remove-symbolic"
+                            foreground: Kirigami.Theme.textColor
+                        }
+
+                        MouseArea {
+                            id: badgeMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: actionPanel.setTileShown(unpinBadge.modelData.configKey, false)
+                        }
+
+                        PlasmaComponents3.ToolTip {
+                            visible: badgeMouse.containsMouse
+                            text: i18n("Unpin %1", unpinBadge.modelData.title)
+                        }
+                    }
+                }
             }
 
             Rectangle {
@@ -546,7 +730,14 @@ ColumnLayout {
         Layout.maximumHeight: actionPanel.footerHeight
         frameInset: actionPanel.frameInset
         uiScale: actionPanel.uiScale
+        shellAccent: actionPanel.shellAccent
+        popupHost: actionPanel
+        editMode: actionPanel.editMode
+        hiddenTiles: actionPanel.hiddenAvailableTiles
         showBattery: Plasmoid.configuration.showBattery
         onBatteryClicked: actionPanel.requestPage("battery")
+        onEditToggled: actionPanel.editMode = !actionPanel.editMode
+        onDoneEditingRequested: actionPanel.editMode = false
+        onAddTileRequested: configKey => actionPanel.setTileShown(configKey, true)
     }
 }

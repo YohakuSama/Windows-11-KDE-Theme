@@ -37,7 +37,7 @@ Rectangle {
         asynchronous: true
         fillMode: Image.PreserveAspectCrop
         visible: portrait.showImported && status === Image.Ready
-        layer.enabled: visible && GraphicsInfo.api !== GraphicsInfo.Software
+        layer.enabled: portrait.showImported && visible && GraphicsInfo.api !== GraphicsInfo.Software && (Window.window ? Window.window.visible : true)
         layer.effect: OpacityMask {
             maskSource: Rectangle {
                 width: original.width

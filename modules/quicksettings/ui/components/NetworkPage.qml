@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import QtQuick.Layouts
 import QtQuick.Controls
 import org.kde.plasma.networkmanagement as PlasmaNM
@@ -136,7 +137,7 @@ Lib.DetailPage {
         interval: 10200
         repeat: true
         triggeredOnStart: !page.sharedHandler
-        running: page.wifiOn && page.visible
+        running: page.wifiOn && page.visible && page.Window.window !== null && page.Window.window.visible
         onTriggered: if (page.handler) page.handler.requestScan()
     }
 
@@ -380,10 +381,12 @@ Lib.DetailPage {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: TrayMetrics.detailActionButtonHeight
 
-                                PlasmaComponents3.Button {
+                                Lib.FlyoutButton {
+                                    primary: true
+                                    shellAccent: page.shellAccent
                                     anchors.right: parent.right
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: Math.max(90, implicitWidth)
+                                    width: Math.max(96, implicitWidth)
                                     height: TrayMetrics.detailActionButtonHeight
                                     text: i18n("Connect")
                                     onClicked: delegate.doConnect()
@@ -448,14 +451,16 @@ Lib.DetailPage {
 
                                 Item { Layout.fillWidth: true }
 
-                                PlasmaComponents3.Button {
+                                Lib.FlyoutButton {
                                     Layout.preferredWidth: Math.max(80, implicitWidth)
                                     Layout.preferredHeight: TrayMetrics.detailActionButtonHeight
                                     text: i18n("Cancel")
                                     onClicked: delegate.clearPassword()
                                 }
 
-                                PlasmaComponents3.Button {
+                                Lib.FlyoutButton {
+                                    primary: true
+                                    shellAccent: page.shellAccent
                                     Layout.preferredWidth: Math.max(80, implicitWidth)
                                     Layout.preferredHeight: TrayMetrics.detailActionButtonHeight
                                     text: i18n("Next")
@@ -494,7 +499,7 @@ Lib.DetailPage {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: TrayMetrics.detailActionButtonHeight
 
-                                PlasmaComponents3.Button {
+                                Lib.FlyoutButton {
                                     anchors.right: parent.right
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: Math.max(100, implicitWidth)

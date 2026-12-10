@@ -8297,7 +8297,7 @@
     },
     "sounds/windows-modern/index.theme": {
       "source": "metadata",
-      "sha256": "71fd96c5312c3e4c16effd6efb62bd132676ab337784d937e937d7efa9c391d9"
+      "sha256": "65fd1f510b77584444881cf07faf03065e3c7c0d671fef683f511f7919359a90"
     },
     "sounds/windows-modern/stereo/message-new-instant.wav": {
       "source": "Media/dm/Windows Notify System Generic.wav",
@@ -8577,7 +8577,7 @@
     },
     "sounds/windows-modern-light/index.theme": {
       "source": "metadata",
-      "sha256": "08fd5f18a26ee0ad6f65b7005ef3e83587a0d6eb292581f5b79ed12a5d264d60"
+      "sha256": "85c22c9035b699676f34e3d9b10877afb77c50b998811a73d41b76c87dcd2667"
     },
     "sounds/windows-modern-light/stereo/message-new-instant.wav": {
       "source": "Media/Windows Notify System Generic.wav",

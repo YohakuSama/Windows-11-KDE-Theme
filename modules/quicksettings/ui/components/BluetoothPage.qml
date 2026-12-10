@@ -52,18 +52,15 @@ Lib.DetailPage {
         width: page.listView.width
         height: page.radioOn ? 44 : 0
         visible: page.radioOn
-        PlasmaComponents3.Button {
+        Lib.FlyoutButton {
             id: addDevice
             anchors.left: parent.left
             anchors.leftMargin: TrayMetrics.detailRowOuterInset + TrayMetrics.detailContentInset
             anchors.verticalCenter: parent.verticalCenter
+            height: TrayMetrics.detailActionButtonHeight
             text: i18n("Add device")
-            icon.source: addDeviceContent.nativeSource
-            contentItem: NativeButtonContent {
-                id: addDeviceContent
-                button: addDevice
-                roleName: "list-add-symbolic"
-            }
+            nativeIconName: "list-add-symbolic"
+            display: PlasmaComponents3.AbstractButton.TextBesideIcon
             onClicked: PlasmaBt.LaunchApp.launchWizard()
         }
     }
@@ -91,9 +88,22 @@ Lib.DetailPage {
         id: deviceRow
         required property var model
         readonly property bool busy: model.Connecting || model.Disconnecting
+        readonly property bool canToggleDevice: !!model.Device && !busy
         readonly property color fg: Kirigami.Theme.textColor
         width: page.listView.width
         height: 52
+
+        function toggleConnection() {
+            if (busy || !model.Device)
+                return;
+            if (model.Connected) {
+                const call = model.Device.disconnectFromDevice();
+                PlasmaBt.SharedDevicesStateProxyModel.registerDisconnectingCallForDeviceUbi(call, model.Ubi);
+            } else {
+                const call = model.Device.connectToDevice();
+                PlasmaBt.SharedDevicesStateProxyModel.registerConnectingCallForDeviceUbi(call, model.Ubi);
+            }
+        }
 
         Rectangle {
             id: deviceSurface
@@ -102,11 +112,38 @@ Lib.DetailPage {
             anchors.rightMargin: TrayMetrics.detailRowOuterInset
             radius: ControlMetrics.controlCornerRadius
             color: ColorType.rowFill(ColorType.isDark(Kirigami.Theme.backgroundColor),
-                deviceRow.model.Connected, deviceHover.hovered, false)
+                deviceRow.model.Connected,
+                rowMouse.containsMouse || deviceHover.hovered || rowMouse.activeFocus,
+                rowMouse.containsPress)
+            border.width: rowMouse.activeFocus ? 1 : 0
+            border.color: page.shellAccent
             HoverHandler { id: deviceHover }
         }
 
+        MouseArea {
+            id: rowMouse
+            anchors.fill: deviceSurface
+            enabled: deviceRow.canToggleDevice
+            hoverEnabled: true
+            activeFocusOnTab: deviceRow.canToggleDevice
+            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+            Accessible.role: Accessible.Button
+            Accessible.name: deviceRow.model.DeviceFullName
+            Accessible.onPressAction: deviceRow.toggleConnection()
+            Keys.onReturnPressed: event => {
+                if (!event.isAutoRepeat) deviceRow.toggleConnection();
+            }
+            Keys.onEnterPressed: event => {
+                if (!event.isAutoRepeat) deviceRow.toggleConnection();
+            }
+            Keys.onSpacePressed: event => {
+                if (!event.isAutoRepeat) deviceRow.toggleConnection();
+            }
+            onClicked: deviceRow.toggleConnection()
+        }
+
         RowLayout {
+            z: 1
             anchors.fill: deviceSurface
             anchors.leftMargin: TrayMetrics.detailContentInset
             anchors.rightMargin: TrayMetrics.detailContentInset
@@ -149,22 +186,15 @@ Lib.DetailPage {
                 }
             }
 
-            PlasmaComponents3.Button {
+            Lib.FlyoutButton {
                 Layout.alignment: Qt.AlignVCenter
                 Layout.preferredHeight: TrayMetrics.detailActionButtonHeight
                 visible: !!deviceRow.model.Device
                 enabled: !deviceRow.busy
+                primary: !deviceRow.model.Connected
+                shellAccent: page.shellAccent
                 text: deviceRow.model.Connected ? i18n("Disconnect") : i18n("Connect")
-                onClicked: {
-                    if (deviceRow.busy || !deviceRow.model.Device) return;
-                    if (deviceRow.model.Connected) {
-                        const call = deviceRow.model.Device.disconnectFromDevice();
-                        PlasmaBt.SharedDevicesStateProxyModel.registerDisconnectingCallForDeviceUbi(call, deviceRow.model.Ubi);
-                    } else {
-                        const call = deviceRow.model.Device.connectToDevice();
-                        PlasmaBt.SharedDevicesStateProxyModel.registerConnectingCallForDeviceUbi(call, deviceRow.model.Ubi);
-                    }
-                }
+                onClicked: deviceRow.toggleConnection()
             }
         }
     }

@@ -9,8 +9,9 @@ find_package(ECM REQUIRED 6.0)
 set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 include_directories(${CMAKE_CURRENT_BINARY_DIR})
-find_package(Qt6 REQUIRED COMPONENTS DBus Gui Quick Widgets)
+set(QT_MAJOR_VERSION 6)
 include(KDEInstallDirs6)
+find_package(Qt6 REQUIRED COMPONENTS DBus Gui Quick Widgets)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/lib")
 find_package(KF6 REQUIRED COMPONENTS
     CoreAddons

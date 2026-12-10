@@ -63,7 +63,7 @@ struct TrackedWindowState {
 
 struct TrackedPopupState {
     float radiusDip = 8.0f;
-    float lastPaintedOpacity = 1.0f;
+    float lastPaintedOpacity = 0.0f;
     bool radiusOverridden = false;
     bool hasAnalyticalShadow = false;
     bool supersededByNewMenu = false;
@@ -210,6 +210,7 @@ private:
     QHash<KWin::EffectWindow *, TrackedPopupState> m_popups;
     QHash<KWin::EffectWindow *, TrackedSlidePopupState> m_slidePopups;
     mutable QHash<const KWin::EffectWindow *, std::vector<KWin::RectF>> m_popupCardsCache;
+    mutable QHash<const KWin::EffectWindow *, int8_t> m_clientPopupCache;
     QHash<KWin::EffectWindow *, OverviewDockAttachment> m_overviewDocks;
     QHash<KWin::EffectWindow *, QList<QMetaObject::Connection>> m_windowConnections;
 

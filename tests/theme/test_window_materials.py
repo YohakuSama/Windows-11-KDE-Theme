@@ -1111,7 +1111,7 @@ class WindowMaterialTests(unittest.TestCase):
                     self.assertEqual([x.get('opacity') for x in item], [surf_alpha, border_alpha])
                 config = render_kvantum_config(ROOT, mode)
                 self.assertIn('menu_blur_radius=8', config)
-                self.assertIn('tooltip_blur_radius=6', config)
+                self.assertIn('tooltip_blur_radius=4', config)
                 menu = config.split('[Menu]\n', 1)[1].split('[MenuItem]', 1)[0]
                 for side in ('top', 'bottom', 'left', 'right'):
                     self.assertIn('frame.' + side + '=8', menu)

@@ -87,6 +87,31 @@ FloatingToolTipArea {
         || (!!tasksRoot.groupDialog && tasksRoot.groupDialog.visualParent === task)
 
     readonly property bool hasWindowPreview: !!model.IsWindow || !!model.IsGroupParent
+    readonly property rect panelScreenRect: Plasmoid.containment ? Plasmoid.containment.screenGeometry : Plasmoid.screenGeometry
+    readonly property real effectiveScreenWidth: panelScreenRect.width > 0
+        ? panelScreenRect.width
+        : (Window.window?.screen?.width ?? 1920)
+    readonly property int groupWinCount: Math.max(childCount, model.WinIdList ? model.WinIdList.length : 0)
+    readonly property bool groupExceedsThumbnailCapacity: Boolean(model?.IsGroupParent)
+        && !tasksRoot.vertical
+        && groupWinCount > 1
+        && (groupWinCount * (Kirigami.Units.gridUnit * 6 + 8) > effectiveScreenWidth * 0.9)
+
+    function toggleOverflowGroupDialog(): bool {
+        if (!task.groupExceedsThumbnailCapacity || Plasmoid.configuration.groupedTaskVisualization !== 1)
+            return false;
+        task.hideImmediately();
+        if (task.tasksRoot.toolTipOpenedByClick)
+            task.tasksRoot.toolTipOpenedByClick = null;
+        if (task.tasksRoot.groupDialog && task.tasksRoot.groupDialog.visualParent === task) {
+            task.tasksRoot.groupDialog.visible = false;
+        } else {
+            if (task.tasksRoot.groupDialog)
+                task.tasksRoot.groupDialog.visible = false;
+            TaskManagerApplet.TaskTools.createGroupDialog(task, task.tasksRoot);
+        }
+        return true;
+    }
     // An inactive pinned application still has a name tooltip. It does
     // not own a window preview or an interactive close button.
     active: !inPopup && !tasksRoot.groupDialog && task.contextMenu?.status !== PlasmaExtras.Menu.Open
@@ -295,7 +320,11 @@ FloatingToolTipArea {
     onAudioIndicatorsEnabledChanged: task.hasAudioStreamChanged()
 
     Keys.onMenuPressed: event => task.scheduleContextMenu(event.modifiers)
-    Keys.onReturnPressed: event => TaskManagerApplet.TaskTools.activateTask(modelIndex(), model, event.modifiers, task, Plasmoid, tasksRoot, tasksRoot.windowViewAvailable)
+    Keys.onReturnPressed: event => {
+        if (!(event.modifiers & Qt.ShiftModifier) && task.toggleOverflowGroupDialog())
+            return;
+        TaskManagerApplet.TaskTools.activateTask(modelIndex(), model, event.modifiers, task, Plasmoid, tasksRoot, tasksRoot.windowViewAvailable);
+    }
     Keys.onEnterPressed: event => Keys.returnPressed(event);
     Keys.onSpacePressed: event => Keys.returnPressed(event);
     Keys.onUpPressed: event => Keys.leftPressed(event)
@@ -479,6 +508,9 @@ FloatingToolTipArea {
                 task.triggerIconSettle(2.0);
             } else if (wasMinimizedWindow) {
                 task.triggerIconSettle(-2.0);
+            }
+            if (!(point.modifiers & Qt.ShiftModifier) && task.toggleOverflowGroupDialog()) {
+                return;
             }
             TaskManagerApplet.TaskTools.activateTask(modelIndex(), model, point.modifiers, task, Plasmoid, tasksRoot, tasksRoot.windowViewAvailable);
         }
@@ -781,7 +813,11 @@ FloatingToolTipArea {
             }
         }
 
-        visible: iconBox.panelIconOnly && pillLength > 0.5 && panelTaskTile.visible
+        readonly property bool progressOverlayShowing: !task.inPopup
+            && taskProgressOverlayLoader.active
+            && taskProgressOverlayLoader.status === Loader.Ready
+            && Boolean(taskProgressOverlayLoader.item?.visible)
+        visible: iconBox.panelIconOnly && pillLength > 0.5 && panelTaskTile.visible && !progressOverlayShowing
         width: verticalEdge ? pillThickness : pillLength
         height: verticalEdge ? pillLength : pillThickness
         radius: pillThickness / 2

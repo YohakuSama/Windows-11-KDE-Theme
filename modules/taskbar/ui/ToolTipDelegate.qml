@@ -12,12 +12,14 @@ pragma ComponentBehavior: Bound
 
 import QtQml.Models
 import QtQuick
+import QtQuick.Layouts
 import QtQuick.Window
 
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.components as PlasmaComponents3
 import org.kde.plasma.private.mpris as Mpris
 import org.kde.kirigami as Kirigami
+import "controlMetrics.js" as ControlMetrics
 
 import org.kde.plasma.plasmoid
 
@@ -81,6 +83,14 @@ Loader {
     // two thumbnails are 2 × cardPadding apart, the same as a thumbnail and
     // the popup's edge (the popup's own margin is about cardPadding too).
     readonly property int tileSpacing: 0
+    readonly property rect panelScreenGeometry: Plasmoid.containment ? Plasmoid.containment.screenGeometry : Plasmoid.screenGeometry
+    readonly property real effectiveScreenWidth: panelScreenGeometry.width > 0
+        ? panelScreenGeometry.width : Screen.desktopAvailableWidth
+    readonly property bool groupExceedsThumbnailCapacity: isGroup
+        && !isVerticalPanel
+        && Plasmoid.configuration.showToolTips
+        && (windows?.length ?? 0) > 1
+        && ((windows?.length ?? 0) * (thumbnailMinimumWidth + 2 * cardPadding) > effectiveScreenWidth * 0.9)
 
     // These properties are required to make tooltip interactive when there is a player but no window is present.
     readonly property Mpris.PlayerContainer playerData: mpris2Source.playerForLauncherUrl(launcherUrl, pidParent)
@@ -96,7 +106,219 @@ Loader {
     // thumbnail itself remains asynchronous inside ToolTipInstance.
     asynchronous: false
 
-    sourceComponent: !isWin ? launcherToolTip : isGroup ? groupToolTip : singleTooltip
+    sourceComponent: !isWin ? launcherToolTip
+        : (isGroup ? (groupExceedsThumbnailCapacity ? groupOverflowList : groupToolTip) : singleTooltip)
+
+    Component {
+        id: groupOverflowList
+        Item {
+            id: overflowRoot
+            objectName: "wmTaskGroupOverflowList"
+            readonly property real maxListHeight: Math.max(72,
+                ((toolTipDelegate.panelScreenGeometry.height > 0
+                    ? toolTipDelegate.panelScreenGeometry.height : Screen.desktopAvailableHeight)
+                 - toolTipDelegate.panelExtent) * 0.56)
+            readonly property int rowExtent: 36
+            readonly property real wantedWidth: Math.max(220,
+                Math.min(320, Math.ceil(overflowModel.maxTextWidth) + 84 + (overflowListView.overflowing ? 12 : 0)))
+            readonly property real wantedHeight: Math.max(rowExtent,
+                overflowModel.count * rowExtent + Math.max(0, overflowModel.count - 1) * overflowListView.spacing)
+            implicitWidth: wantedWidth
+            implicitHeight: Math.min(maxListHeight, wantedHeight)
+
+            ListView {
+                id: overflowListView
+                anchors.fill: parent
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                spacing: 2
+                readonly property bool overflowing: contentHeight > height + 1
+
+                PlasmaComponents3.ScrollBar.vertical: PlasmaComponents3.ScrollBar {
+                    policy: PlasmaComponents3.ScrollBar.AsNeeded
+                    visible: overflowListView.overflowing && size < 0.995
+                }
+
+                model: DelegateModel {
+                    id: overflowModel
+                    readonly property TextMetrics metrics: TextMetrics { font: Kirigami.Theme.defaultFont }
+                    property real maxTextWidth: 0
+                    model: toolTipDelegate.tasksModel
+                    rootIndex: toolTipDelegate.rootIndex
+
+                    function updateWidth(): void {
+                        let widest = 0;
+                        const limit = Math.min(overflowModel.count, 24);
+                        for (let i = 0; i < limit; ++i) {
+                            overflowModel.metrics.text = String(overflowModel.items.get(i).model.display || "");
+                            if (overflowModel.metrics.advanceWidth > widest)
+                                widest = overflowModel.metrics.advanceWidth;
+                        }
+                        overflowModel.maxTextWidth = widest;
+                    }
+
+                    delegate: Item {
+                        id: overflowRow
+                        required property var model
+                        required property int index
+
+                        width: Math.max(1, overflowListView.width - (overflowListView.overflowing ? 12 : 0))
+                        height: overflowRoot.rowExtent
+
+                        readonly property var subIndex: toolTipDelegate.tasksModel.makeModelIndex(
+                            toolTipDelegate.rootIndex.row, overflowRow.index)
+                        readonly property bool isActiveWin: Boolean(overflowRow.model?.IsActive)
+                        readonly property bool isMinWin: Boolean(overflowRow.model?.IsMinimized)
+                        readonly property string titleText: String(overflowRow.model?.display || toolTipDelegate.appName || "")
+                        readonly property var winId: (overflowRow.model?.WinIdList ?? [])[0]
+
+                        onTitleTextChanged: Qt.callLater(overflowModel.updateWidth)
+                        Component.onCompleted: if (overflowModel.maxTextWidth === 0) overflowModel.updateWidth()
+                        ListView.onRemove: Qt.callLater(overflowModel.updateWidth)
+                        Component.onDestruction: {
+                            if (overflowHover.hovered)
+                                toolTipDelegate.tasksRoot.cancelHighlightWindows();
+                        }
+
+                        HoverHandler {
+                            id: overflowHover
+                            onHoveredChanged: {
+                                if (overflowRow.winId !== undefined)
+                                    toolTipDelegate.tasksRoot.windowsHovered([String(overflowRow.winId)], hovered);
+                            }
+                        }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: ControlMetrics.controlCornerRadius
+                            color: Qt.alpha(Kirigami.Theme.textColor,
+                                overflowMouse.containsPress ? 0.11
+                                    : (overflowHover.hovered ? 0.075 : (overflowRow.isActiveWin ? 0.045 : 0)))
+                        }
+
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 2
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: ControlMetrics.listSelectionPillWidth
+                            height: overflowMouse.containsPress
+                                ? ControlMetrics.listSelectionPillPressedHeight
+                                : ControlMetrics.listSelectionPillHeight
+                            radius: 1.5
+                            color: Kirigami.Theme.focusColor.a > 0
+                                ? Kirigami.Theme.focusColor : Kirigami.Theme.highlightColor
+                            visible: overflowRow.isActiveWin
+                        }
+
+                        Accessible.role: Accessible.Button
+                        Accessible.name: overflowRow.titleText
+                        Accessible.onPressAction: {
+                            toolTipDelegate.tasksRoot.cancelHighlightWindows();
+                            toolTipDelegate.tasksModel.requestActivate(overflowRow.subIndex);
+                            toolTipDelegate.parentTask?.hideImmediately();
+                        }
+
+                        MouseArea {
+                            id: overflowMouse
+                            anchors.fill: parent
+                            acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+                            onClicked: mouse => {
+                                if (mouse.button === Qt.MiddleButton) {
+                                    toolTipDelegate.tasksRoot.cancelHighlightWindows();
+                                    toolTipDelegate.tasksModel.requestClose(overflowRow.subIndex);
+                                } else if (mouse.button === Qt.RightButton && toolTipDelegate.parentTask) {
+                                    const menu = toolTipDelegate.tasksRoot.createContextMenu(
+                                        toolTipDelegate.parentTask, overflowRow.subIndex);
+                                    if (menu)
+                                        menu.show();
+                                } else {
+                                    toolTipDelegate.tasksRoot.cancelHighlightWindows();
+                                    if (overflowRow.isMinWin) {
+                                        toolTipDelegate.tasksModel.requestToggleMinimized(overflowRow.subIndex);
+                                        toolTipDelegate.tasksModel.requestActivate(overflowRow.subIndex);
+                                    } else if (overflowRow.isActiveWin && Plasmoid.configuration.minimizeActiveTaskOnClick) {
+                                        toolTipDelegate.tasksModel.requestToggleMinimized(overflowRow.subIndex);
+                                    } else {
+                                        toolTipDelegate.tasksModel.requestActivate(overflowRow.subIndex);
+                                    }
+                                    toolTipDelegate.parentTask?.hideImmediately();
+                                }
+                            }
+                        }
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 8
+                            anchors.rightMargin: 4
+                            spacing: 8
+
+                            Kirigami.Icon {
+                                Layout.preferredWidth: 16
+                                Layout.preferredHeight: 16
+                                roundToIconSize: false
+                                active: false
+                                source: toolTipDelegate.icon
+                            }
+
+                            PlasmaComponents3.Label {
+                                Layout.fillWidth: true
+                                text: overflowRow.titleText
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                maximumLineCount: 1
+                                wrapMode: Text.NoWrap
+                                font.weight: overflowRow.isActiveWin ? Font.DemiBold : Font.Normal
+                                color: Kirigami.Theme.textColor
+                                opacity: overflowRow.isMinWin ? 0.72 : 1.0
+                            }
+
+                            Item {
+                                Layout.preferredWidth: 28
+                                Layout.preferredHeight: 28
+                                opacity: overflowHover.hovered ? 1 : 0
+                                enabled: overflowHover.hovered
+                                Accessible.role: Accessible.Button
+                                Accessible.name: i18nc("@info:tooltip Close this window", "Close window")
+                                Accessible.onPressAction: {
+                                    toolTipDelegate.tasksRoot.cancelHighlightWindows();
+                                    toolTipDelegate.tasksModel.requestClose(overflowRow.subIndex);
+                                }
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: ControlMetrics.controlCornerRadius
+                                    color: overflowCloseMouse.containsPress ? "#9E1B1B"
+                                        : (overflowCloseMouse.containsMouse ? "#C42B1C" : "transparent")
+                                }
+
+                                Kirigami.Icon {
+                                    anchors.centerIn: parent
+                                    width: 12
+                                    height: 12
+                                    source: toolTipDelegate.backend.normalizedPanelIcon("window-close")
+                                    roundToIconSize: false
+                                    isMask: true
+                                    active: false
+                                    color: (overflowCloseMouse.containsMouse || overflowCloseMouse.containsPress)
+                                        ? "#FFFFFF" : Kirigami.Theme.textColor
+                                }
+
+                                MouseArea {
+                                    id: overflowCloseMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    onClicked: {
+                                        toolTipDelegate.tasksRoot.cancelHighlightWindows();
+                                        toolTipDelegate.tasksModel.requestClose(overflowRow.subIndex);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     Component {
         id: launcherToolTip

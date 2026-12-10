@@ -116,7 +116,9 @@ Item {
         property: "opacity"
         from: 0
         to: 1
-        duration: Kirigami.Units.veryLongDuration * 2
+        duration: Kirigami.Units.shortDuration > 0 ? 250 : 0
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: [0, 0, 0, 1, 1, 1]
     }
 
     Component.onCompleted: launchAnimation.start();
@@ -237,17 +239,23 @@ Item {
         }
         Timer { id: notificationRemoveTimer; interval: 3000; onTriggered: lockScreenUi.lockScreenHost.notification = "" }
 
-        // ── Wallpaper layer ──
-        WallpaperFader {
+        // ── Wallpaper blur layer (Windows 11 26H2 250ms wake curve) ──
+        FastBlur {
             id: wallpaperFader
             anchors.fill: parent
-            state: lockScreenRoot.loginUiActive ? "on" : "off"
             source: wallpaper
-            mainStack: mainStack
-            footer: footer
+            radius: 64
+            visible: !lockScreenUi.softwareRendering && opacity > 0.001
+            opacity: !lockScreenUi.softwareRendering && lockScreenRoot.loginUiActive ? 1.0 : 0.0
 
-            clock: windowsClock
-            alwaysShowClock: true
+            Behavior on opacity {
+                enabled: Kirigami.Units.shortDuration > 0
+                NumberAnimation {
+                    duration: 250
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: [0, 0, 0, 1, 1, 1]
+                }
+            }
         }
 
         // ── Dark overlay (Win11 lock dimming / High-contrast solid black backdrop) ──
@@ -259,14 +267,16 @@ Item {
                 : (lockScreenRoot.loginUiActive ? LockMetrics.credentialDimOpacity : 0.0)
 
             Behavior on opacity {
+                enabled: Kirigami.Units.shortDuration > 0
                 NumberAnimation {
-                    duration: Kirigami.Units.veryLongDuration * 2
-                    easing.type: Easing.InOutQuad
+                    duration: 250
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: [0, 0, 0, 1, 1, 1]
                 }
             }
         }
 
-        // ── Center clock (Windows 11 style) ──
+        // ── Center clock (Windows 11 26H2 upward slide + fade wake motion) ──
         Item {
             id: clockContainer
             anchors.horizontalCenter: parent.horizontalCenter
@@ -275,14 +285,30 @@ Item {
             width: childrenRect.width
             height: childrenRect.height
 
+            property real wakeOffsetY: lockScreenRoot.loginUiActive ? -120 : 0
+            transform: Translate { y: clockContainer.wakeOffsetY }
             opacity: lockScreenRoot.loginUiActive ? 0.0 : 1.0
-            visible: opacity > 0
+            visible: opacity > 0.001
             onVisibleChanged: if (visible) lockScreenUi.refreshClock()
 
             Behavior on opacity {
-                OpacityAnimator {
-                    duration: Kirigami.Units.veryLongDuration * 2
-                    easing.type: Easing.InOutQuad
+                enabled: Kirigami.Units.shortDuration > 0
+                NumberAnimation {
+                    duration: lockScreenRoot.loginUiActive ? 167 : 250
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: lockScreenRoot.loginUiActive
+                        ? [1, 0, 1, 1, 1, 1]
+                        : [0, 0, 0, 1, 1, 1]
+                }
+            }
+            Behavior on wakeOffsetY {
+                enabled: Kirigami.Units.shortDuration > 0
+                NumberAnimation {
+                    duration: lockScreenRoot.loginUiActive ? 167 : 250
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: lockScreenRoot.loginUiActive
+                        ? [1, 0, 1, 1, 1, 1]
+                        : [0, 0, 0, 1, 1, 1]
                 }
             }
 
@@ -338,7 +364,23 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             source: "MediaControls.qml"
             active: config.showMediaControls
-            visible: !lockScreenRoot.loginUiActive
+            opacity: lockScreenRoot.loginUiActive ? 0.0 : 1.0
+            visible: opacity > 0.001
+            enabled: !lockScreenRoot.loginUiActive
+            transform: Translate { y: clockContainer.wakeOffsetY * 0.5 }
+            onLoaded: {
+                item.highContrast = Qt.binding(() => lockScreenUi.highContrastMode);
+            }
+            Behavior on opacity {
+                enabled: Kirigami.Units.shortDuration > 0
+                NumberAnimation {
+                    duration: lockScreenRoot.loginUiActive ? 167 : 250
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: lockScreenRoot.loginUiActive
+                        ? [1, 0, 1, 1, 1, 1]
+                        : [0, 0, 0, 1, 1, 1]
+                }
+            }
         }
         Connections {
             target: mediaControlsLoader.item
@@ -370,13 +412,25 @@ Item {
             width: Math.min(parent.width * 0.9, 480)
             height: parent.height
             focus: true
-            visible: opacity > 0
+            property real credentialOffsetY: lockScreenRoot.loginUiActive ? 0 : 24
+            transform: Translate { y: mainStack.credentialOffsetY }
+            visible: opacity > 0.001
             opacity: lockScreenRoot.loginUiActive ? 1.0 : 0.0
 
             Behavior on opacity {
+                enabled: Kirigami.Units.shortDuration > 0
                 NumberAnimation {
-                    duration: Kirigami.Units.veryLongDuration * 2
-                    easing.type: Easing.InOutQuad
+                    duration: 250
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: [0, 0, 0, 1, 1, 1]
+                }
+            }
+            Behavior on credentialOffsetY {
+                enabled: Kirigami.Units.shortDuration > 0
+                NumberAnimation {
+                    duration: 250
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: [0, 0, 0, 1, 1, 1]
                 }
             }
 
@@ -476,8 +530,18 @@ Item {
             id: footer
             anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: LockMetrics.footerMargin }
             spacing: LockMetrics.footerSpacing
-            visible: lockScreenRoot.loginUiActive
-            onVisibleChanged: if (!visible) lockScreenRoot.closeFooterFlyouts("")
+            enabled: lockScreenRoot.loginUiActive
+            opacity: lockScreenRoot.loginUiActive ? 1.0 : 0.0
+            visible: opacity > 0.001
+            onEnabledChanged: if (!enabled) lockScreenRoot.closeFooterFlyouts("")
+            Behavior on opacity {
+                enabled: Kirigami.Units.shortDuration > 0
+                NumberAnimation {
+                    duration: 250
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: [0, 0, 0, 1, 1, 1]
+                }
+            }
 
             Item { Layout.fillWidth: true }
 

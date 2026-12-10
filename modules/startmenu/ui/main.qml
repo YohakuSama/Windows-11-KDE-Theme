@@ -188,26 +188,6 @@ PlasmoidItem {
         }
     }
 
-    Kicker.RunnerModel {
-        id: runnerModel
-
-        appletInterface: kicker
-
-        favoritesModel: globalFavorites
-
-        // Always load the full runner set; the SearchPage filter pills
-        // narrow results via Milou's singleRunner property instead of
-        // rebuilding this model.
-        runners: ["krunner_services",
-                  "baloosearch",
-                  "bookmarks",
-                  "krunner_systemsettings",
-                  "krunner_sessions",
-                  "krunner_powerdevil",
-                  "calculator",
-                  "unitconverter"]
-    }
-
     Kicker.ProcessRunner {
         id: processRunner
     }

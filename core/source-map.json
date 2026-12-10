@@ -130,6 +130,9 @@
     "core/controls/plasma/flyouts/lib/DetailPage.qml": [
       "plasma/applets/org.kde.windowsmodern.systemtray/contents/ui/lib/DetailPage.qml"
     ],
+    "core/controls/plasma/flyouts/lib/FlyoutButton.qml": [
+      "plasma/applets/org.kde.windowsmodern.systemtray/contents/ui/lib/FlyoutButton.qml"
+    ],
     "core/controls/plasma/flyouts/lib/FluentSwitch.qml": [
       "plasma/applets/org.kde.windowsmodern.systemtray/contents/ui/lib/FluentSwitch.qml"
     ],

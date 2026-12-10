@@ -35,9 +35,20 @@ PlasmaCore.Window {
 
     visible: false
     flags: Qt.X11BypassWindowManagerHint | Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
+    property real revealOffsetY: 0
 
     width: rowWidth + leftPadding + rightPadding
     height: diagramHeight + topPadding + bottomPadding
+
+    onVisibleChanged: {
+        if (visible && Kirigami.Units.shortDuration > 0) {
+            barEnterAnim.restart();
+        } else {
+            barEnterAnim.stop();
+            barRow.opacity = 1.0;
+            bar.revealOffsetY = 0;
+        }
+    }
 
     function showOn(screen, area) {
         screenGeometry = screen;
@@ -63,9 +74,37 @@ PlasmaCore.Window {
     }
 
     mainItem: Row {
+        id: barRow
         Kirigami.Theme.colorSet: Kirigami.Theme.Window
         Kirigami.Theme.inherit: false
+        readonly property bool isDark: Kirigami.Theme.backgroundColor.hslLightness < 0.5
+        readonly property real zoneStrokeAlpha: isDark ? 0.32 : 0.18
+        readonly property real disabledStrokeAlpha: isDark ? 0.14 : 0.09
         spacing: bar.gap
+        transform: Translate { y: bar.revealOffsetY }
+
+        ParallelAnimation {
+            id: barEnterAnim
+            NumberAnimation {
+                target: barRow
+                property: "opacity"
+                from: 0.0
+                to: 1.0
+                duration: 150
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: [0, 0, 0, 1, 1, 1]
+            }
+            NumberAnimation {
+                target: bar
+                property: "revealOffsetY"
+                from: -16
+                to: 0
+                duration: 150
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: [0, 0, 0, 1, 1, 1]
+            }
+        }
+
         Repeater {
             model: Layouts.layouts.length
             Item {
@@ -88,7 +127,9 @@ PlasmaCore.Window {
                         radius: Layouts.barCellRadius
                         color: isHovered ? Kirigami.Theme.highlightColor : Qt.alpha(Kirigami.Theme.textColor, enabled ? 0.10 : 0.04)
                         border.width: Layouts.cellBorderWidth
-                        border.color: isHovered ? Kirigami.Theme.highlightColor : Qt.alpha(Kirigami.Theme.textColor, enabled ? 0.35 : 0.15)
+                        border.color: isHovered
+                            ? Kirigami.Theme.highlightColor
+                            : Qt.alpha(Kirigami.Theme.textColor, enabled ? barRow.zoneStrokeAlpha : barRow.disabledStrokeAlpha)
                         Behavior on color {
                             ColorAnimation { duration: Kirigami.Units.shortDuration > 0 ? 90 : 0 }
                         }

@@ -18,7 +18,7 @@ ColumnLayout {
     property bool expanded: false
     readonly property bool hasMultiple: (deviceModel ? deviceModel.count : 0) > 1
         || ((deviceModel ? deviceModel.count : 0) > 0 && !deviceAvailable)
-    onHasMultipleChanged: if (!hasMultiple) expanded = false
+    readonly property bool effectiveExpanded: expanded && hasMultiple
 
     signal deviceSelected(var pulseObject)
 
@@ -36,7 +36,7 @@ ColumnLayout {
         iconSource: section.activeIconSource
         text: section.activeLabel
         trailing: section.hasMultiple ? arrowComponent : null
-        onClicked: if (section.hasMultiple) section.expanded = !section.expanded
+        onClicked: if (section.hasMultiple) section.expanded = !section.effectiveExpanded
     }
 
     Component {
@@ -45,7 +45,7 @@ ColumnLayout {
             width: TrayMetrics.sectionChevronExtent
             height: TrayMetrics.sectionChevronExtent
             roleName: "go-down-symbolic"
-            rotation: section.expanded ? 180 : 0
+            rotation: section.effectiveExpanded ? 180 : 0
             Behavior on rotation {
                 NumberAnimation { duration: Kirigami.Units.shortDuration > 0 ? TrayMetrics.sectionChevronRotateDuration : 0 }
             }
@@ -54,10 +54,10 @@ ColumnLayout {
 
     Item {
         Layout.fillWidth: true
-        Layout.preferredHeight: section.expanded ? deviceList.implicitHeight : 0
+        Layout.preferredHeight: section.effectiveExpanded ? deviceList.implicitHeight : 0
         clip: true
-        visible: section.expanded || height > 0
-        enabled: section.expanded
+        visible: section.effectiveExpanded || height > 0
+        enabled: section.effectiveExpanded
 
         Behavior on Layout.preferredHeight {
             NumberAnimation {

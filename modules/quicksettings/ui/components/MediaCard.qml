@@ -7,6 +7,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
 import org.kde.kirigami as Kirigami
+import org.kde.plasma.components as PlasmaComponents3
 import org.kde.plasma.private.mpris as Mpris
 import "../js/colorType.js" as ColorType
 import "../js/mediaSource.js" as MediaSource
@@ -17,8 +18,10 @@ Rectangle {
     id: card
     objectName: "wmMediaCard"
     property var player: null
+    property var playerModel: null
     property real uiScale: 1
     property bool acrylic: false
+    property bool embedded: false
     readonly property bool playing: !!player && player.playbackStatus === Mpris.PlaybackStatus.Playing
     readonly property bool hasSession: !!player && (playing ||
         player.playbackStatus === Mpris.PlaybackStatus.Paused || String(player.track || "").length > 0)
@@ -28,6 +31,7 @@ Rectangle {
         player ? player.desktopEntry : "", player ? player.iconName : "")
     readonly property string applicationName: sourceInfo.name
     readonly property string applicationIcon: sourceInfo.icon
+    readonly property bool canRaisePlayer: !!player && !!player.canRaise
     readonly property bool dark: ColorType.isDark(Kirigami.Theme.backgroundColor)
     readonly property color foreground: Kirigami.Theme.textColor
     // ControlCenter styles use the native Acrylic fallback for opaque cards.
@@ -35,12 +39,59 @@ Rectangle {
         ? ColorType.cardFill(dark, true) : ColorType.popupSurface(dark)
     readonly property color outlineColor: ColorType.cardBorder(dark)
 
+    Instantiator {
+        id: playerTracker
+        active: card.playerModel !== null
+        model: card.playerModel
+        delegate: QtObject {
+            required property int index
+            required property bool isMultiplexer
+            required property var container
+        }
+    }
+
+    readonly property var playerRows: {
+        const rows = [];
+        for (let i = 0; i < playerTracker.count; ++i) {
+            const entry = playerTracker.objectAt(i);
+            if (entry && !entry.isMultiplexer && entry.container)
+                rows.push({ modelIndex: entry.index, container: entry.container });
+        }
+        return rows;
+    }
+    readonly property bool multiplePlayers: playerRows.length > 1
+    readonly property int activePlayerSlot: {
+        if (!player || playerRows.length === 0)
+            return 0;
+        for (let i = 0; i < playerRows.length; ++i) {
+            const candidate = playerRows[i].container;
+            if (candidate === player
+                || (playerModel && Number(playerModel.currentIndex) === playerRows[i].modelIndex)
+                || (candidate.identity === player.identity && candidate.desktopEntry === player.desktopEntry)) {
+                return i;
+            }
+        }
+        return 0;
+    }
+
     implicitWidth: Math.round(TrayMetrics.quickPanelWidth * uiScale)
     implicitHeight: Math.round(TrayMetrics.mediaCardHeight * uiScale)
-    radius: Math.round(ControlMetrics.cardSurfaceRadius * uiScale)
-    color: surfaceColor
-    border.width: 1
+    radius: embedded ? 0 : Math.round(ControlMetrics.cardSurfaceRadius * uiScale)
+    color: embedded ? "transparent" : surfaceColor
+    border.width: embedded ? 0 : 1
     border.color: outlineColor
+
+    function raisePlayer() {
+        if (player && player.canRaise)
+            player.Raise();
+    }
+
+    function stepPlayer(delta) {
+        if (!playerModel || playerRows.length <= 1)
+            return;
+        const nextSlot = (activePlayerSlot + delta + playerRows.length) % playerRows.length;
+        playerModel.currentIndex = playerRows[nextSlot].modelIndex;
+    }
 
     function previous() {
         if (player && player.canGoPrevious) player.Previous();
@@ -88,36 +139,134 @@ Rectangle {
         }
     }
 
+    component SessionNavButton: QQC2.ToolButton {
+        id: navControl
+        required property bool forward
+        implicitWidth: Math.max(20, Math.round(24 * card.uiScale))
+        implicitHeight: implicitWidth
+        padding: 0
+        display: QQC2.AbstractButton.IconOnly
+        background: Rectangle {
+            radius: ControlMetrics.controlCornerRadius
+            color: Qt.rgba(card.foreground.r, card.foreground.g, card.foreground.b,
+                           navControl.down ? 0.12 : navControl.hovered || navControl.activeFocus ? 0.07 : 0)
+        }
+        contentItem: Item {
+            NativeGlyph {
+                anchors.centerIn: parent
+                width: Math.max(10, Math.round(12 * card.uiScale))
+                height: width
+                roleName: (navControl.forward !== navControl.mirrored)
+                    ? "go-next-symbolic" : "go-previous-symbolic"
+                foreground: card.foreground
+                opacity: 0.85
+            }
+        }
+        PlasmaComponents3.ToolTip {
+            text: navControl.text
+            visible: navControl.hovered
+        }
+    }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.leftMargin: Math.round(TrayMetrics.quickContentInset * card.uiScale)
         anchors.rightMargin: anchors.leftMargin
-        anchors.topMargin: Math.round(16 * card.uiScale)
+        anchors.topMargin: Math.round(14 * card.uiScale)
         anchors.bottomMargin: Math.round(14 * card.uiScale)
-        spacing: Math.round(10 * card.uiScale)
+        spacing: Math.round(8 * card.uiScale)
 
         RowLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.round(20 * card.uiScale)
-            spacing: Math.round(8 * card.uiScale)
-            Kirigami.Icon {
-                objectName: "wmMediaSourceIcon"
-                Layout.preferredWidth: Math.round(18 * card.uiScale)
-                Layout.preferredHeight: Layout.preferredWidth
-                source: card.applicationIcon
-                fallback: card.sourceInfo.fallback
-                roundToIconSize: false
-                animated: false
-            }
-            Text {
+            Layout.preferredHeight: Math.round(24 * card.uiScale)
+            spacing: Math.round(4 * card.uiScale)
+
+            Item {
+                id: sourceHeaderButton
+                objectName: "wmMediaSourceHeader"
                 Layout.fillWidth: true
-                color: card.foreground
-                objectName: "wmMediaSourceName"
-                text: card.applicationName
-                textFormat: Text.PlainText
-                font.pixelSize: Math.round(12 * card.uiScale)
-                font.weight: Font.Medium
-                elide: Text.ElideRight
+                Layout.preferredHeight: Math.round(24 * card.uiScale)
+                activeFocusOnTab: card.canRaisePlayer
+                Accessible.role: card.canRaisePlayer ? Accessible.Button : Accessible.StaticText
+                Accessible.name: card.applicationName
+                Accessible.onPressAction: if (card.canRaisePlayer) card.raisePlayer()
+                Keys.onReturnPressed: event => { if (card.canRaisePlayer && !event.isAutoRepeat) card.raisePlayer(); }
+                Keys.onEnterPressed: event => { if (card.canRaisePlayer && !event.isAutoRepeat) card.raisePlayer(); }
+                Keys.onSpacePressed: event => { if (card.canRaisePlayer && !event.isAutoRepeat) card.raisePlayer(); }
+
+                Rectangle {
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    anchors.left: parent.left
+                    anchors.leftMargin: -Math.round(4 * card.uiScale)
+                    width: Math.min(parent.width + Math.round(8 * card.uiScale),
+                        sourceHeaderRow.implicitWidth + Math.round(10 * card.uiScale))
+                    radius: ControlMetrics.controlCornerRadius
+                    visible: card.canRaisePlayer
+                    color: Qt.rgba(card.foreground.r, card.foreground.g, card.foreground.b,
+                        sourceMouse.containsPress ? 0.11
+                            : (sourceMouse.containsMouse || sourceHeaderButton.activeFocus) ? 0.065 : 0)
+                }
+
+                RowLayout {
+                    id: sourceHeaderRow
+                    anchors.fill: parent
+                    spacing: Math.round(8 * card.uiScale)
+
+                    Kirigami.Icon {
+                        objectName: "wmMediaSourceIcon"
+                        Layout.preferredWidth: Math.round(18 * card.uiScale)
+                        Layout.preferredHeight: Layout.preferredWidth
+                        Layout.alignment: Qt.AlignVCenter
+                        source: card.applicationIcon
+                        fallback: card.sourceInfo.fallback
+                        roundToIconSize: false
+                        animated: false
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignVCenter
+                        color: card.foreground
+                        objectName: "wmMediaSourceName"
+                        text: card.applicationName
+                        textFormat: Text.PlainText
+                        font.pixelSize: Math.round(12 * card.uiScale)
+                        font.weight: Font.Medium
+                        elide: Text.ElideRight
+                    }
+                }
+
+                MouseArea {
+                    id: sourceMouse
+                    anchors.fill: parent
+                    enabled: card.canRaisePlayer
+                    hoverEnabled: card.canRaisePlayer
+                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: card.raisePlayer()
+                }
+            }
+
+            RowLayout {
+                visible: card.multiplePlayers
+                Layout.alignment: Qt.AlignVCenter
+                spacing: Math.round(2 * card.uiScale)
+
+                SessionNavButton {
+                    objectName: "wmMediaPrevPlayer"
+                    forward: false
+                    text: i18n("Previous media player")
+                    Accessible.name: text
+                    onClicked: card.stepPlayer(-1)
+                }
+
+                SessionNavButton {
+                    objectName: "wmMediaNextPlayer"
+                    forward: true
+                    text: i18n("Next media player")
+                    Accessible.name: text
+                    onClicked: card.stepPlayer(1)
+                }
             }
         }
 
@@ -177,6 +326,7 @@ Rectangle {
                     fillMode: Image.PreserveAspectCrop
                     visible: status === Image.Ready
                     layer.enabled: visible && GraphicsInfo.api !== GraphicsInfo.Software
+                        && card.Window.window !== null && card.Window.window.visible
                     layer.effect: OpacityMask {
                         maskSource: Rectangle {
                             width: albumImage.width

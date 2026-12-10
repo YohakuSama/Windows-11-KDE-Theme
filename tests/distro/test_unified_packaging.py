@@ -257,7 +257,7 @@ class StagingAndLifecycleTests(unittest.TestCase):
             [
                 sys.executable,
                 "-I",
-                str(ROOT / "scripts/stage-install.py"),
+                str(ROOT / "packaging/stage-install.py"),
                 "build",
                 "--source-dir",
                 str(ROOT),
@@ -273,7 +273,7 @@ class StagingAndLifecycleTests(unittest.TestCase):
             [
                 sys.executable,
                 "-I",
-                str(ROOT / "scripts/stage-install.py"),
+                str(ROOT / "packaging/stage-install.py"),
                 "stage",
                 "--source-dir",
                 str(ROOT),
@@ -298,7 +298,7 @@ class StagingAndLifecycleTests(unittest.TestCase):
             [
                 sys.executable,
                 "-I",
-                str(ROOT / "scripts/stage-install.py"),
+                str(ROOT / "packaging/stage-install.py"),
                 "verify",
                 "--root",
                 str(self.destdir),
@@ -459,7 +459,7 @@ class StagingAndLifecycleTests(unittest.TestCase):
                 [
                     sys.executable,
                     "-I",
-                    str(ROOT / "scripts/stage-install.py"),
+                    str(ROOT / "packaging/stage-install.py"),
                     "stage",
                     "--source-dir",
                     str(ROOT),

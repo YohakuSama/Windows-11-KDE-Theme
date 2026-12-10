@@ -63,6 +63,7 @@ Item {
     signal middleClicked
 
     implicitHeight: TrayMetrics.quickSliderRowHeight
+    LayoutMirroring.childrenInherit: true
 
     // Keep fractional wheel detents per control and per input representation.
     // Pixel-only gestures use a provisional logical-pixel step, not DPI.
@@ -333,7 +334,8 @@ Item {
                     objectName: "wmFluentSliderDetailsChevron"
                     width: Math.max(6, Math.round((root.reserveDetailsSpace ? 8 : 12) * root.controlScale))
                     height: parent.glyphExtent
-                    roleName: slider.mirrored ? "go-previous-symbolic" : "go-next-symbolic"
+                    roleName: (root.LayoutMirroring.enabled || slider.mirrored)
+                        ? "go-previous-symbolic" : "go-next-symbolic"
                     roundToIconSize: false
                     isMask: true
                     color: Kirigami.Theme.textColor

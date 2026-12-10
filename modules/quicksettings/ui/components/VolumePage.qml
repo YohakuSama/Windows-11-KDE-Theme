@@ -26,6 +26,7 @@ Lib.Page {
     Volume.OutputDeviceSection {
         Layout.fillWidth: true
         models: models
+        expanded: true
     }
 
     Rectangle {
@@ -33,10 +34,13 @@ Lib.Page {
         Layout.leftMargin: TrayMetrics.compactRowContentInset
         Layout.rightMargin: TrayMetrics.compactRowContentInset
         Layout.topMargin: 8
-        Layout.bottomMargin: 8
+        Layout.bottomMargin: 4
         height: 1
         color: ColorType.divider(ColorType.isDark(Kirigami.Theme.backgroundColor))
-        visible: models.sinkInputFilterModel.count > 0
+    }
+
+    Lib.SectionHeader {
+        text: i18n("Volume mixer")
     }
 
     Volume.VolumeMixerSection {
@@ -45,12 +49,27 @@ Lib.Page {
         shellAccent: page.shellAccent
     }
 
+    PlasmaComponents3.Label {
+        Layout.fillWidth: true
+        Layout.leftMargin: TrayMetrics.compactRowContentInset
+        Layout.rightMargin: TrayMetrics.compactRowContentInset
+        Layout.topMargin: 6
+        Layout.bottomMargin: 6
+        text: i18n("No applications playing audio")
+        textFormat: Text.PlainText
+        color: Kirigami.Theme.textColor
+        opacity: 0.72
+        font.pixelSize: 12
+        visible: models.sinkInputFilterModel.count === 0
+        horizontalAlignment: Text.AlignHCenter
+    }
+
     Rectangle {
         Layout.fillWidth: true
         Layout.leftMargin: TrayMetrics.compactRowContentInset
         Layout.rightMargin: TrayMetrics.compactRowContentInset
         Layout.topMargin: 8
-        Layout.bottomMargin: 8
+        Layout.bottomMargin: 4
         height: 1
         color: ColorType.divider(ColorType.isDark(Kirigami.Theme.backgroundColor))
         visible: models.sourceAvailable
@@ -58,18 +77,8 @@ Lib.Page {
 
     Volume.InputDeviceSection {
         Layout.fillWidth: true
+        visible: models.sourceAvailable
         models: models
         shellAccent: page.shellAccent
-    }
-
-    PlasmaComponents3.Label {
-        Layout.fillWidth: true
-        Layout.topMargin: 10
-        text: i18n("No applications playing audio")
-        color: Kirigami.Theme.textColor
-        opacity: 0.75
-        font.pixelSize: 12
-        visible: models.sinkInputFilterModel.count === 0
-        horizontalAlignment: Text.AlignHCenter
     }
 }

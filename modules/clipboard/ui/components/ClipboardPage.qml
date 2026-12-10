@@ -20,11 +20,26 @@ ColumnLayout {
     signal itemSelected()
     signal closeRequested()
     property string activeTab: "clipboard"
+    property alias tab: page.activeTab
     readonly property bool dark: ColorType.isDark(Kirigami.Theme.backgroundColor)
     readonly property color accent: ColorType.accentForSurface(
         ColorType.shellAccentSource(Kirigami.Theme.focusColor, Kirigami.Theme.highlightColor),
         Qt.color(ColorType.cardFill(dark, false)), 4.5)
     property bool emojiPickerEnabled: true
+    property bool emojiPickerLoaded: activeTab !== "clipboard"
+    readonly property bool emojiTabsAvailable: emojiPickerEnabled && picker.status !== Loader.Error
+    onActiveTabChanged: {
+        if (activeTab !== "clipboard" && emojiPickerEnabled)
+            emojiPickerLoaded = true;
+    }
+    onEmojiPickerEnabledChanged: {
+        if (!emojiPickerEnabled) {
+            emojiPickerLoaded = false;
+            if (activeTab !== "clipboard")
+                activeTab = "clipboard";
+        }
+    }
+
     // The default is the real shared Klipper history. Tests can substitute
     // an isolated model and controller without altering the user's history.
     property Component historySource: Component { Clipboard.HistoryModel {} }
@@ -39,140 +54,181 @@ ColumnLayout {
         sourceComponent: page.historySource
     }
 
+    // Compact 42px Windows 11 26H2 top bar: tab strip + trailing close button
     RowLayout {
         Layout.fillWidth: true
-        Layout.leftMargin: 16
-        Layout.rightMargin: 12
-        Layout.topMargin: 8
-        Layout.preferredHeight: 40
-        PlasmaComponents3.Label {
+        Layout.leftMargin: 12
+        Layout.rightMargin: 8
+        Layout.topMargin: 4
+        Layout.preferredHeight: 42
+        Layout.minimumHeight: 42
+        spacing: 4
+
+        RowLayout {
             Layout.fillWidth: true
-            text: picker.status === Loader.Ready ? i18n("Emoji and more") : i18n("Clipboard history")
-            font.weight: Font.DemiBold
+            Layout.fillHeight: true
+            spacing: 4
+
+            Repeater {
+                model: page.emojiTabsAvailable ? [
+                    {key: "clipboard", label: i18n("Clipboard"), icon: "edit-paste-symbolic", glyph: ""},
+                    {key: "emoji", label: i18n("Emoji"), icon: "preferences-desktop-emoticons-symbolic", glyph: ""},
+                    {key: "kaomoji", label: i18n("Kaomoji"), icon: "", glyph: ";-)"},
+                    {key: "symbols", label: i18n("Symbols"), icon: "", glyph: "Ω+"}
+                ] : [
+                    {key: "clipboard", label: i18n("Clipboard"), icon: "edit-paste-symbolic", glyph: ""}
+                ]
+
+                delegate: QQC2.ToolButton {
+                    id: tabButton
+                    required property var modelData
+                    readonly property bool selected: page.activeTab === modelData.key
+                    Layout.fillWidth: page.emojiTabsAvailable
+                    Layout.preferredWidth: page.emojiTabsAvailable ? -1 : 40
+                    Layout.preferredHeight: 34
+                    Layout.alignment: Qt.AlignVCenter
+                    text: modelData.label
+                    Accessible.name: text
+                    onClicked: page.activeTab = modelData.key
+
+                    contentItem: Item {
+                        NativeGlyph {
+                            id: tabGlyph
+                            anchors.centerIn: parent
+                            width: 18
+                            height: 18
+                            visible: tabButton.modelData.glyph === "" && nativeSource.length > 0
+                            roleName: tabButton.modelData.icon
+                            foreground: tabButton.selected ? page.accent : Kirigami.Theme.textColor
+                        }
+                        Text {
+                            anchors.centerIn: parent
+                            width: Math.max(0, parent.width - 4)
+                            horizontalAlignment: Text.AlignHCenter
+                            elide: Text.ElideRight
+                            visible: tabButton.modelData.glyph !== "" || tabGlyph.nativeSource.length === 0
+                            text: tabButton.modelData.glyph || tabButton.modelData.label
+                            textFormat: Text.PlainText
+                            color: tabButton.selected ? page.accent : Kirigami.Theme.textColor
+                            font.pixelSize: tabButton.modelData.glyph !== "" ? 15 : 12
+                            font.weight: tabButton.selected ? Font.DemiBold : Font.Normal
+                        }
+                    }
+
+                    background: Rectangle {
+                        radius: ControlMetrics.controlCornerRadius
+                        readonly property color fg: Kirigami.Theme.textColor
+                        color: tabButton.down ? Qt.rgba(fg.r, fg.g, fg.b, 0.11)
+                            : (tabButton.hovered || tabButton.activeFocus || tabButton.selected)
+                                ? Qt.rgba(fg.r, fg.g, fg.b, tabButton.hovered ? 0.08 : 0.04)
+                                : "transparent"
+
+                        Rectangle {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.bottom
+                            width: tabButton.selected ? (tabButton.down ? 12 : 18) : 0
+                            height: 3
+                            radius: 1.5
+                            opacity: tabButton.selected ? 1 : 0
+                            visible: width > 0
+                            color: page.accent
+                            Behavior on width {
+                                NumberAnimation {
+                                    duration: Kirigami.Units.shortDuration > 0 ? ControlMetrics.controlFastDuration : 0
+                                    easing.type: Easing.OutCubic
+                                }
+                            }
+                            Behavior on opacity {
+                                NumberAnimation {
+                                    duration: Kirigami.Units.shortDuration > 0 ? ControlMetrics.controlFasterDuration : 0
+                                }
+                            }
+                        }
+                    }
+
+                    PlasmaComponents3.ToolTip {
+                        text: tabButton.text
+                        visible: tabButton.hovered
+                    }
+                }
+            }
         }
+
+        Item {
+            Layout.fillWidth: !page.emojiTabsAvailable
+            visible: !page.emojiTabsAvailable
+        }
+
         NativeToolButton {
+            id: closeBtn
             objectName: "wmClipboardClose"
             nativeRole: "window-close-symbolic"
             Layout.preferredWidth: nativeIcon.length > 0 ? 32 : implicitWidth
             Layout.preferredHeight: 32
+            Layout.alignment: Qt.AlignVCenter
             text: i18n("Close")
-            icon.width: 18
-            icon.height: 18
+            icon.width: 14
+            icon.height: 14
             onClicked: page.closeRequested()
-        }
-    }
-
-    RowLayout {
-        visible: picker.status === Loader.Ready
-        Layout.fillWidth: true
-        Layout.leftMargin: 12
-        Layout.rightMargin: 12
-        Layout.preferredHeight: 44
-        spacing: 4
-        Repeater {
-            model: picker.status === Loader.Ready ? [
-                {key: "emoji", label: i18n("Emoji"), icon: "preferences-desktop-emoticons-symbolic", glyph: ""},
-                {key: "kaomoji", label: i18n("Kaomoji"), icon: "", glyph: ";-)"},
-                {key: "symbols", label: i18n("Symbols"), icon: "", glyph: "Ω+"},
-                {key: "clipboard", label: i18n("Clipboard"), icon: "edit-paste", glyph: ""}
-            ] : [{key: "clipboard", label: i18n("Clipboard"), icon: "edit-paste", glyph: ""}]
-            delegate: QQC2.ToolButton {
-                id: tab
-                required property var modelData
-                readonly property bool selected: page.activeTab === modelData.key
-                Layout.fillWidth: true
-                Layout.preferredHeight: 40
-                text: modelData.label
-                onClicked: page.activeTab = modelData.key
-                contentItem: Item {
-                    NativeGlyph {
-                        id: tabGlyph
-                        anchors.centerIn: parent
-                        width: 22
-                        height: 22
-                        visible: tab.modelData.glyph === "" && nativeSource.length > 0
-                        roleName: tab.modelData.icon
-                    }
-                    Text {
-                        anchors.centerIn: parent
-                        width: Math.max(0, parent.width - 4)
-                        horizontalAlignment: Text.AlignHCenter
-                        elide: Text.ElideRight
-                        visible: tab.modelData.glyph !== "" || tabGlyph.nativeSource.length === 0
-                        text: tab.modelData.glyph || tab.modelData.label
-                        textFormat: Text.PlainText
-                        color: Kirigami.Theme.textColor
-                        font.pixelSize: tab.modelData.glyph !== "" ? 17 : 12
-                    }
-                }
-                background: Rectangle {
-                    radius: ControlMetrics.controlCornerRadius
-                    readonly property color fg: Kirigami.Theme.textColor
-                    color: tab.down ? Qt.rgba(fg.r, fg.g, fg.b, 0.12)
-                        : tab.hovered || tab.activeFocus ? Qt.rgba(fg.r, fg.g, fg.b, 0.08) : "transparent"
-                    Rectangle {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.bottom: parent.bottom
-                        width: tab.down ? 12 : 18
-                        height: 3
-                        radius: 1.5
-                        visible: tab.selected
-                        color: page.accent
-                        Behavior on width {
-                            NumberAnimation {
-                                duration: Kirigami.Units.shortDuration > 0 ? ControlMetrics.controlFastDuration : 0
-                                easing.type: Easing.OutQuad
-                            }
-                        }
-                    }
-                }
-                QQC2.ToolTip.text: text
-                QQC2.ToolTip.visible: hovered
+            PlasmaComponents3.ToolTip {
+                text: closeBtn.text
+                visible: closeBtn.hovered
             }
         }
     }
 
+    // Compact 32px Clipboard subheader with FlyoutButton "Clear all"
     RowLayout {
         visible: page.activeTab === "clipboard"
         Layout.fillWidth: true
         Layout.leftMargin: 16
         Layout.rightMargin: 16
-        Layout.topMargin: 8
-        Layout.bottomMargin: 8
+        Layout.topMargin: 2
+        Layout.bottomMargin: 6
         Layout.preferredHeight: 32
+        Layout.minimumHeight: 32
+        spacing: 8
+
         PlasmaComponents3.Label {
             Layout.fillWidth: true
-            visible: picker.status === Loader.Ready
+            Layout.alignment: Qt.AlignVCenter
             text: i18n("Clipboard")
+            textFormat: Text.PlainText
+            font.pixelSize: 13
             font.weight: Font.DemiBold
+            elide: Text.ElideRight
         }
-        Item { Layout.fillWidth: true; visible: picker.status !== Loader.Ready }
-        PlasmaComponents3.Button {
+
+        Lib.FlyoutButton {
             objectName: "wmClipboardClearAll"
             visible: page.historyCount > 0
                 && (page.historyModel.starredCount === undefined || page.historyCount > page.historyModel.starredCount)
             text: i18n("Clear all")
-            Layout.preferredHeight: TrayMetrics.detailActionButtonHeight
+            Layout.preferredHeight: Math.min(28, TrayMetrics.detailActionButtonHeight)
+            Layout.alignment: Qt.AlignVCenter
             enabled: !!page.historyController
             onClicked: if (page.historyController) page.historyController.clearHistory()
         }
     }
 
-    // Load optional KDE emoji data in isolation; missing modules never
-    // disable clipboard history or leave a dead tab.
+    // Lazy-load optional KDE emoji data on first non-clipboard tab visit so
+    // opening Win+V on Clipboard never parses 3,700 emojis synchronously.
     Loader {
         id: picker
         Layout.fillWidth: true
         Layout.fillHeight: true
         visible: page.activeTab !== "clipboard" && status === Loader.Ready
-        active: page.emojiPickerEnabled
+        active: page.emojiPickerEnabled && (page.activeTab !== "clipboard" || page.emojiPickerLoaded)
         source: "EmojiPicker.qml"
-        onStatusChanged: if (status !== Loader.Ready && page.activeTab !== "clipboard") page.activeTab = "clipboard"
+        onStatusChanged: {
+            if (status === Loader.Error && page.activeTab !== "clipboard")
+                page.activeTab = "clipboard";
+        }
         onLoaded: item.mode = Qt.binding(() => page.activeTab)
     }
     Connections {
         target: picker.item
-        function onPicked() { page.itemSelected() }
+        function onPicked() { page.itemSelected(); }
     }
 
     ListView {
@@ -213,14 +269,25 @@ ColumnLayout {
             readonly property bool isImage: model.type === 4
             readonly property bool supportsPin: model.starred !== undefined
             readonly property bool pinned: supportsPin && model.starred
-            readonly property color fg: Kirigami.Theme.textColor
+            readonly property bool cardPressed: selectArea.containsPress
+            readonly property bool cardHoveredOrFocused: selectArea.containsMouse
+                || selectArea.activeFocus || cardHover.hovered
             width: Math.max(1, history.width - (history.contentHeight > history.height ? clipboardScrollBar.width : 0))
             height: isImage ? 108 : 76
             radius: ControlMetrics.controlCornerRadius
-            color: ColorType.rowFill(page.dark, true, selectArea.containsMouse, selectArea.containsPress)
+            color: page.dark
+                ? (cardPressed ? Qt.rgba(1, 1, 1, 0.035)
+                    : cardHoveredOrFocused ? Qt.rgba(1, 1, 1, 0.085)
+                    : Qt.rgba(1, 1, 1, 0.055))
+                : (cardPressed ? Qt.rgba(1, 1, 1, 0.58)
+                    : cardHoveredOrFocused ? Qt.rgba(1, 1, 1, 0.96)
+                    : Qt.rgba(1, 1, 1, 0.78))
             border.width: 1
-            border.color: selectArea.activeFocus ? page.accent
-                : ColorType.divider(page.dark)
+            border.color: selectArea.activeFocus
+                ? page.accent
+                : (page.dark ? Qt.rgba(1, 1, 1, 0.075) : Qt.rgba(0, 0, 0, 0.065))
+
+            HoverHandler { id: cardHover }
 
             function focusSelectArea() {
                 selectArea.forceActiveFocus(Qt.TabFocusReason);
@@ -238,7 +305,8 @@ ColumnLayout {
                 anchors.left: parent.left
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
-                anchors.right: actionsColumn.left
+                anchors.right: cardActions.left
+                anchors.rightMargin: 4
                 z: 1
                 hoverEnabled: true
                 activeFocusOnTab: true
@@ -284,7 +352,7 @@ ColumnLayout {
                 anchors.topMargin: 8
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 8
-                width: Math.max(1, Math.min(card.width - actionsColumn.width - 30, 220))
+                width: Math.max(1, Math.min(card.width - cardActions.width - 24, 220))
                 readonly property real dpr: Math.max(1, Number(page.Window.window?.devicePixelRatio) || 1)
                 source: card.isImage ? card.model.decoration : ""
                 sourceSize: Qt.size(Math.max(1, Math.ceil(220 * dpr)), Math.max(1, Math.ceil(92 * dpr)))
@@ -298,8 +366,8 @@ ColumnLayout {
                 objectName: "wmClipboardText"
                 anchors.left: parent.left
                 anchors.leftMargin: 12
-                anchors.right: actionsColumn.left
-                anchors.rightMargin: 8
+                anchors.right: cardActions.left
+                anchors.rightMargin: 6
                 anchors.top: parent.top
                 anchors.topMargin: 10
                 anchors.bottom: parent.bottom
@@ -313,87 +381,101 @@ ColumnLayout {
                 maximumLineCount: 3
             }
 
-            Column {
-                id: actionsColumn
+            Row {
+                id: cardActions
                 z: 2
+                anchors.top: parent.top
+                anchors.topMargin: 5
                 anchors.right: parent.right
                 anchors.rightMargin: 5
-                anchors.top: parent.top
-                anchors.topMargin: 4
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 4
-                width: Math.min(Math.max(0, card.width - 20), Math.max(32,
-                    moreButton.nativeIcon.length > 0 ? 32 : Math.min(112, moreButton.implicitWidth),
-                    pinButton.visible && pinButton.nativeIcon.length === 0 ? Math.min(112, pinButton.implicitWidth) : 32))
-                spacing: Math.max(0, height - 64)
+                spacing: 2
 
                 NativeToolButton {
-                    id: moreButton
-                    objectName: "wmClipboardMore"
-                    nativeRole: "view-more-symbolic"
-                    width: actionsColumn.width
-                    height: 32
-                    text: i18n("More actions")
-                    icon.width: 16
-                    icon.height: 16
-                    enabled: !!page.historyController && card.itemUuid.length > 0
-                    onClicked: actions.visible ? actions.close() : actions.open()
-                    QQC2.Menu {
-                        id: actions
-                        objectName: "wmClipboardActions"
-                        property string targetUuid: ""
-                        // Keep the captured ID through the close animation:
-                        // Qt may close the menu before delivering triggered.
-                        onAboutToShow: targetUuid = card.itemUuid
-                        parent: moreButton
-                        popupType: QQC2.Popup.Item
-                        x: moreButton.LayoutMirroring.enabled ? 0 : moreButton.width - width
-                        y: moreButton.height + 4
-                        modal: true
-                        dim: false
-                        closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
-                        NativeMenuItem {
-                            objectName: "wmClipboardDelete"
-                            text: i18n("Delete")
-                            nativeRole: "edit-delete-symbolic"
-                            enabled: !!page.historyController && actions.targetUuid.length > 0
-                                && actions.targetUuid === card.itemUuid
-                            onTriggered: {
-                                if (page.historyController && actions.targetUuid
-                                    && actions.targetUuid === card.itemUuid)
-                                    page.historyController.remove(actions.targetUuid);
-                            }
-                        }
+                    id: pinButton
+                    objectName: "wmClipboardPin"
+                    visible: card.supportsPin
+                    nativeRole: card.pinned ? "window-unpin" : "window-pin"
+                    width: nativeIcon.length > 0 ? 28 : Math.min(84, implicitWidth)
+                    height: 28
+                    text: card.pinned ? i18n("Unpin") : i18n("Pin")
+                    icon.width: 14
+                    icon.height: 14
+                    icon.color: card.pinned ? page.accent : Kirigami.Theme.textColor
+                    opacity: card.pinned || card.cardHoveredOrFocused || pinButton.activeFocus ? 1 : 0.72
+                    onClicked: card.model.starred = !card.pinned
+
+                    PlasmaComponents3.ToolTip {
+                        text: pinButton.text
+                        visible: pinButton.hovered
                     }
                 }
 
                 NativeToolButton {
-                    id: pinButton
-                    nativeRole: card.pinned ? "window-unpin" : "window-pin"
-                    width: actionsColumn.width
-                    height: 32
-                    objectName: "wmClipboardPin"
-                    visible: card.supportsPin
-                    text: card.pinned ? i18n("Unpin") : i18n("Pin")
-                    icon.width: 16
-                    icon.height: 16
-                    icon.color: card.pinned ? page.accent : Kirigami.Theme.textColor
-                    onClicked: card.model.starred = !card.pinned
+                    id: deleteButton
+                    objectName: "wmClipboardDelete"
+                    nativeRole: "edit-delete-symbolic"
+                    width: nativeIcon.length > 0 ? 28 : Math.min(84, implicitWidth)
+                    height: 28
+                    text: i18n("Delete")
+                    icon.width: 14
+                    icon.height: 14
+                    enabled: !!page.historyController && card.itemUuid.length > 0
+                    opacity: card.cardHoveredOrFocused || deleteButton.activeFocus ? 1 : 0.72
+                    onClicked: {
+                        if (page.historyController && card.itemUuid.length > 0)
+                            page.historyController.remove(card.itemUuid);
+                    }
+
+                    PlasmaComponents3.ToolTip {
+                        text: deleteButton.text
+                        visible: deleteButton.hovered
+                    }
                 }
             }
         }
     }
 
-    PlasmaComponents3.Label {
+    Item {
+        objectName: "wmClipboardEmpty"
         Layout.fillWidth: true
         Layout.fillHeight: true
-        Layout.margins: 20
-        objectName: "wmClipboardEmpty"
         visible: page.activeTab === "clipboard" && page.historyCount === 0
-        text: i18n("Clipboard is empty")
-        opacity: 0.75
-        wrapMode: Text.WordWrap
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
+        readonly property string text: emptyTitle.text
+
+        ColumnLayout {
+            anchors.centerIn: parent
+            width: Math.max(0, parent.width - 40)
+            spacing: 8
+
+            NativeGlyph {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: 32
+                Layout.preferredHeight: 32
+                roleName: "edit-paste-symbolic"
+                foreground: Kirigami.Theme.textColor
+                opacity: 0.55
+            }
+
+            PlasmaComponents3.Label {
+                id: emptyTitle
+                Layout.fillWidth: true
+                text: i18n("Clipboard is empty")
+                textFormat: Text.PlainText
+                font.pixelSize: 14
+                font.weight: Font.DemiBold
+                wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignHCenter
+            }
+
+            PlasmaComponents3.Label {
+                Layout.fillWidth: true
+                text: i18n("You'll see your clipboard history here once you've copied something.")
+                textFormat: Text.PlainText
+                font.pixelSize: 12
+                opacity: 0.72
+                wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignHCenter
+            }
+        }
     }
 }

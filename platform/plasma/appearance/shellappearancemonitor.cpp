@@ -636,12 +636,20 @@ void applyRoundedWindowBlur(QQuickWindow *window, qreal cornerRadius)
     if (!window || !window->isVisible()) {
         return;
     }
-    KConfig kwinConfig(QStringLiteral("kwinrc"), KConfig::NoGlobals);
-    const QRect windowRect(QPoint(0, 0), window->size());
+    const auto kwinConfig = KSharedConfig::openConfig(QStringLiteral("kwinrc"), KConfig::NoGlobals);
+    const QSize winSize = window->size();
+    const QRect windowRect(QPoint(0, 0), winSize);
     bool enabled = PopupEffects::transparencyEffectsEnabled()
-        && KConfigGroup(&kwinConfig, QStringLiteral("Plugins")).readEntry("blurEnabled", true)
+        && KConfigGroup(kwinConfig, QStringLiteral("Plugins")).readEntry("blurEnabled", true)
         && KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind)
         && windowRect.width() > 2 && windowRect.height() > 2;
+    const QByteArray stateKey = QByteArray::number(winSize.width()) + 'x'
+        + QByteArray::number(winSize.height()) + ':'
+        + QByteArray::number(int(std::round(cornerRadius * 10.0))) + ':'
+        + (enabled ? '1' : '0');
+    if (window->property("_wmRoundedBlurState").toByteArray() == stateKey) {
+        return;
+    }
     QRegion mask;
     if (enabled) {
         const QRectF inset = QRectF(windowRect).adjusted(0.5, 0.5, -0.5, -0.5);
@@ -652,6 +660,7 @@ void applyRoundedWindowBlur(QQuickWindow *window, qreal cornerRadius)
         mask = QRegion(path.toFillPolygon().toPolygon(), Qt::WindingFill).intersected(windowRect);
         enabled = !mask.isEmpty();
     }
+    window->setProperty("_wmRoundedBlurState", stateKey);
     KWindowEffects::enableBlurBehind(window, enabled, enabled ? mask : QRegion());
 }
 
@@ -664,10 +673,16 @@ void compactDefaultToolTip(QQuickWindow *window)
     // Match only stock org.kde.plasma.core DefaultToolTip.qml; leave custom
     // applet mainItems (such as taskbar window previews) untouched.
     if (!mainItem
+        || mainItem->property("_wmCompacting").toBool()
         || !mainItem->property("toolTip").isValid()
         || !mainItem->property("preferredTextWidth").isValid()) {
         return;
     }
+    struct CompactionGuard {
+        QQuickItem *item;
+        explicit CompactionGuard(QQuickItem *i) : item(i) { item->setProperty("_wmCompacting", true); }
+        ~CompactionGuard() { item->setProperty("_wmCompacting", false); }
+    } guard(mainItem);
     if (mainItem->property("preferredTextWidth").toInt() != 302) {
         QQmlProperty::write(mainItem, QStringLiteral("preferredTextWidth"), 302);
     }
@@ -837,6 +852,7 @@ bool ShellAppearanceMonitor::eventFilter(QObject *watched, QEvent *event)
         return false;
     }
     if (event->type() == QEvent::Hide) {
+        window->setProperty("_wmRoundedBlurState", QByteArray());
         KWindowEffects::enableBlurBehind(window, false);
         return false;
     }

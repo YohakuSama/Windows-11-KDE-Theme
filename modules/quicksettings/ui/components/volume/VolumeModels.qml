@@ -37,10 +37,14 @@ QtObject {
         filterOutInactiveDevices: true
     }
 
+    readonly property var volumeGlobalConfig: Vol.GlobalConfig {
+        id: volumeGlobalConfig
+    }
     readonly property var feedback: Vol.VolumeFeedback {}
 
     function playFeedback(sinkIndex) {
-        feedback.play(sinkIndex);
+        if (volumeGlobalConfig.audioFeedback ?? true)
+            feedback.play(sinkIndex);
     }
 
     function setDefaultSink(pulseObject) {

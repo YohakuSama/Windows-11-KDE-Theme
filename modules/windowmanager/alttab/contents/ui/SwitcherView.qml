@@ -78,6 +78,42 @@ FocusScope {
     width: Math.min(maxContentWidth, count === 0 ? Kirigami.Units.gridUnit * 16
         : Math.max(contentWidth, cardHeight)) + outerPadding * 2
     height: Math.min(maxContentHeight, count === 0 ? Kirigami.Units.gridUnit * 6 : flick.height) + outerPadding * 2
+    transformOrigin: Item.Center
+
+    ParallelAnimation {
+        id: switcherEnterAnim
+        NumberAnimation {
+            target: root
+            property: "opacity"
+            from: 0.0
+            to: 1.0
+            duration: 140
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0, 0, 0, 1, 1, 1]
+        }
+        NumberAnimation {
+            target: root
+            property: "scale"
+            from: 0.98
+            to: 1.0
+            duration: 140
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0, 0, 0, 1, 1, 1]
+        }
+    }
+
+    function playEntrance() {
+        if (root.visible && Kirigami.Units.shortDuration > 0) {
+            switcherEnterAnim.restart();
+        } else {
+            switcherEnterAnim.stop();
+            root.opacity = 1.0;
+            root.scale = 1.0;
+        }
+    }
+
+    onVisibleChanged: if (visible) playEntrance()
+    Component.onCompleted: playEntrance()
 
     function relayout() {
         const newRows = [];
@@ -262,7 +298,8 @@ FocusScope {
                     // Use the desktop's animation-duration setting; the focus
                     // ring and activation remain immediate.
                     Behavior on color {
-                        ColorAnimation { duration: Kirigami.Units.shortDuration }
+                        enabled: Kirigami.Units.shortDuration > 0
+                        ColorAnimation { duration: Kirigami.Units.shortDuration > 0 ? Kirigami.Units.shortDuration : 0 }
                     }
                 }
 

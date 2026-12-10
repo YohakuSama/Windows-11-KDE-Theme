@@ -284,6 +284,13 @@ QIcon nativeMenuIcon(const QString &role, const QString &fallbackRole,
 QIcon ensureContrastFallbackIcon(const QIcon &origIcon, bool dark, bool desktopNeutralTone)
 {
     if (origIcon.isNull()) return origIcon;
+    static QHash<quint64, QIcon> contrastCache;
+    const quint64 cacheKey = (quint64(origIcon.cacheKey()) << 2)
+        | (quint64(dark ? 1 : 0) << 1)
+        | quint64(desktopNeutralTone ? 1 : 0);
+    if (const auto it = contrastCache.constFind(cacheKey); it != contrastCache.constEnd()) {
+        return it.value();
+    }
     const QColor glyphColor = desktopNeutralTone
         ? QColor(dark ? "#E0DFDF" : "#555555")
         : QColor(dark ? "#FFFFFF" : "#1E1E1E");
@@ -319,8 +326,11 @@ QIcon ensureContrastFallbackIcon(const QIcon &origIcon, bool dark, bool desktopN
                 const int avgLuma = int(lumaSum / visiblePx);
                 needsRecolor = dark ? (avgLuma < 112) : (avgLuma > 164);
             }
-            if (!needsRecolor)
+            if (!needsRecolor) {
+                if (contrastCache.size() >= 128) contrastCache.clear();
+                contrastCache.insert(cacheKey, origIcon);
                 return origIcon;
+            }
         }
         QImage tinted = img.convertToFormat(QImage::Format_ARGB32_Premultiplied);
         QPainter painter(&tinted);
@@ -332,7 +342,10 @@ QIcon ensureContrastFallbackIcon(const QIcon &origIcon, bool dark, bool desktopN
         adjusted.addPixmap(outPm, QIcon::Normal);
         adjusted.addPixmap(dimmedMenuPixmap(tinted, outPm.devicePixelRatio()), QIcon::Disabled);
     }
-    return adjusted.isNull() ? origIcon : adjusted;
+    const QIcon finalIcon = adjusted.isNull() ? origIcon : adjusted;
+    if (contrastCache.size() >= 128) contrastCache.clear();
+    contrastCache.insert(cacheKey, finalIcon);
+    return finalIcon;
 }
 void setMenuActionIcon(QAction *action, bool dark, const QColor &accent, bool panelMenu)
 {

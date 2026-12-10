@@ -14,16 +14,19 @@ Lib.Page {
 
     MediaCard {
         id: card
+        embedded: true
         Layout.fillWidth: true
         Layout.preferredHeight: implicitHeight
-        Layout.leftMargin: 8
-        Layout.rightMargin: 8
+        playerModel: playerModel
         player: playerModel.currentPlayer
         visible: hasSession
     }
     PlasmaComponents3.Label {
         Layout.fillWidth: true
+        Layout.topMargin: 12
         text: i18n("No media playing")
+        textFormat: Text.PlainText
+        opacity: 0.75
         horizontalAlignment: Text.AlignHCenter
         visible: !card.hasSession
     }

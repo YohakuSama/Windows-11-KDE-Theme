@@ -223,6 +223,16 @@ bool SystemTray::setPopupCardsBlur(QQuickItem *content, const QVariantList &card
     return applied;
 }
 
+bool SystemTray::soundsEnabled()
+{
+    bool enabled = true;
+    if (auto *host = ensurePopupHost()) {
+        QMetaObject::invokeMethod(host, "soundsEnabled", Qt::DirectConnection,
+                                  Q_RETURN_ARG(bool, enabled));
+    }
+    return enabled;
+}
+
 bool SystemTray::playNotificationSound(const QString &eventId, const QString &appName)
 {
     bool played = false;

@@ -73,9 +73,11 @@ Item {
         z: -1
 
         Behavior on opacity {
+            enabled: Kirigami.Units.shortDuration > 0
             NumberAnimation {
-                duration: Kirigami.Units.veryLongDuration * 2
-                easing.type: Easing.InOutQuad
+                duration: 250
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: [0, 0, 0, 1, 1, 1]
             }
         }
     }
@@ -115,10 +117,25 @@ Item {
             hoverEnabled: true
             enabled: !root.loginSucceeded
 
-            opacity: loginScreenRoot.uiVisible && !root.loginSucceeded ? 1 : 0
+            readonly property bool credentialActive: loginScreenRoot.uiVisible && !root.loginSucceeded
+            property real credentialOffsetY: credentialActive ? 0 : 24
+            transform: Translate { y: mainStack.credentialOffsetY }
+            visible: opacity > 0.001
+            opacity: credentialActive ? 1 : 0
             Behavior on opacity {
-                OpacityAnimator {
-                    duration: Kirigami.Units.longDuration
+                enabled: Kirigami.Units.shortDuration > 0
+                NumberAnimation {
+                    duration: 250
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: [0, 0, 0, 1, 1, 1]
+                }
+            }
+            Behavior on credentialOffsetY {
+                enabled: Kirigami.Units.shortDuration > 0
+                NumberAnimation {
+                    duration: 250
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: [0, 0, 0, 1, 1, 1]
                 }
             }
 
@@ -270,12 +287,15 @@ Item {
             anchors.margins: LockMetrics.footerMargin
             spacing: LockMetrics.footerSpacing
             enabled: loginScreenRoot.uiVisible && !root.loginSucceeded
-            visible: opacity > 0
+            visible: opacity > 0.001
             opacity: loginScreenRoot.uiVisible && !root.loginSucceeded ? 1 : 0
 
             Behavior on opacity {
-                OpacityAnimator {
-                    duration: Kirigami.Units.longDuration
+                enabled: Kirigami.Units.shortDuration > 0
+                NumberAnimation {
+                    duration: 250
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: [0, 0, 0, 1, 1, 1]
                 }
             }
 
@@ -289,22 +309,24 @@ Item {
 
             Item { Layout.fillWidth: true }
 
-            // Live network state (was a fixed icon); its own Loader, so a
-            // missing plasma-nm can only hide the icon.
+            // Live network state (gated to active prompt so it isn't loaded twice alongside idle Row).
             Loader {
+                active: loginScreenRoot.uiVisible && !root.loginSucceeded
                 source: "NetworkStatusIcon.qml"
-                visible: status === Loader.Ready
+                visible: active && status === Loader.Ready
                 Layout.alignment: Qt.AlignVCenter
             }
 
             Loader {
                 id: virtualKeyboardLoader
+                active: loginScreenRoot.uiVisible && !root.loginSucceeded
                 source: "VirtualKeyboardButton.qml"
-                visible: status === Loader.Ready && item && item.available
+                visible: active && status === Loader.Ready && item && item.available
                 Layout.alignment: Qt.AlignVCenter
             }
             Connections {
                 target: virtualKeyboardLoader.item
+                ignoreUnknownSignals: true
                 // Keep typing going to the password box, not the button.
                 function onClicked() {
                     mainStack.currentItem?.focusFirstVisibleFormControl();
@@ -312,21 +334,28 @@ Item {
             }
 
             Loader {
+                active: loginScreenRoot.uiVisible && !root.loginSucceeded
                 source: "BatteryStatusIcon.qml"
-                visible: status === Loader.Ready && item && item.available
+                visible: active && status === Loader.Ready && item && item.available
                 Layout.alignment: Qt.AlignVCenter
             }
 
             WinFooterButton {
                 id: powerButton
                 iconName: "system-shutdown-symbolic"
+                popupOpen: powerMenu.opened
                 text: i18nd("plasma_shell_org.kde.windowsmodern.lockscreen", "Power")
-                onClicked: powerMenu.open()
+                onClicked: {
+                    if (powerMenu.opened)
+                        powerMenu.close();
+                    else
+                        powerMenu.open();
+                }
 
                 WinPowerMenu {
                     id: powerMenu
                     x: powerButton.LayoutMirroring.enabled ? 0 : parent.width - width
-                    y: -implicitHeight
+                    y: -height - 8
                 }
             }
         }

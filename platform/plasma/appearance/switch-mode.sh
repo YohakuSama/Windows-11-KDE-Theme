@@ -468,41 +468,47 @@ notify_appearance() {
     fi
 }
 sync_mode_state_and_apps() {
-    local target_mode="$1" python app_helper state_file
+    local target_mode="$1" python app_helper="" state_file="$data/windows-modern/state.json" cand
     python="$(accent_python 2>/dev/null || true)"
     [ -n "$python" ] || return 0
-    for app_helper in "$(dirname -- "${BASH_SOURCE[0]}")/../app-appearance.py" \
-                      "$data/windows-modern/scripts/app-appearance.py" \
-                      "/usr/local/share/windows-modern/scripts/app-appearance.py" \
-                      "/usr/share/windows-modern/scripts/app-appearance.py"; do
-        if [ -f "$app_helper" ]; then
-            "$python" -I "$app_helper" apply >/dev/null 2>&1 || true
+    for cand in "$(dirname -- "${BASH_SOURCE[0]}")/../app-appearance.py" \
+                "$data/windows-modern/scripts/app-appearance.py" \
+                "/usr/local/share/windows-modern/scripts/app-appearance.py" \
+                "/usr/share/windows-modern/scripts/app-appearance.py"; do
+        if [ -f "$cand" ]; then
+            app_helper="$cand"
             break
         fi
     done
-    state_file="$data/windows-modern/state.json"
-    if [ -f "$state_file" ] && [ ! -L "$state_file" ]; then
-        "$python" -I -c '
-import json, sys
+    "$python" -I -c '
+import json, runpy, sys
 from pathlib import Path
-p = Path(sys.argv[1])
-try:
-    d = json.loads(p.read_text(encoding="utf-8"))
-    if isinstance(d, dict) and d.get("mode") != sys.argv[2]:
-        d["mode"] = sys.argv[2]
-        tmp = p.with_suffix(".tmp")
-        tmp.write_text(json.dumps(d, indent=2) + "\n", encoding="utf-8")
-        tmp.replace(p)
-except Exception:
-    pass
-' "$state_file" "$target_mode" >/dev/null 2>&1 || true
-    fi
+helper, state_path, mode = sys.argv[1], Path(sys.argv[2]), sys.argv[3]
+if helper:
+    try:
+        sys.argv = [helper, "apply"]
+        runpy.run_path(helper, run_name="__main__")
+    except SystemExit:
+        pass
+    except Exception:
+        pass
+if state_path.is_file() and not state_path.is_symlink():
+    try:
+        d = json.loads(state_path.read_text(encoding="utf-8"))
+        if isinstance(d, dict) and d.get("mode") != mode:
+            d["mode"] = mode
+            tmp = state_path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(d, indent=2) + "\n", encoding="utf-8")
+            tmp.replace(state_path)
+    except Exception:
+        pass
+' "$app_helper" "$state_file" "$target_mode" >/dev/null 2>&1 || true
 }
 apply_mode() {
-    # Stage the saved destination accent and write widgetStyle + Icons/Theme
-    # BEFORE plasma-apply-colorscheme so KDEPlasmaPlatformTheme6's ColorScheme
-    # handler sees the new Icons/Theme on disk during QIconLoader::updateSystemTheme().
-    sync_renderer_accent "$mode" reapply >/dev/null || return 1
+    # Write widgetStyle + Icons/Theme BEFORE plasma-apply-colorscheme so
+    # KDEPlasmaPlatformTheme6 sees the new Icons/Theme on disk during
+    # QIconLoader::updateSystemTheme(), then stage the destination accent
+    # AFTER General/ColorScheme is active so active_mode(mode) succeeds.
     local i
     for i in "${!keys[@]}"; do
         [ "${old_values[i]}" != "${values[i]}" ] || continue
@@ -511,6 +517,7 @@ apply_mode() {
     if [ -z "$previous_gui_scheme" ]; then
         plasma-apply-colorscheme "$scheme" || return 1
     fi
+    sync_renderer_accent "$mode" reapply >/dev/null || return 1
     [ "$old_plasma" = "$plasma" ] || plasma-apply-desktoptheme "$plasma" || return 1
     sync_mode_state_and_apps "$mode"
     notify_appearance

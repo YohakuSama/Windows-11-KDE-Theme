@@ -47,6 +47,7 @@ public Q_SLOTS:
                            qreal radius, bool enabled);
     bool setPopupCardsBlur(QQuickItem *content, const QVariantList &cards,
                            qreal radius, bool enabled);
+    bool soundsEnabled() const;
     bool playNotificationSound(const QString &eventId = QStringLiteral("message-new-instant"),
                                const QString &appName = QString());
 

@@ -845,5 +845,19 @@
   "Show media controls": "显示媒体控制",
   "Login Failed": "登录失败",
   "Type in Username and Password": "输入用户名和密码",
-  "@info:placeholder no entries in the task switcher\u0004No open windows": "没有打开的窗口"
+  "@info:placeholder no entries in the task switcher\u0004No open windows": "没有打开的窗口",
+  "Browse": "浏览",
+  "Browse…": "浏览…",
+  "Open:": "打开：",
+  "Command history": "命令历史记录",
+  "Type the name of a program, folder, document, or Internet resource, and Plasma will open it for you.": "请键入程序、文件夹、文档或 Internet 资源的名称，Plasma 将为你打开它。",
+  "You'll see your clipboard history here once you've copied something.": "复制内容后，你将在此处看到剪贴板历史记录。",
+  "Microphone": "麦克风",
+  "Unpin %1": "取消固定 %1",
+  "Edit quick settings": "编辑快捷设置",
+  "Done": "完成",
+  "Volume mixer": "音量合成器",
+  "Previous media player": "上一个媒体播放器",
+  "Next media player": "下一个媒体播放器",
+  "Quick settings tiles:": "快捷设置磁贴："
 }
