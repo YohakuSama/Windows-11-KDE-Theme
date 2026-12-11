@@ -329,7 +329,9 @@ AbstractItem {
     }
 
     function panelGlyphFile(name, baseDir = "windows-modern/native-assets/icons/") {
-        return NativeAssets.resolveDirectRole(
+        // Honor the same semantic aliases used by NativeGlyph before
+        // allowing an unmapped native applet state to keep its own icon.
+        return NativeAssets.resolveRole(
             name,
             rel => StandardPaths.locate(StandardPaths.GenericDataLocation, rel, StandardPaths.LocateFile),
             ["status", "actions", "devices", "apps", "categories"],

@@ -50,11 +50,11 @@ function resolveDirectRole(role, locateFn, contexts, baseDir) {
     return resolved;
 }
 
-function resolveRole(role, locateFn, contexts) {
-    const direct = resolveDirectRole(role, locateFn, contexts);
+function resolveRole(role, locateFn, contexts, baseDir) {
+    const direct = resolveDirectRole(role, locateFn, contexts, baseDir);
     if (direct.length > 0) return direct;
     const alt = _fallbackRoles[String(role || "")] || "";
-    return alt.length > 0 ? resolveDirectRole(alt, locateFn, contexts) : "";
+    return alt.length > 0 ? resolveDirectRole(alt, locateFn, contexts, baseDir) : "";
 }
 
 // KDE QSvgRenderer / Kirigami optical calibration for SegoeIcons.ttf (unitsPerEm = 2048):

@@ -24,7 +24,7 @@ RowLayout {
     property bool preserveActionIcon: false
     readonly property string nativeSource: glyph.nativeSource
     readonly property string displayedSource: nativeSource
-        || (preserveActionIcon ? (roleName || "tools-symbolic") : "")
+        || (preserveActionIcon ? roleName : "")
     readonly property string labelText: button.Kirigami.MnemonicData.richTextLabel
     readonly property bool usingFocusBackground: !button.flat && buttonSvg.hasElement("hint-focus-highlighted-background")
         && button.visualFocus && !(button.pressed || button.checked)
@@ -58,7 +58,9 @@ RowLayout {
             visible: content.iconSlotShown
             roleName: content.roleName
             source: content.displayedSource
-            fallback: content.preserveActionIcon ? "tools-symbolic" : ""
+            // An external action may retain its declared artwork, but
+            // must not acquire an unrelated generic tool glyph.
+            fallback: ""
             isMask: nativeSource.length > 0
             foreground: content.button.icon.color.a > 0 ? content.button.icon.color
                 : content.usingFocusBackground ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor

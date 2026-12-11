@@ -409,12 +409,12 @@ void setMenuActionIcon(QAction *action, bool dark, const QColor &accent, bool pa
     if (!origName.isEmpty()) {
         const QString resolvedRole = resolveNativeGlyphRoleForIconName(origName);
         if (!resolvedRole.isEmpty()) {
-            if (const QIcon glyph = nativeMenuIcon(resolvedRole, {}, {}, dark, accent, !panelMenu);
-                !glyph.isNull()) {
-                action->setIcon(glyph);
-                action->setProperty("wmMenuAppliedIconCacheKey", glyph.cacheKey());
-                return;
-            }
+            // A resolved Windows role owns the action glyph. If rendering
+            // fails, keep the text/action rather than leaking its KDE icon.
+            const QIcon glyph = nativeMenuIcon(resolvedRole, {}, {}, dark, accent, !panelMenu);
+            action->setIcon(glyph);
+            action->setProperty("wmMenuAppliedIconCacheKey", glyph.cacheKey());
+            return;
         }
     }
     const QIcon safeFallback = ensureContrastFallbackIcon(origIcon, dark, !panelMenu);

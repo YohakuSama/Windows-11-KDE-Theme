@@ -12,6 +12,7 @@
 #include <KService>
 #include <KTerminalLauncherJob>
 #include <KWindowEffects>
+#include <Plasma/Applet>
 #include <Plasma/Containment>
 #include <Plasma/ContainmentActions>
 #include <Plasma/Corona>
@@ -155,6 +156,39 @@ protected:
         return false;
     }
 
+    static void applyNativePanelActionRoles(QMenu *menu)
+    {
+        if (!menu || menu->property("wmDesktopMenuPreserveIcons").toBool())
+            return;
+        // Libplasma owns these built-in actions. Identify them by the
+        // actual internal action, not a translated label or QIcon::name()
+        // (which is empty for a pixmap-backed icon).
+        static constexpr struct {
+            const char *id;
+            const char *role;
+        } roles[] = {
+            {"configure", "actions/configure-symbolic"},
+            {"remove", "actions/edit-delete-symbolic"},
+            {"alternatives", "actions/widget-alternatives-symbolic"},
+            {"add widgets", "actions/view-group-symbolic"},
+        };
+        for (auto *action : menu->actions()) {
+            if (!action || action->isSeparator()
+                || action->property("wmMenuPreserveColorIcon").toBool()
+                || action->property("wmMenuNativeRole").isValid())
+                continue;
+            auto *applet = qobject_cast<Plasma::Applet *>(action->parent());
+            if (!applet)
+                continue;
+            for (const auto &role : roles) {
+                if (applet->internalAction(QString::fromLatin1(role.id)) == action) {
+                    action->setProperty("wmMenuNativeRole", QString::fromLatin1(role.role));
+                    break;
+                }
+            }
+        }
+    }
+
     static void syncMenuAppearance(QMenu *menu, bool panelMenu = false)
     {
         if (!menu || !qApp) return;
@@ -171,6 +205,8 @@ protected:
                                     .readEntry("blurEnabled", true);
         const bool translucent = PopupEffects::transparencyEffectsEnabled()
             && blurPlugin && KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind);
+        if (panelMenu)
+            applyNativePanelActionRoles(menu);
         DesktopMenuLayout::applyAppearance(menu, dark, translucent, panelMenu);
     }
 

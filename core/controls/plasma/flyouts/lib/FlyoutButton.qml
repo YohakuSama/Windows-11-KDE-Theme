@@ -105,7 +105,9 @@ PlasmaComponents3.Button {
                 width: Math.min(parent.width, parent.height) * optical.scale
                 height: width
                 source: control.effectiveIconSource
-                fallback: control.preserveActionIcon && control.nativeIconSource.length === 0 ? "tools-symbolic" : ""
+                // Preserve explicitly supplied device artwork, not an
+                // invented gear when that artwork cannot be loaded.
+                fallback: ""
                 visible: content.iconShown
                 isMask: control.nativeIconSource.length > 0 || control.effectiveIconSource.endsWith("-symbolic")
                 color: control.icon.color

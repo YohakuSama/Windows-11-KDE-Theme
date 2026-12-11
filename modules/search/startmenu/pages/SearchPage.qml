@@ -959,6 +959,7 @@ Item {
                         readonly property bool isSeparator: modelData.type === "separator"
                         readonly property bool isPrimary: !!modelData.primary
                         readonly property string resolvedRole: isSeparator ? "" : Tools.actionIconRole(modelData)
+                        readonly property string fallbackRole: isSeparator ? "" : Tools.actionFallbackIconRole(modelData)
                         readonly property bool recentDocRow: !isSeparator && modelData.actionId === "_kicker_recentDocument"
                         width: previewActionList.width
                         height: isSeparator ? 9 : (isPrimary ? 36 : 34)
@@ -1030,12 +1031,15 @@ Item {
                                     roleName: actionDelegate.recentDocRow
                                         ? (!actionDelegate.modelData.icon ? "document-open-symbolic" : "")
                                         : actionDelegate.resolvedRole
-                                    fallbackRoleName: ""
+                                    fallbackRoleName: actionDelegate.recentDocRow ? "" : actionDelegate.fallbackRole
                                 }
 
                                 Kirigami.Icon {
                                     anchors.fill: parent
-                                    visible: (actionDelegate.recentDocRow || !previewActionGlyph.visible) && !!actionDelegate.modelData.icon
+                                    // Only a recent document owns its MIME/application icon.
+                                    // Action rows use the same private role resolution as the
+                                    // shared Start context menu, never a raw Breeze fallback.
+                                    visible: actionDelegate.recentDocRow && !!actionDelegate.modelData.icon
                                     source: visible ? actionDelegate.modelData.icon : ""
                                     fallback: actionDelegate.recentDocRow ? "application-octet-stream" : ""
                                     isMask: false

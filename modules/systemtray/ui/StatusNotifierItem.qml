@@ -90,7 +90,7 @@ AbstractItem {
     readonly property string nativeSniGlyphSource: {
         if (!nativeSniGlyphRole.length) return "";
         for (const prefix of ["windows-modern/native-assets/icons/", "icons/windows-modern/", "icons/windows-modern-light/"]) {
-            const found = NativeAssets.resolveDirectRole(
+            const found = NativeAssets.resolveRole(
                 nativeSniGlyphRole, locateAsset, ["status", "actions", "devices", "apps"], prefix);
             if (found.length) return found;
         }
