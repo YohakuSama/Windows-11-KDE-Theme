@@ -2670,11 +2670,15 @@ void WindowsModernCornersEffect::prePaintWindow(KWin::RenderView *view,
                 data.setTransformed();
             }
         } else if (w && (m_slidePopups.contains(w) || isShellFlyoutPopup(w))) {
-            // Always mark shell slide popups transformed: KWin's AnimationEffect (fadingpopups)
-            // mutates WindowPaintData::opacity() in paintWindow without lowering w->opacity(), so
-            // checking w->opacity() < 0.999 here misses fadingpopups' 150 ms open fade-in.
+            // Never setTransformed() unconditionally on live stationary shell flyouts: doing so
+            // forces KWin's WorkspaceScene into PAINT_SCREEN_WITH_TRANSFORMED_WINDOWS for the
+            // entire screen while Start/Search/Quick Settings is open. SlidingPopupsEffect (chain 40)
+            // already sets PAINT_WINDOW_TRANSFORMED during active slide-in/out; we only need to set
+            // it ourselves once w->isDeleted() (closing flyout fallback) or w->opacity() < 0.999.
             data.setTranslucent();
-            data.setTransformed();
+            if (w->isDeleted() || w->opacity() < 0.999) {
+                data.setTransformed();
+            }
         } else if (w && w->isDeleted() && (w->isAppletPopup() || w->isPopupWindow())) {
             data.setTranslucent();
             data.setTransformed();
@@ -2878,11 +2882,18 @@ bool WindowsModernCornersEffect::paintWindowImpl(
                     }
                     data.translate(desiredDx - dx, desiredDy - dy);
                 }
-            } else if (!w->isDeleted() && !sit->lastSlideRepaintRect.isEmpty()) {
-                if (KWin::effects) {
-                    KWin::effects->addRepaint(sit->lastSlideRepaintRect);
+            } else {
+                if (!w->isDeleted() && op < 0.999999) {
+                    // If fadingpopups (chain 60) grabbed open without PAINT_WINDOW_TRANSFORMED,
+                    // still lock opacity to 1.0 so the flyout never fades in from pale translucent.
+                    data.setOpacity(1.0);
                 }
-                sit->lastSlideRepaintRect = KWin::RectF();
+                if (!w->isDeleted() && !sit->lastSlideRepaintRect.isEmpty()) {
+                    if (KWin::effects) {
+                        KWin::effects->addRepaint(sit->lastSlideRepaintRect);
+                    }
+                    sit->lastSlideRepaintRect = KWin::RectF();
+                }
             }
         } else {
             // Non-sliding transient menus, Jump Lists, dropdowns, tooltips, and floating popups:
@@ -3021,18 +3032,18 @@ std::vector<KWin::RectF> WindowsModernCornersEffect::extractAcrylicCardsLocal(
 
     // Fallback for XWayland menus/tooltips (where the blur hint lives on X11 atoms),
     // Frame-0 managed Wayland QMenu/PlasmaExtras.Menu popups during Kvantum BlurHelper's
-    // 10 ms QBasicTimer pre-commit window, and Frame-0 pre-commit shell flyout popups.
+    // 10 ms QBasicTimer pre-commit window, and closing shell flyouts without cached cards.
     const bool managedWaylandPopup = !w->isX11Client()
         && m_popups.contains(const_cast<KWin::EffectWindow *>(w));
-    const bool preCommitShellFlyout = !w->isX11Client()
+    const bool closingShellFlyoutFallback = !w->isX11Client() && w->isDeleted()
         && (isShellFlyoutPopup(w) || m_slidePopups.contains(const_cast<KWin::EffectWindow *>(w)));
-    if ((w->isX11Client() && isFramelessMenuOrTipPopup(w)) || managedWaylandPopup || preCommitShellFlyout) {
+    if ((w->isX11Client() && isFramelessMenuOrTipPopup(w)) || managedWaylandPopup || closingShellFlyoutFallback) {
         const KWin::RectF insetBounds =
             (localBounds.width() > 2.0 && localBounds.height() > 2.0)
             ? localBounds.adjusted(0.5, 0.5, -0.5, -0.5)
             : localBounds;
         cards.push_back(insetBounds);
-        if ((managedWaylandPopup || preCommitShellFlyout || w->isDeleted()) && usedCachedCards) {
+        if ((managedWaylandPopup || closingShellFlyoutFallback || w->isDeleted()) && usedCachedCards) {
             *usedCachedCards = true;
         }
     }

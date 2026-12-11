@@ -10,7 +10,6 @@
 #include <QEvent>
 #include <QFileInfo>
 #include <QPainterPath>
-#include <QPlatformSurfaceEvent>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QRegion>
@@ -292,7 +291,7 @@ void PopupEffects::setNotificationPopupSlide(QQuickItem *content, int offset, bo
 
 bool PopupEffects::applyTrackedBlur(QQuickWindow *window, bool force)
 {
-    if (!window || (!window->isVisible() && window->handle() == nullptr)) {
+    if (!window || !window->isVisible()) {
         return false;
     }
     auto it = m_trackedWindows.find(window);
@@ -465,36 +464,15 @@ bool PopupEffects::eventFilter(QObject *watched, QEvent *event)
     if (window && m_trackedWindows.contains(window)) {
         switch (event->type()) {
         case QEvent::PlatformSurface: {
-            // Never consume PlatformSurface: PlasmaShellWaylandIntegration::eventFilter
+            // Never intercept or consume PlatformSurface: PlasmaShellWaylandIntegration::eventFilter
             // and KF6WindowSystemKWaylandPlugin (WindowEffects / WindowShadow) must observe
-            // SurfaceCreated first to construct org_kde_plasma_surface and wl_surface wrappers.
-            // Dispatch to all sibling filters first, then synchronously attach slide & blur so
-            // KWin receives org_kde_kwin_slide and org_kde_kwin_blur before the very first commit.
-            auto *surfaceEvent = static_cast<QPlatformSurfaceEvent *>(event);
-            if (surfaceEvent->surfaceEventType() == QPlatformSurfaceEvent::SurfaceCreated
-                && !m_forwardingSlideEvent.contains(window)) {
-                QPointer<QQuickWindow> guarded(window);
-                m_forwardingSlideEvent.insert(window);
-                window->removeEventFilter(this);
-                QCoreApplication::sendEvent(window, event);
-                if (QQuickWindow *win = guarded.data()) {
-                    m_forwardingSlideEvent.remove(win);
-                    auto it = m_trackedWindows.find(win);
-                    if (it != m_trackedWindows.end()) {
-                        it->hasAppliedBlurState = false;
-                        it->lastAppliedMask = QRegion();
-                        it->forceNextFrameBlur = true;
-                        applyTrackedSlide(win);
-                        if (it->blurEnabled) {
-                            applyTrackedBlur(win, true);
-                        }
-                        scheduleReassert(win, true);
-                        win->installEventFilter(this);
-                    }
-                } else {
-                    m_forwardingSlideEvent.remove(window);
-                }
-                return true;
+            // SurfaceCreated directly to construct org_kde_plasma_surface and blur/slide bindings.
+            auto it = m_trackedWindows.find(window);
+            if (it != m_trackedWindows.end()) {
+                it->hasAppliedBlurState = false;
+                it->lastAppliedMask = QRegion();
+                it->forceNextFrameBlur = true;
+                scheduleReassert(window, true);
             }
             break;
         }
@@ -614,10 +592,6 @@ bool PopupEffects::setPopupCardsBlur(QQuickItem *content, const QVariantList &ra
     }
     if (!window->isVisible()) {
         entry.hasAppliedBlurState = false;
-        if (window->handle() != nullptr) {
-            applyTrackedBlur(window, true);
-        }
-        window->installEventFilter(this);
         scheduleReassert(window);
         return m_transparencyAllowed && m_blurConfigured
             && KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind);
