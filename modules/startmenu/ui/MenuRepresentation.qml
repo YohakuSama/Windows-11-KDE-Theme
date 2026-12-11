@@ -1203,13 +1203,16 @@ Item {
             Item {
                 id: pageArea
                 parent: contextBackdropContent
-                anchors.top: startSearch.bottom
-                anchors.bottom: footer.top
+                // Anchor only to the shared content parent. During QML
+                // construction the footer can still have its original parent,
+                // so a sibling anchor may be rejected and leave this area empty.
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.margins: rootItem.margin
-                anchors.topMargin: root.taskbarSearchHome ? 24 : 22
-                anchors.bottomMargin: root.searching ? 12 : 0
+                anchors.topMargin: startSearch.y + startSearch.height + (root.taskbarSearchHome ? 24 : 22)
+                anchors.bottomMargin: footer.height + (root.searching ? 12 : 0)
                 property real refreshOffsetY: 0
                 transform: Translate { y: pageArea.refreshOffsetY }
                 ParallelAnimation {
