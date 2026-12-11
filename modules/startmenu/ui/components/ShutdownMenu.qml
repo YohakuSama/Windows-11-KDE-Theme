@@ -27,7 +27,7 @@ Item {
     readonly property bool opened: popup.visible
     property bool acrylicEnabled: false
     readonly property rect materialRect: Qt.rect(root.x + popup.x, root.y + popup.y, popup.width, popup.height)
-    readonly property real materialOpacity: popup.opacity
+    readonly property Item materialSurface: popup.background
     readonly property var options: [settingsOption, lockOption, logoutOption, switchOption,
                                     sleepOption, hibernateOption, shutdownOption, rebootOption]
     readonly property bool hasAnyPowerOption: sleepOption.shownForMenu || hibernateOption.shownForMenu

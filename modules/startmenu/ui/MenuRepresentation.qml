@@ -1008,8 +1008,29 @@ Item {
             property bool wmPopupAcrylicActive: false
             readonly property var inlineMenuOwner: sharedContextMenu?.opened ? sharedContextMenu
                 : modeMenu?.visible ? modeMenu : powerMenu?.opened ? powerMenu : null
-            readonly property rect inlineMenuRect: inlineMenuOwner
-                ? inlineMenuOwner.materialRect : Qt.rect(0, 0, 0, 0)
+            readonly property rect inlineMenuRect: {
+                const owner = inlineMenuOwner;
+                const surface = owner ? owner.materialSurface : null;
+                if (!surface || !surface.visible || !surface.parent || !menuForegroundLayer
+                        || !surface.Window.window || surface.Window.window !== rootItem.Window.window
+                        || surface.width <= 0 || surface.height <= 0)
+                    return Qt.rect(0, 0, 0, 0);
+
+                // Popup.Item is reparented to the window overlay. Its
+                // requested coordinates are not the rendered card bounds.
+                // Observe the scene translations and entrance transform,
+                // then map the actual background into the mask texture.
+                void owner.materialRect;
+                for (let item = surface; item; item = item.parent) {
+                    void item.x;
+                    void item.y;
+                }
+                void rootItem.x;
+                void rootItem.y;
+                void menuForegroundLayer.x;
+                void menuForegroundLayer.y;
+                return surface.mapToItem(menuForegroundLayer, 0, 0, surface.width, surface.height);
+            }
             readonly property bool inlineMenuMaskActive: root.visible && root.menuTranslucent
                 && wmPopupAcrylicActive && inlineMenuOwner !== null
                 && inlineMenuRect.width > 0 && inlineMenuRect.height > 0
@@ -1159,22 +1180,26 @@ Item {
                 }
             }
             // Mask and source are siblings, never part of each other's layer.
-            // Track the existing menu geometry and entrance opacity in DIPs.
+            // Track the actual menu background in DIPs, with a fully opaque
+            // occlusion mask even while the menu itself is fading in.
             Item {
                 id: menuOcclusionMask
                 width: menuForegroundLayer.width
                 height: menuForegroundLayer.height
                 visible: false
                 enabled: false
+                // Make the entire mask canvas an explicit texture provider.
+                // Do not let the source proxy crop it to the occupied card.
+                layer.enabled: rootItem.inlineMenuMaskActive
+                layer.smooth: true
                 Rectangle {
-                    x: rootItem.inlineMenuRect.x - menuForegroundLayer.x
-                    y: rootItem.inlineMenuRect.y - menuForegroundLayer.y
+                    x: rootItem.inlineMenuRect.x
+                    y: rootItem.inlineMenuRect.y
                     width: rootItem.inlineMenuRect.width
                     height: rootItem.inlineMenuRect.height
                     radius: StartMetrics.menuRadius
                     antialiasing: true
                     color: "white"
-                    opacity: rootItem.inlineMenuOwner ? rootItem.inlineMenuOwner.materialOpacity : 0
                 }
             }
 

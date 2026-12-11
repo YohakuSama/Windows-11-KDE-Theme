@@ -13,7 +13,7 @@ QQC2.Popup {
     property Item anchorItem: null
     property bool acrylicEnabled: false
     readonly property rect materialRect: Qt.rect(x, y, width, height)
-    readonly property real materialOpacity: opacity
+    readonly property Item materialSurface: background
     signal modeChosen(int mode)
     readonly property int rowExtent: Metrics.menuRowExtent(metrics.height)
     FontMetrics { id: metrics; font: Kirigami.Theme.defaultFont }

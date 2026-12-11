@@ -44,12 +44,13 @@ var menuTranslucencyOpaque      = 2;
 var opacityFull   = 1.0;
 var opacityHidden = 0.0;
 
-// Solid fallback for Start's in-window surfaces. When the parent has
-// committed Acrylic, transient menus elevate that existing background
-// using the shared LayerOnAcrylicFillColorDefault; the host masks only
-// the foreground underneath the menu.
+// Scene-local menus use the parent's Acrylic after foreground occlusion.
+// Use the same neutral tint color and tint opacity as the compositor's
+// menu/tooltip brush in cornersEffect (dark #2C2C2C @ 0.50,
+// light #FCFCFC @ 0.40), not the nearly clear LayerOnAcrylic fill.
+// This remains an in-scene approximation of the native menu brush.
 function isDark(color) { return ColorType.isDark(color); }
 function menuSurface(bg) { return ColorType.popupSurface(isDark(bg)); }
-function menuAcrylicLayer(bg) { return ColorType.layerOnAcrylicFill(isDark(bg)); }
+function menuAcrylicLayer(bg) { return isDark(bg) ? "#802C2C2C" : "#66FCFCFC"; }
 function menuBorder(bg) { return ColorType.cardBorder(isDark(bg)); }
 

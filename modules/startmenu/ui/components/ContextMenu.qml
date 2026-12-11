@@ -21,7 +21,7 @@ Item {
     property bool acrylicEnabled: false
     readonly property rect materialRect: Qt.rect(popup.x, popup.y + popup.revealOffsetY,
                                                 popup.width, popup.height)
-    readonly property real materialOpacity: popup.opacity
+    readonly property Item materialSurface: popup.background
     z: 100
     readonly property int rowHeight: Metrics.menuRowExtent(metrics.height)
     readonly property int separatorHeight: Metrics.menuSeparatorHeight
