@@ -27,6 +27,7 @@ PlasmoidItem {
     readonly property bool horizontal: Plasmoid.formFactor === PlasmaCore.Types.Horizontal
 
     function openTaskView(): void {
+        taskViewTip.hideImmediately();
         // invokeShortcut has a default "context" argument, so D-Bus offers
         // both (s) and (ss); name the overload rather than let the D-Bus
         // module guess it from introspection.
@@ -81,11 +82,13 @@ PlasmoidItem {
         }
         text: i18ndc("plasma_applet_org.kde.windowsmodern.taskview", "@action:button taskbar button", "Task View")
         description: i18ndc("plasma_applet_org.kde.windowsmodern.taskview", "@info:tooltip", "Show all windows and desktops")
+        onShowPressedChanged: if (showPressed) taskViewTip.hideImmediately()
         onTriggered: root.openTaskView()
 
         PlasmaCore.ToolTipArea {
+            id: taskViewTip
             anchors.fill: parent
-            active: !taskViewButton.showPressed
+            active: !taskViewButton.showPressed && !taskViewButton.suppressLatchedHover
             mainText: i18ndc("plasma_applet_org.kde.windowsmodern.taskview", "@info:tooltip", "Task View")
             textFormat: Text.PlainText
         }

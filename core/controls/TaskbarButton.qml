@@ -61,6 +61,7 @@ MouseArea {
     property bool forcePressed: false
     property bool suppressLatchedHover: false
     property bool closingPress: false
+    property bool wasSelectedOnPress: false
 
     signal triggered()
 
@@ -201,9 +202,13 @@ MouseArea {
     onPressed: {
         if (button.focus)
             button.focus = false;
+        wasSelectedOnPress = button.selected;
         closingPress = button.selected;
     }
-    onCanceled: closingPress = false
+    onCanceled: {
+        wasSelectedOnPress = false;
+        closingPress = false;
+    }
     onClicked: button.triggered()
 
     Keys.onPressed: event => {
@@ -213,6 +218,7 @@ MouseArea {
         case Qt.Key_Return:
         case Qt.Key_Select:
             if (!event.isAutoRepeat) {
+                button.wasSelectedOnPress = button.selected;
                 button.pulseKeyboardTrigger();
                 button.triggered();
             }
@@ -224,7 +230,10 @@ MouseArea {
     Accessible.role: Accessible.Button
     Accessible.name: text
     Accessible.description: description
-    Accessible.onPressAction: button.triggered()
+    Accessible.onPressAction: {
+        button.wasSelectedOnPress = button.selected;
+        button.triggered();
+    }
 
     // In a 44x48 DIP panel cell, Math.min(width, height) - 2*tileInset gives a
     // centred 40x40 DIP square hover tile ([2, 4, 2, 4] margins, matching

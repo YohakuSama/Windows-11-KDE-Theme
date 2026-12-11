@@ -32,7 +32,7 @@ function surfaceSize(mode, screen, panelExtent, vertical, margin, searching) {
 }
 
 // Explicit alignment uses the actual panel span; auto uses the button.
-function horizontalAnchorOffset(mode, screen, button, panel, popupWidth, searchAnchor, mirrored) {
+function horizontalAnchorOffset(mode, screen, button, panel, popupWidth, searchAnchor, mirrored, taskbarBox) {
     if (!screen || !button || !Number.isFinite(screen.x)
             || !Number.isFinite(screen.width) || screen.width <= 0
             || !Number.isFinite(button.x) || !Number.isFinite(button.width)
@@ -53,15 +53,30 @@ function horizontalAnchorOffset(mode, screen, button, panel, popupWidth, searchA
         && Number.isFinite(searchAnchor.width) && searchAnchor.width > 0
         && searchAnchor.x >= screen.x - 1
         && searchAnchor.x + searchAnchor.width <= screen.x + screen.width + 1;
-    if (mode === 1 || mode === 2) {
+    if (validSearchAnchor && taskbarBox) {
+        // twinui.pcshell.dll @0x1802edb34..0x1802edbf7 & @0x18040d548..0x18040d771:
+        // Full Taskbar SearchBox mode ([r8+0x50] == 2) aligns the 774 DIP Search flyout's
+        // leading edge directly to the Taskbar SearchBox on both leading and centered
+        // taskbars, falling back to panel center on centered layouts if overflowing.
+        center = !hasPopupWidth
+            ? searchAnchor.x + searchAnchor.width / 2
+            : mirrored
+            ? searchAnchor.x + searchAnchor.width - popupWidth / 2
+            : searchAnchor.x + popupWidth / 2;
+        if (hasPopupWidth && (mode === 1 || mode === 2)) {
+            const half = popupWidth / 2;
+            const minFit = screen.x + Geometry.popupGap() + half;
+            const maxFit = screen.x + screen.width - Geometry.popupGap() - half;
+            if (center < minFit || center > maxFit)
+                center = (left + right) / 2;
+        }
+    } else if (mode === 1 || mode === 2) {
         center = (left + right) / 2;
     } else if (validSearchAnchor) {
-        // On a leading-aligned taskbar where Start and Search sit together in the
-        // leading cluster, Windows 11 26H2 opens both Start and Search from the same
-        // 12 DIP leading taskbar edge so switching between Start's search bar and the
-        // Taskbar Search button never teleports the 774 DIP Search surface horizontally.
-        // Centered layouts (or a Search widget placed elsewhere on the panel) align
-        // with the Search button itself.
+        // twinui.pcshell.dll @0x1802edbb6 & @0x18040d62c:
+        // Non-box Taskbar Search (SearchButton icon-only / SearchPill icon+label) opens
+        // from the 12 DIP leading taskbar edge on leading-aligned taskbars (matching Start
+        // and StartSearchBox), or aligns to searchAnchor if placed elsewhere on a KDE panel.
         const rtlLeading = !!mirrored && right - (button.x + button.width) <= button.width + Geometry.popupGap();
         const ltrLeading = !mirrored && (mode === 3 || button.x - left <= button.width + Geometry.popupGap());
         const rtlLeadingCluster = rtlLeading
@@ -100,12 +115,12 @@ function horizontalAnchorOffset(mode, screen, button, panel, popupWidth, searchA
 // (popupWidth/2 - visualParent.width/2); matching visualParent.width to popupWidth
 // reduces that snap radius to 0 so leading-edge Start and Search never jump to
 // the middle of the screen.
-function horizontalAnchorSpan(mode, screen, button, panel, popupWidth, searchAnchor, mirrored) {
+function horizontalAnchorSpan(mode, screen, button, panel, popupWidth, searchAnchor, mirrored, taskbarBox) {
     const buttonX = button && Number.isFinite(button.x) ? button.x : 0;
     const buttonWidth = button && Number.isFinite(button.width) && button.width > 0 ? button.width : 0;
     if (buttonWidth <= 0)
         return { x: 0, width: 0 };
-    const offset = horizontalAnchorOffset(mode, screen, button, panel, popupWidth, searchAnchor, mirrored);
+    const offset = horizontalAnchorOffset(mode, screen, button, panel, popupWidth, searchAnchor, mirrored, taskbarBox);
     const desiredCenter = buttonX + buttonWidth / 2 + offset;
     const validScreen = screen && Number.isFinite(screen.x) && Number.isFinite(screen.width) && screen.width > 0;
     const validPanel = validScreen && panel && Number.isFinite(panel.x) && Number.isFinite(panel.width)

@@ -58,8 +58,9 @@ Item {
         }
     }
 
-    function activateStart(pointerActivation = false) {
+    function activateStart(pointerActivation = false, closeOnly = false, switchFromTaskbarSearch = false) {
         if (!dashWindow) return;
+        startToolTip.hideImmediately();
         if (root.useDefaultLogo) {
             if (!pointerActivation)
                 startLogo.triggerTapCycle();
@@ -71,6 +72,16 @@ Item {
             keyboardMotion.restart();
         }
 
+        if (pointerActivation && closeOnly) {
+            openLeadTimer.stop();
+            dashWindow.dismissPopupFromUser();
+            return;
+        }
+        if (pointerActivation && switchFromTaskbarSearch) {
+            openLeadTimer.stop();
+            dashWindow.switchToStartMenu();
+            return;
+        }
         if (openLeadTimer.running) {
             openLeadTimer.stop();
             if (dashWindow.popupVisible)
@@ -166,11 +177,14 @@ Item {
     readonly property bool taskbarSearchOpen: root.dashWindow?.taskbarSearchActive ?? false
     property bool suppressLatchedHover: false
     property bool closingPress: false
+    property bool pressWasMenuActive: false
+    property bool pressWasTaskbarSearch: false
     readonly property bool effectiveMouseHovered: !root.closingPress && !root.suppressLatchedHover && mouseArea.containsMouse
     readonly property bool buttonHovered: root.effectiveMouseHovered || (root.activeFocus && !root.taskbarSearchOpen && !root.menuActive)
     readonly property bool buttonPressed: mouseArea.containsPress
     onMenuActiveChanged: {
         if (menuActive) {
+            startToolTip.hideImmediately();
             if (mouseArea.containsMouse && !mouseArea.containsPress)
                 suppressLatchedHover = true;
         } else {
@@ -272,10 +286,14 @@ Item {
         }
         onPositionChanged: root.suppressLatchedHover = false
         onPressed: mouse => {
+            startToolTip.hideImmediately();
             root.suppressLatchedHover = false;
+            const quickLinksOpen = !!(root.dashWindow && root.dashWindow.quickLinksShown);
+            root.pressWasMenuActive = mouse.button === Qt.LeftButton && (root.menuActive || quickLinksOpen);
+            root.pressWasTaskbarSearch = mouse.button === Qt.LeftButton && !root.pressWasMenuActive && root.taskbarSearchOpen;
             root.closingPress = mouse.button === Qt.LeftButton && root.menuActive;
             if (mouse.button === Qt.RightButton) {
-                suppressQuickLinksToggle = !!(root.dashWindow && root.dashWindow.quickLinksShown);
+                suppressQuickLinksToggle = quickLinksOpen;
                 if (suppressQuickLinksToggle)
                     root.dashWindow.toggleQuickLinks(true);
                 return;
@@ -293,6 +311,8 @@ Item {
         }
         onCanceled: {
             suppressQuickLinksToggle = false;
+            root.pressWasMenuActive = false;
+            root.pressWasTaskbarSearch = false;
             root.closingPress = false;
             if (root.useDefaultLogo) {
                 startLogo.cancelPress();
@@ -321,13 +341,18 @@ Item {
                 }
                 if (root.dashWindow) root.dashWindow.toggleQuickLinks(true);
             } else {
-                root.activateStart(true);
+                const closeOnly = root.pressWasMenuActive;
+                const switchFromSearch = root.pressWasTaskbarSearch;
+                root.pressWasMenuActive = false;
+                root.pressWasTaskbarSearch = false;
+                root.activateStart(true, closeOnly, switchFromSearch);
             }
         }
 
         PlasmaCore.ToolTipArea {
+            id: startToolTip
             anchors.fill: parent
-            active: !(root.dashWindow?.popupVisible ?? false)
+            active: !(root.dashWindow?.popupVisible ?? false) && !mouseArea.containsPress && !root.suppressLatchedHover
             mainText: i18nc("@action:button the Start menu button", "Start")
             textFormat: Text.PlainText
         }

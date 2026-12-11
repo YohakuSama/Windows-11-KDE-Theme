@@ -86,15 +86,18 @@ PlasmoidItem {
         enabled: !Plasmoid.destroyed && kicker.searchWindow !== null
         property var searchAnchor: null
         property bool taskbarBox: false
+        property string searchActionMode: "toggle"
         text: i18n("Search")
         onTriggered: {
             const window = kicker.searchWindow;
             const anchor = searchAnchor;
             const box = taskbarBox;
+            const mode = searchActionMode || "toggle";
             searchAnchor = null;
             taskbarBox = false;
+            searchActionMode = "toggle";
             if (window)
-                window.openSearch(anchor, box);
+                window.openSearch(anchor, box, mode);
         }
     }
 

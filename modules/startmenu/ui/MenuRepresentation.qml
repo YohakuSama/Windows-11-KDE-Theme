@@ -66,16 +66,11 @@ Item {
             main.panelContainment ? main.panelContainment.applets : [],
             ["setSplitPopupBlur"]);
     }
-    readonly property bool hasPanelSearchApplet: {
-        const revision = main.panelCapabilityRevision;
-        void revision;
-        const applets = main.panelContainment ? main.panelContainment.applets : [];
-        for (const applet of applets) {
-            if (applet && !applet.destroyed && applet.pluginName === "org.kde.windowsmodern.search")
-                return true;
-        }
-        return false;
-    }
+    property bool pendingTransitionOpen: false
+    property bool pendingSearchMode: false
+    property var pendingSearchAnchor: null
+    property bool pendingTaskbarBox: false
+    property string pendingSearchOrigin: "none"
     Connections {
         target: main.splitBlurProvider
         ignoreUnknownSignals: true
@@ -103,17 +98,41 @@ Item {
         function onAppletsChanged() { ++main.panelCapabilityRevision; }
     }
     function closePopup() {
+        reopenTransitionTimer.stop();
+        pendingTransitionOpen = false;
         if (root && root.visible)
             root.closeMenu();
         if (quickLinksDialog && quickLinksDialog.visible)
             quickLinksDialog.visible = false;
     }
-    readonly property bool popupVisible: root.visible || quickLinksDialog.visible
+    function dismissPopupFromUser() {
+        reopenTransitionTimer.stop();
+        pendingTransitionOpen = false;
+        if (quickLinksDialog && quickLinksDialog.visible) {
+            quickLinksDialog.dismiss();
+            return;
+        }
+        if (root && root.visible) {
+            root.dismissFromUser();
+            return;
+        }
+        if (popupCoordinator)
+            popupCoordinator.restoreShellPopupFocus();
+    }
+    readonly property bool popupVisible: root.visible || quickLinksDialog.visible || main.pendingTransitionOpen
     readonly property bool quickLinksShown: quickLinksDialog.visible
-    readonly property bool searchOwnedByTaskbar: root.taskbarSearchAnchor !== null || main.hasPanelSearchApplet
-    readonly property bool menuShown: root.visible && !(root.searching && searchOwnedByTaskbar)
-    readonly property bool searchShown: root.visible && root.searching
-    readonly property bool taskbarSearchActive: searchShown && searchOwnedByTaskbar
+    // twinui.pcshell.dll @0x18049c0aa & Taskbar.View.dll @0x180673557:
+    // ShellSearchState == 2 (QuerySource=StartSearchBox) keeps the Start button checked/active
+    // while leaving the Taskbar Search button unchecked; ShellSearchState == 1
+    // (QuerySource=SearchButton / TaskBarSearchBox / StartContextMenu) activates Taskbar Search.
+    readonly property bool menuShown: (root.visible && (!root.searching || root.searchOrigin === "start"))
+        || (main.pendingTransitionOpen && (!main.pendingSearchMode || main.pendingSearchOrigin === "start"))
+    readonly property bool searchShown: (root.visible && root.searching)
+        || (main.pendingTransitionOpen && main.pendingSearchMode)
+    readonly property bool taskbarSearchActive: (root.visible && root.searching
+            && (root.searchOrigin === "taskbar" || root.searchOrigin === "context"))
+        || (main.pendingTransitionOpen && main.pendingSearchMode
+            && (main.pendingSearchOrigin === "taskbar" || main.pendingSearchOrigin === "context"))
     readonly property string taskbarQuery: taskbarSearchActive ? startSearch.searchText : ""
     readonly property int taskbarCursor: startSearch.cursorPosition
     readonly property bool taskbarEditorFocused: taskbarSearchActive && startSearch.editorFocused
@@ -148,35 +167,39 @@ Item {
         height: main.startButton ? main.startButton.height : 0
     }
 
-    function toggleMenu(searchMode, searchAnchor, taskbarBox) {
-        if (quickLinksDialog.visible) {
-            if (!searchMode) {
-                quickLinksDialog.dismiss();
-                return;
-            }
-            quickLinksDialog.visible = false;
-        }
-        if (root.visible) {
-            if (!searchMode && root.searching && main.searchOwnedByTaskbar) {
-                root.refreshApplicationModels();
-                root.reset(false, null, false);
-                updatePopupAnchor();
-                root.requestActivate();
-                return;
-            }
-            root.dismissFromUser();
-            return;
-        }
-        if (!startButton || !popupAnchor.Window.window || !popupAnchor.visible
-            || startButton.width <= 0 || startButton.height <= 0)
-            return;
+    function canMapPopup() {
+        return !!(startButton && popupAnchor.Window.window && popupAnchor.visible
+            && startButton.width > 0 && startButton.height > 0);
+    }
 
+    function computeHorizontalSpan(wantSearch, nextAnchor, nextBox) {
+        const pos = startButton.mapToGlobal(0, 0);
+        const frameMargins = (root.margins.left + root.margins.right) || 16;
+        const targetSize = PopupPosition.surfaceSize(
+            Plasmoid.configuration.startMenuSize, main.effectiveScreenGeometry,
+            main.panelExtent, main.verticalPanel, StartMetrics.contentSideMargin, !!wantSearch);
+        return PopupPosition.horizontalAnchorSpan(
+            Plasmoid.configuration.displayPosition, main.effectiveScreenGeometry,
+            { x: pos.x, width: startButton.width }, panelGeometry,
+            targetSize.width + frameMargins,
+            wantSearch ? nextAnchor : null,
+            Qt.application.layoutDirection === Qt.RightToLeft || rootItem.LayoutMirroring.enabled,
+            !!(wantSearch && nextBox));
+    }
+
+    function openFreshPopup(wantSearch, searchAnchor, taskbarBox, origin) {
+        reopenTransitionTimer.stop();
+        pendingTransitionOpen = false;
+        if (!canMapPopup())
+            return;
+        if (quickLinksDialog.visible)
+            quickLinksDialog.visible = false;
         // Re-query the existing KDE catalog on a user-initiated Start open.
         // This is a fallback for a missed service database update, not polling.
-        if (!searchMode)
+        if (!wantSearch)
             root.refreshApplicationModels();
         // Resolve the requested mode and its size before mapping the popup.
-        root.reset(!!searchMode, searchAnchor, taskbarBox);
+        root.reset(!!wantSearch, searchAnchor, taskbarBox, origin);
         updatePopupAnchor();
         if (popupCoordinator)
             popupCoordinator.prepareShellPopup("start", root);
@@ -188,6 +211,73 @@ Item {
             if (root.visible)
                 root.requestActivate();
         });
+    }
+
+    function transitionPopup(wantSearch, searchAnchor, taskbarBox, origin) {
+        if (!canMapPopup()) {
+            closePopup();
+            return;
+        }
+        if (quickLinksDialog.visible)
+            quickLinksDialog.visible = false;
+        pendingSearchMode = !!wantSearch;
+        pendingSearchAnchor = wantSearch ? (searchAnchor || null) : null;
+        pendingTaskbarBox = !!(wantSearch && taskbarBox);
+        pendingSearchOrigin = wantSearch ? (origin || (searchAnchor ? "taskbar" : "start")) : "none";
+        pendingTransitionOpen = true;
+        if (root.visible)
+            root.closeMenu();
+        reopenTransitionTimer.restart();
+    }
+
+    function completePendingTransition() {
+        if (!pendingTransitionOpen)
+            return;
+        const wantSearch = pendingSearchMode;
+        const anchor = pendingSearchAnchor;
+        const box = pendingTaskbarBox;
+        const origin = pendingSearchOrigin;
+        pendingTransitionOpen = false;
+        pendingSearchAnchor = null;
+        pendingTaskbarBox = false;
+        pendingSearchOrigin = "none";
+        openFreshPopup(wantSearch, anchor, box, origin);
+    }
+
+    function switchToStartMenu() {
+        if (root.visible) {
+            transitionPopup(false, null, false, "none");
+            return;
+        }
+        openFreshPopup(false, null, false, "none");
+    }
+
+    function toggleMenu(searchMode, searchAnchor, taskbarBox) {
+        if (searchMode) {
+            openSearch(searchAnchor, taskbarBox, "toggle");
+            return;
+        }
+        if (pendingTransitionOpen) {
+            if (!pendingSearchMode || pendingSearchOrigin === "start") {
+                dismissPopupFromUser();
+            } else {
+                transitionPopup(false, null, false, "none");
+            }
+            return;
+        }
+        if (quickLinksDialog.visible) {
+            quickLinksDialog.dismiss();
+            return;
+        }
+        if (root.visible) {
+            if (root.searching && root.searchOrigin !== "start") {
+                transitionPopup(false, null, false, "none");
+                return;
+            }
+            root.dismissFromUser();
+            return;
+        }
+        openFreshPopup(false, null, false, "none");
     }
 
     function updatePopupAnchor() {
@@ -204,13 +294,10 @@ Item {
         let anchorX = offset.x;
         let anchorWidth = startButton.width;
         if (horizontal) {
-            const frameMargins = (root.margins.left + root.margins.right) || 16;
-            const span = PopupPosition.horizontalAnchorSpan(
-                Plasmoid.configuration.displayPosition, main.effectiveScreenGeometry,
-                { x: pos.x, width: startButton.width }, panelGeometry,
-                rootItem.width + frameMargins,
+            const span = computeHorizontalSpan(
+                root.searching,
                 root.searching ? root.taskbarSearchAnchor : null,
-                Qt.application.layoutDirection === Qt.RightToLeft || rootItem.LayoutMirroring.enabled);
+                root.searching && root.taskbarSearchBox);
             anchorX = span.x;
             anchorWidth = span.width;
         }
@@ -479,7 +566,7 @@ Item {
                             const entry = quickLinkRow.modelData;
                             if (entry.search) {
                                 quickLinksDialog.visible = false;
-                                main.openSearch(null, false);
+                                main.openSearch(null, false, "context");
                             } else if (commandSource.exec(entry.command)) {
                                 // Launch before releasing the popup's Wayland focus.
                                 quickLinksDialog.visible = false;
@@ -491,19 +578,26 @@ Item {
         }
     }
 
-    // Both Search entrypoints use the same wider search layout.
-    function openSearch(searchAnchor, taskbarBox) {
-        if (!root.visible) {
-            toggleMenu(true, searchAnchor, taskbarBox);
+    // Start-origin Search (QuerySource=StartSearchBox, ShellSearchState == 2) and
+    // Taskbar-origin Search (QuerySource=SearchButton / TaskBarSearchBox, ShellSearchState == 1)
+    // share the 774x750 Search surface while maintaining distinct 26H2 active-button ownership.
+    function openSearch(searchAnchor, taskbarBox, actionMode = "toggle") {
+        const mode = actionMode || "toggle";
+        const targetOrigin = searchAnchor ? "taskbar" : (mode === "context" ? "context" : "start");
+        if (mode === "close") {
+            if ((pendingTransitionOpen && (pendingSearchOrigin === "taskbar" || pendingSearchOrigin === "context"))
+                    || (root.visible && main.taskbarSearchActive)) {
+                dismissPopupFromUser();
+            }
             return;
         }
-        modeMenu.close();
-        sharedContextMenu.close();
-        powerMenu.close();
-        if (root.searching) {
-            if (taskbarBox) {
-                if (!root.taskbarSearchBox) {
-                    root.taskbarSearchAnchor = searchAnchor || null;
+        if (mode === "focus") {
+            if (root.visible && root.searching && root.searchOrigin === "taskbar") {
+                modeMenu.close();
+                sharedContextMenu.close();
+                powerMenu.close();
+                if (!root.taskbarSearchBox || searchAnchor) {
+                    root.taskbarSearchAnchor = searchAnchor || root.taskbarSearchAnchor;
                     root.taskbarSearchBox = true;
                     main.updatePopupAnchor();
                     root.applyDialogBlur();
@@ -512,19 +606,109 @@ Item {
                 Qt.callLater(startSearch.focusSearch);
                 return;
             }
-            root.dismissFromUser();
+            if (!root.visible && !pendingTransitionOpen) {
+                if (root.searching && root.searchOrigin === "taskbar"
+                        && startSearch.searchText.length > 0 && canMapPopup()) {
+                    root.taskbarSearchAnchor = searchAnchor || root.taskbarSearchAnchor;
+                    root.taskbarSearchBox = true;
+                    updatePopupAnchor();
+                    if (popupCoordinator)
+                        popupCoordinator.prepareShellPopup("start", root);
+                    root.applyDialogSlide();
+                    root.applyDialogBlur();
+                    root.visible = true;
+                    root.requestActivate();
+                    Qt.callLater(startSearch.focusSearch);
+                    return;
+                }
+                openFreshPopup(true, searchAnchor, true, "taskbar");
+                return;
+            }
+        }
+        if (pendingTransitionOpen) {
+            if (mode === "toggle" && pendingSearchMode && pendingSearchOrigin === targetOrigin && !taskbarBox) {
+                dismissPopupFromUser();
+                return;
+            }
+            transitionPopup(true, searchAnchor, taskbarBox, targetOrigin);
             return;
         }
-        root.taskbarSearchAnchor = searchAnchor || null;
-        root.taskbarSearchBox = !!taskbarBox;
-        root.searching = true;
-        main.updatePopupAnchor();
-        root.applyDialogBlur();
-        root.requestActivate();
-        Qt.callLater(startSearch.focusSearch);
+        if (quickLinksDialog.visible)
+            quickLinksDialog.visible = false;
+        if (!root.visible) {
+            openFreshPopup(true, searchAnchor, taskbarBox, targetOrigin);
+            return;
+        }
+        modeMenu.close();
+        sharedContextMenu.close();
+        powerMenu.close();
+        if (!root.searching) {
+            if (targetOrigin === "start") {
+                root.enterStartSearch();
+                root.requestActivate();
+                Qt.callLater(startSearch.focusSearch);
+            } else {
+                transitionPopup(true, searchAnchor, taskbarBox, targetOrigin);
+            }
+            return;
+        }
+        if (root.searchOrigin !== targetOrigin) {
+            if (root.searchOrigin === "start" && targetOrigin === "taskbar") {
+                const horizontal = Plasmoid.location === PlasmaCore.Types.BottomEdge
+                    || Plasmoid.location === PlasmaCore.Types.TopEdge;
+                const currentAnchor = main.useAltPopupAnchor ? popupAnchorAlt : popupAnchor;
+                const nextSpan = horizontal
+                    ? main.computeHorizontalSpan(true, searchAnchor, !!taskbarBox)
+                    : { x: currentAnchor.x, width: currentAnchor.width };
+                if (horizontal && Math.abs(nextSpan.x - currentAnchor.x) > 1) {
+                    transitionPopup(true, searchAnchor, taskbarBox, "taskbar");
+                } else {
+                    root.reset(true, searchAnchor, taskbarBox, "taskbar");
+                    main.updatePopupAnchor();
+                    root.applyDialogBlur();
+                    root.triggerPageRefresh();
+                    root.requestActivate();
+                    Qt.callLater(startSearch.focusSearch);
+                }
+                return;
+            }
+            transitionPopup(true, searchAnchor, taskbarBox, targetOrigin);
+            return;
+        }
+        if (taskbarBox) {
+            if (!root.taskbarSearchBox || searchAnchor) {
+                root.taskbarSearchAnchor = searchAnchor || root.taskbarSearchAnchor;
+                root.taskbarSearchBox = true;
+                main.updatePopupAnchor();
+                root.applyDialogBlur();
+            }
+            root.requestActivate();
+            Qt.callLater(startSearch.focusSearch);
+            return;
+        }
+        if (mode === "open") {
+            const horizontal = Plasmoid.location === PlasmaCore.Types.BottomEdge
+                || Plasmoid.location === PlasmaCore.Types.TopEdge;
+            const currentAnchor = main.useAltPopupAnchor ? popupAnchorAlt : popupAnchor;
+            const nextSpan = horizontal
+                ? main.computeHorizontalSpan(true, searchAnchor, !!taskbarBox)
+                : { x: currentAnchor.x, width: currentAnchor.width };
+            if (horizontal && Math.abs(nextSpan.x - currentAnchor.x) > 1) {
+                transitionPopup(true, searchAnchor, taskbarBox, targetOrigin);
+            } else {
+                root.reset(true, searchAnchor, taskbarBox, targetOrigin);
+                main.updatePopupAnchor();
+                root.applyDialogBlur();
+                root.triggerPageRefresh();
+                root.requestActivate();
+                Qt.callLater(startSearch.focusSearch);
+            }
+            return;
+        }
+        root.dismissFromUser();
     }
 
-    Plasmoid.status: root.visible ? PlasmaCore.Types.RequiresAttentionStatus : PlasmaCore.Types.PassiveStatus
+    Plasmoid.status: (root.visible || main.pendingTransitionOpen) ? PlasmaCore.Types.RequiresAttentionStatus : PlasmaCore.Types.PassiveStatus
 
     Connections {
         target: main.launcherRootModel
@@ -534,6 +718,13 @@ Item {
 
     // Dialog's default property is its single QQuickItem mainItem; non-visual
     // helpers such as Timer must live on the owning Item, never inside Dialog.
+    Timer {
+        id: reopenTransitionTimer
+        interval: 0
+        repeat: false
+        onTriggered: main.completePendingTransition()
+    }
+
     Timer {
         id: searchPrewarmTimer
         interval: 2000
@@ -615,13 +806,40 @@ Item {
         }
 
         property bool searching: false
+        property string searchOrigin: "none"
         property var taskbarSearchAnchor: null
         property bool taskbarSearchBox: false
         // A full taskbar Search keeps the query in its panel box, not a
         // duplicate popup header. Keep the real editor in the popup window
         // so Wayland keyboard focus and native search results remain intact.
         // Reveal the native editor temporarily for IME composition.
-        readonly property bool taskbarSearchHome: searching && taskbarSearchBox && !startSearch.composing
+        readonly property bool taskbarSearchHome: searching && searchOrigin === "taskbar" && taskbarSearchBox && !startSearch.composing
+
+        function stopPageRefresh() {
+            pageRefreshAnim.stop();
+            pageArea.opacity = 1;
+            pageArea.refreshOffsetY = 0;
+        }
+
+        function triggerPageRefresh() {
+            if (root.visible && Kirigami.Units.shortDuration > 0) {
+                pageRefreshAnim.restart();
+            } else {
+                stopPageRefresh();
+            }
+        }
+
+        function enterStartSearch() {
+            if (searching)
+                return;
+            taskbarSearchAnchor = null;
+            taskbarSearchBox = false;
+            searchOrigin = "start";
+            searching = true;
+            main.updatePopupAnchor();
+            applyDialogBlur();
+            triggerPageRefresh();
+        }
 
         // Keyboard target: 0 = pinned, 1 = all apps, 2 = search results, 3 = recommendations.
         // Pinned and All now share the same scrollable home.
@@ -707,7 +925,7 @@ Item {
             }
         }
 
-        function reset(searchMode, searchAnchor, taskbarBox) {
+        function reset(searchMode, searchAnchor, taskbarBox, origin) {
             modeMenu.close();
             sharedContextMenu.close();
             powerMenu.close();
@@ -718,6 +936,7 @@ Item {
             }
             recommendationReturnState = 0;
             recommendationReturnY = 0;
+            stopPageRefresh();
             homeDrillBackAnim.stop();
             recommendedDrillInAnim.stop();
             allAppsPage.opacity = 1;
@@ -741,8 +960,9 @@ Item {
             pendingSingleRunner = "";
             if (searchPage)
                 searchPage.resultsView.singleRunner = "";
-            taskbarSearchAnchor = searchAnchor || null;
-            taskbarSearchBox = !!taskbarBox;
+            taskbarSearchAnchor = wantSearch ? (searchAnchor || null) : null;
+            taskbarSearchBox = !!(wantSearch && taskbarBox);
+            searchOrigin = wantSearch ? (origin || (searchAnchor ? "taskbar" : "start")) : "none";
             if (searching === wantSearch) {
                 if (wantSearch) {
                     searchPrewarmed = true;
@@ -918,9 +1138,10 @@ Item {
                 clip: true
 
                 searchMode: root.searching
-                onSearchRequested: root.searching = true
+                onSearchRequested: root.enterStartSearch()
                 onSearchTextChanged: {
-                    if (startSearch.searchText.length > 0) root.searching = true;
+                    if (startSearch.searchText.length > 0 && !root.searching)
+                        root.enterStartSearch();
                     sharedContextMenu?.close();
                     // Explicitly push the query to Milou ResultsView.
                     if (startSearch.searchText.length === 0) {
@@ -983,6 +1204,29 @@ Item {
                 anchors.margins: rootItem.margin
                 anchors.topMargin: root.taskbarSearchHome ? 24 : 22
                 anchors.bottomMargin: root.searching ? 12 : 0
+                property real refreshOffsetY: 0
+                transform: Translate { y: pageArea.refreshOffsetY }
+                ParallelAnimation {
+                    id: pageRefreshAnim
+                    NumberAnimation {
+                        target: pageArea
+                        property: "opacity"
+                        from: 0.0
+                        to: 1.0
+                        duration: 167
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: StartMetrics.openSpline
+                    }
+                    NumberAnimation {
+                        target: pageArea
+                        property: "refreshOffsetY"
+                        from: 10
+                        to: 0
+                        duration: 167
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: StartMetrics.openSpline
+                    }
+                }
 
                 AllAppsPage {
                     id: allAppsPage

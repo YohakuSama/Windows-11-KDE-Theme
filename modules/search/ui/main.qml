@@ -48,6 +48,12 @@ PlasmoidItem {
     readonly property string queryText: searchSelected ? (searchStateAction?.queryText ?? "") : ""
     readonly property int queryCursor: searchSelected ? (searchStateAction?.queryCursor ?? 0) : 0
     readonly property bool queryFocused: searchSelected && (searchStateAction?.queryFocused ?? false)
+    onSearchSelectedChanged: {
+        if (searchSelected) {
+            searchBoxTip.hideImmediately();
+            searchButtonTip.hideImmediately();
+        }
+    }
 
     function refreshSearchState(): void {
         let open = null;
@@ -100,7 +106,7 @@ PlasmoidItem {
         }
     }
 
-    function openSearch(): void {
+    function openSearch(actionMode = "toggle"): void {
         // Re-resolve synchronously before activation in case a deferred
         // panel/action notification has not yet been delivered.
         refreshSearchState();
@@ -116,6 +122,9 @@ PlasmoidItem {
             const p = root.mapToGlobal(root.showBox ? surface.x : 0, 0);
             action.searchAnchor = {x: p.x, width: Math.max(1, root.showBox ? surface.width : root.width)};
             action.taskbarBox = root.showBox && root.searchMode === 0;
+        }
+        if ("searchActionMode" in action) {
+            action.searchActionMode = actionMode;
         }
         action.trigger();
     }
@@ -165,11 +174,13 @@ PlasmoidItem {
         text: i18ndc("plasma_applet_org.kde.windowsmodern.search", "@action:button taskbar search box", "Search")
         placeholder: i18ndc("plasma_applet_org.kde.windowsmodern.search", "@info:placeholder taskbar search box", "Search")
         description: i18ndc("plasma_applet_org.kde.windowsmodern.search", "@info:tooltip", "Open Start and search")
-        onTriggered: root.openSearch()
+        onShowPressedChanged: if (showPressed) searchBoxTip.hideImmediately()
+        onTriggered: root.openSearch(searchBox.wasSelectedOnPress ? (root.searchMode === 0 ? "focus" : "close") : "open")
 
         PlasmaCore.ToolTipArea {
+            id: searchBoxTip
             anchors.fill: parent
-            active: !root.searchSelected
+            active: !root.searchSelected && !searchBox.showPressed && !searchBox.suppressLatchedHover
             mainText: i18ndc("plasma_applet_org.kde.windowsmodern.search", "@info:tooltip", "Search")
             textFormat: Text.PlainText
         }
@@ -180,6 +191,8 @@ PlasmoidItem {
         anchors.fill: parent
         visible: !root.showBox
         iconName: searchBox.iconSource
+        hoverIconName: searchBox.hoverIconSource
+        hoverIconIsMask: searchBox.hoverIconIsMask
         selectedIconName: searchBox.hoverIconSource
         selectedIconIsMask: searchBox.hoverIconIsMask
         iconIsMask: searchBox.iconIsMask
@@ -188,11 +201,13 @@ PlasmoidItem {
         selected: root.searchSelected
         text: i18ndc("plasma_applet_org.kde.windowsmodern.search", "@action:button taskbar button", "Search")
         description: i18ndc("plasma_applet_org.kde.windowsmodern.search", "@info:tooltip", "Open Start and search")
-        onTriggered: root.openSearch()
+        onShowPressedChanged: if (showPressed) searchButtonTip.hideImmediately()
+        onTriggered: root.openSearch(searchButton.wasSelectedOnPress ? "close" : "open")
 
         PlasmaCore.ToolTipArea {
+            id: searchButtonTip
             anchors.fill: parent
-            active: !root.searchSelected && !searchButton.showPressed
+            active: !root.searchSelected && !searchButton.showPressed && !searchButton.suppressLatchedHover
             mainText: i18ndc("plasma_applet_org.kde.windowsmodern.search", "@info:tooltip", "Search")
             textFormat: Text.PlainText
         }

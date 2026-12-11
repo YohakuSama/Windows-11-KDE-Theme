@@ -29,10 +29,13 @@ MouseArea {
     property bool forceHovered: false
     property bool forcePressed: false
     property bool suppressLatchedHover: false
+    property bool closingPress: false
+    property bool wasSelectedOnPress: false
     signal triggered()
 
     onSelectedChanged: {
         if (!selected) {
+            closingPress = false;
             if (focus)
                 focus = false;
             if (containsMouse && !forceHovered)
@@ -43,7 +46,7 @@ MouseArea {
     }
 
     readonly property bool showPressed: forcePressed || containsPress
-    readonly property bool showHovered: forceHovered || (!suppressLatchedHover && containsMouse) || (activeFocus && !selected)
+    readonly property bool showHovered: forceHovered || (!closingPress && !suppressLatchedHover && containsMouse) || (activeFocus && !selected)
     property bool darkTheme: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.textColor)
                              === Kirigami.ColorUtils.Light
     readonly property real thickness: height
@@ -75,8 +78,20 @@ MouseArea {
     activeFocusOnTab: true
     onEntered: suppressLatchedHover = false
     onPositionChanged: suppressLatchedHover = false
-    onExited: suppressLatchedHover = false
-    onPressed: if (box.focus) box.focus = false
+    onExited: {
+        suppressLatchedHover = false;
+        closingPress = false;
+    }
+    onPressed: {
+        if (box.focus)
+            box.focus = false;
+        wasSelectedOnPress = box.selected;
+        closingPress = box.selected && box.styleMode === 1;
+    }
+    onCanceled: {
+        wasSelectedOnPress = false;
+        closingPress = false;
+    }
     onClicked: box.triggered()
 
     Keys.onPressed: event => {
@@ -85,7 +100,10 @@ MouseArea {
         case Qt.Key_Enter:
         case Qt.Key_Return:
         case Qt.Key_Select:
-            if (!event.isAutoRepeat) box.triggered();
+            if (!event.isAutoRepeat) {
+                box.wasSelectedOnPress = box.selected;
+                box.triggered();
+            }
             event.accepted = true;
             break;
         }
@@ -94,7 +112,10 @@ MouseArea {
     Accessible.role: Accessible.Button
     Accessible.name: text
     Accessible.description: description
-    Accessible.onPressAction: box.triggered()
+    Accessible.onPressAction: {
+        box.wasSelectedOnPress = box.selected;
+        box.triggered();
+    }
 
     Rectangle {
         id: pill
