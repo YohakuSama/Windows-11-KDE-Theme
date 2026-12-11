@@ -125,17 +125,25 @@ Item {
     // ShellSearchState == 2 (QuerySource=StartSearchBox) keeps the Start button checked/active
     // while leaving the Taskbar Search button unchecked; ShellSearchState == 1
     // (QuerySource=SearchButton / TaskBarSearchBox / StartContextMenu) activates Taskbar Search.
-    readonly property bool menuShown: (root.visible && (!root.searching || root.searchOrigin === "start"))
-        || (main.pendingTransitionOpen && (!main.pendingSearchMode || main.pendingSearchOrigin === "start"))
-    readonly property bool searchShown: (root.visible && root.searching)
-        || (main.pendingTransitionOpen && main.pendingSearchMode)
-    readonly property bool taskbarSearchActive: (root.visible && root.searching
-            && (root.searchOrigin === "taskbar" || root.searchOrigin === "context"))
-        || (main.pendingTransitionOpen && main.pendingSearchMode
+    // During a close/remap transition the pending destination owns the buttons;
+    // the outgoing surface must never also advertise itself as selected.
+    readonly property bool menuShown: main.pendingTransitionOpen
+        ? (!main.pendingSearchMode || main.pendingSearchOrigin === "start")
+        : (root.visible && (!root.searching || root.searchOrigin === "start"))
+    readonly property bool searchShown: main.pendingTransitionOpen
+        ? main.pendingSearchMode : (root.visible && root.searching)
+    readonly property bool taskbarSearchMapped: root.visible && root.searching
+        && (root.searchOrigin === "taskbar" || root.searchOrigin === "context")
+    readonly property bool taskbarSearchActive: main.pendingTransitionOpen
+        ? (main.pendingSearchMode
             && (main.pendingSearchOrigin === "taskbar" || main.pendingSearchOrigin === "context"))
-    readonly property string taskbarQuery: taskbarSearchActive ? startSearch.searchText : ""
-    readonly property int taskbarCursor: startSearch.cursorPosition
-    readonly property bool taskbarEditorFocused: taskbarSearchActive && startSearch.editorFocused
+        : main.taskbarSearchMapped
+    // Do not mirror the outgoing editor's query, cursor or focus into the
+    // incoming taskbar search box before its own popup has been mapped.
+    readonly property bool taskbarEditorMapped: main.taskbarSearchMapped && !main.pendingTransitionOpen
+    readonly property string taskbarQuery: taskbarEditorMapped ? startSearch.searchText : ""
+    readonly property int taskbarCursor: taskbarEditorMapped ? startSearch.cursorPosition : 0
+    readonly property bool taskbarEditorFocused: taskbarEditorMapped && startSearch.editorFocused
     readonly property var panelWindow: startButton ? startButton.Window.window : null
     readonly property rect panelGeometry: panelWindow
         ? Qt.rect(panelWindow.x, panelWindow.y, panelWindow.width, panelWindow.height) : Qt.rect(0, 0, 0, 0)
@@ -189,9 +197,10 @@ Item {
 
     function openFreshPopup(wantSearch, searchAnchor, taskbarBox, origin) {
         reopenTransitionTimer.stop();
-        pendingTransitionOpen = false;
-        if (!canMapPopup())
+        if (!canMapPopup()) {
+            pendingTransitionOpen = false;
             return;
+        }
         if (quickLinksDialog.visible)
             quickLinksDialog.visible = false;
         // Re-query the existing KDE catalog on a user-initiated Start open.
@@ -206,6 +215,7 @@ Item {
         root.applyDialogSlide();
         root.applyDialogBlur();
         root.visible = true;
+        pendingTransitionOpen = false;
         root.requestActivate();
         Qt.callLater(() => {
             if (root.visible)
@@ -237,11 +247,12 @@ Item {
         const anchor = pendingSearchAnchor;
         const box = pendingTaskbarBox;
         const origin = pendingSearchOrigin;
-        pendingTransitionOpen = false;
+        // Keep destination ownership until openFreshPopup has mapped the new
+        // surface. Otherwise the buttons flicker off between the two popups.
+        openFreshPopup(wantSearch, anchor, box, origin);
         pendingSearchAnchor = null;
         pendingTaskbarBox = false;
         pendingSearchOrigin = "none";
-        openFreshPopup(wantSearch, anchor, box, origin);
     }
 
     function switchToStartMenu() {
@@ -580,7 +591,8 @@ Item {
 
     // Start-origin Search (QuerySource=StartSearchBox, ShellSearchState == 2) and
     // Taskbar-origin Search (QuerySource=SearchButton / TaskBarSearchBox, ShellSearchState == 1)
-    // share the 774x750 Search surface while maintaining distinct 26H2 active-button ownership.
+    // share the search implementation, but switching entrypoints always closes
+    // the old popup before mapping a fresh search session for the destination.
     function openSearch(searchAnchor, taskbarBox, actionMode = "toggle") {
         const mode = actionMode || "toggle";
         const targetOrigin = searchAnchor ? "taskbar" : (mode === "context" ? "context" : "start");
@@ -653,25 +665,9 @@ Item {
             return;
         }
         if (root.searchOrigin !== targetOrigin) {
-            if (root.searchOrigin === "start" && targetOrigin === "taskbar") {
-                const horizontal = Plasmoid.location === PlasmaCore.Types.BottomEdge
-                    || Plasmoid.location === PlasmaCore.Types.TopEdge;
-                const currentAnchor = main.useAltPopupAnchor ? popupAnchorAlt : popupAnchor;
-                const nextSpan = horizontal
-                    ? main.computeHorizontalSpan(true, searchAnchor, !!taskbarBox)
-                    : { x: currentAnchor.x, width: currentAnchor.width };
-                if (horizontal && Math.abs(nextSpan.x - currentAnchor.x) > 1) {
-                    transitionPopup(true, searchAnchor, taskbarBox, "taskbar");
-                } else {
-                    root.reset(true, searchAnchor, taskbarBox, "taskbar");
-                    main.updatePopupAnchor();
-                    root.applyDialogBlur();
-                    root.triggerPageRefresh();
-                    root.requestActivate();
-                    Qt.callLater(startSearch.focusSearch);
-                }
-                return;
-            }
+            // Ownership, not anchor displacement, defines a new search
+            // session. Even coincident Start/Search anchors must not reuse the
+            // currently mapped surface or the outgoing query and focus.
             transitionPopup(true, searchAnchor, taskbarBox, targetOrigin);
             return;
         }

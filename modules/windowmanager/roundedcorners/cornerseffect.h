@@ -176,6 +176,7 @@ private:
     bool shouldManageWindow(const KWin::EffectWindow *w) const;
     bool shouldManageFramelessPopup(const KWin::EffectWindow *w) const;
     bool shouldApplyAcrylicPass(const KWin::EffectWindow *w) const;
+    bool usesUnifiedFlyoutAcrylic(const KWin::EffectWindow *w) const;
     void applyPopupForceBlurRole(KWin::EffectWindow *w) const;
 
     QVector4D computeTargetRadiiDip(const KWin::EffectWindow *w) const;
