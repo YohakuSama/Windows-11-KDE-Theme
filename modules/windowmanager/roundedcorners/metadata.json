@@ -16,7 +16,7 @@
         "Name": "Windows 11 Rounded Corners & Materials",
         "Name[zh_CN]": "Windows 11 窗口圆角与材质",
         "Name[zh_TW]": "Windows 11 視窗圓角與材質",
-        "Version": "1.2.6",
+        "Version": "2.0.0",
         "Website": "https://github.com/YohakuSama/Windows-11-KDE-Theme"
     },
     "org.kde.kwin.effect": {

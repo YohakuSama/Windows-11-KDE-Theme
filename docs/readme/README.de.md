@@ -50,9 +50,9 @@ Installiere das einheitliche Paket `windows-11-kde-theme` (enthält helles und d
 
 - **NixOS:** [Nix Profile / Flake / Installationsskript](REFERENCE.md#nixos)
 - **Arch Linux:** [Natives Paket erstellen](REFERENCE.md#arch-linux-aur--makepkg)
-- **Fedora:** `sudo dnf install ./windows-11-kde-theme-*.fc*.rpm`
-- **openSUSE:** `sudo zypper install ./windows-11-kde-theme-*.suse.*.rpm`
-- **Debian / Ubuntu / KDE neon:** `sudo apt install ./windows-11-kde-theme_*.deb`
+- **Fedora:** [RPM / DNF](REFERENCE.md#fedora-dnf--rpm)
+- **openSUSE:** [RPM / Zypper](REFERENCE.md#opensuse-tumbleweed-zypper--rpm)
+- **Debian / Ubuntu / KDE neon:** [DEB / APT](REFERENCE.md#debian-ubuntu--kde-neon-apt--deb)
 
 Aktiviere, wechsle oder stelle deine ursprüngliche KDE-Konfiguration anschließend als normaler Benutzer (niemals als `root`) wieder her:
 
@@ -67,7 +67,7 @@ Wechsle zwischen den Modi in den Systemeinstellungen → Farben → Windows 11 L
 ### Universelles Installationsskript (weitere kompatible Distributionen)
 
 ```bash
-git clone https://github.com/YohakuSama/Windows-11-KDE-Theme.git
+git clone --branch v2.0.0 --depth 1 https://github.com/YohakuSama/Windows-11-KDE-Theme.git
 cd Windows-11-KDE-Theme
 bash install.sh all                   # Deinstallation: bash uninstall.sh all
 ```

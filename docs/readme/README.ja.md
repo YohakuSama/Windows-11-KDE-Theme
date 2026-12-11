@@ -50,9 +50,9 @@ NixOS · Arch Linux · Fedora (44+) · openSUSE Tumbleweed · Debian (`forky`/`s
 
 - **NixOS:** [Nix Profile / Flake / インストーラー](REFERENCE.md#nixos)
 - **Arch Linux:** [ネイティブパッケージのビルド](REFERENCE.md#arch-linux-aur--makepkg)
-- **Fedora:** `sudo dnf install ./windows-11-kde-theme-*.fc*.rpm`
-- **openSUSE:** `sudo zypper install ./windows-11-kde-theme-*.suse.*.rpm`
-- **Debian / Ubuntu / KDE neon:** `sudo apt install ./windows-11-kde-theme_*.deb`
+- **Fedora:** [RPM / DNF](REFERENCE.md#fedora-dnf--rpm)
+- **openSUSE:** [RPM / Zypper](REFERENCE.md#opensuse-tumbleweed-zypper--rpm)
+- **Debian / Ubuntu / KDE neon:** [DEB / APT](REFERENCE.md#debian-ubuntu--kde-neon-apt--deb)
 
 その後、通常のデスクトップユーザーとして（`sudo` を使わずに）有効化・モード切替・更新・復元を実行します。
 
@@ -67,7 +67,7 @@ windows-11-kde-theme restore          # 元の KDE デスクトップ設定を�
 ### 汎用インストーラー（その他の互換ディストリビューション）
 
 ```bash
-git clone https://github.com/YohakuSama/Windows-11-KDE-Theme.git
+git clone --branch v2.0.0 --depth 1 https://github.com/YohakuSama/Windows-11-KDE-Theme.git
 cd Windows-11-KDE-Theme
 bash install.sh all                   # アンインストール: bash uninstall.sh all
 ```

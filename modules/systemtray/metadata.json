@@ -16,7 +16,7 @@
         "Icon": "preferences-system-windows",
         "License": "GPL-2.0-or-later",
         "Name": "System Tray (Windows 11)",
-        "Version": "1.2.6",
+        "Version": "2.0.0",
         "Website": "https://github.com/YohakuSama/Windows-11-KDE-Theme",
         "Name[zh_CN]": "系统托盘（Windows 11）",
         "Description[zh_CN]": "Windows 11 26H2 快捷设置与应用状态图标",

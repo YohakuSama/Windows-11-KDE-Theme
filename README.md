@@ -20,98 +20,134 @@
   <a href="https://t.me/PretendWin11">Telegram</a>
 </p>
 
-![Windows 11-inspired KDE Plasma desktop in dark mode](docs/screenshots/desktop.png)
+![Windows 11-inspired KDE Plasma desktop](docs/screenshots/desktop.png)
 
-Windows 11 Theme for KDE Plasma brings together shell components, visual materials and desktop integration in one installable theme. It uses native KDE and KWin services.
+A complete desktop experience for Plasma, from the Start menu and taskbar to window materials and system controls. Built on KDE and KWin rather than a separate desktop shell.
 
-## Features
+## Highlights
 
-- **Desktop shell:** Start, Search, taskbar, system tray, Quick Settings, Notification Center and calendar.
-- **Window management:** Task View, Alt+Tab, Snap Layouts, lock screen and desktop context menus.
-- **Appearance:** Mica- and Acrylic-inspired materials, rounded corners, shadows, dynamic accent colors, and coordinated light/dark themes.
-- **Native integration:** KDE application launching, notifications, settings and device management; application-specific artwork is preserved where appropriate.
-- **Installation and recovery:** Native packages and Nix integration, configuration backups, in-place upgrades and desktop restoration.
+- **A familiar desktop:** Start, Search, taskbar, Quick Settings, Notification Center, calendar and clipboard.
+- **Integrated window management:** Task View, Alt+Tab, Snap Layouts, lock screen and desktop context menus.
+- **Coordinated appearance:** Mica- and Acrylic-inspired materials, rounded corners, shadows, dynamic accent colors and light/dark modes.
+- **Real desktop services:** Native KDE application launching, notifications, networking, audio and removable-device management.
+- **One installation lifecycle:** Native packages, Nix integration, configuration backups, in-place upgrades and desktop recovery.
 - **Localization:** 11 interface languages.
+
+### What's new in 2.0.0
+
+Version 2.0.0 completes the packaging transition introduced in 1.2.6. It retains the existing desktop features and fixes the release pipeline, including source generation, distribution dependencies and integrity verification. The release preparation baseline passed the repository health check and all seven native-package build targets.
+
+[Read the changelog](CHANGELOG.md) · [Release downloads](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest) · [Build validation](https://github.com/YohakuSama/Windows-11-KDE-Theme/actions/runs/48790357036)
 
 ## Installation
 
 ### Requirements
 
-KDE Plasma 6.8 on **Wayland** is the target desktop. Native plugins require a compatible Plasma, KWin and Qt build; the packaging targets KWin 6.6–6.8. X11 is not the supported target.
+- KDE Plasma 6.8 on Wayland.
+- A matching Plasma, KWin and Qt stack. Native KWin compatibility paths cover 6.6–6.8.
+- A package built for your distribution, desktop stack and architecture. X11 is not the target session.
 
-| Distribution | Package / installation path |
+### 1. Install the theme
+
+Choose the installation method for your system. For native packages, download the matching file from the [latest release](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest). Compare its SHA-256 hash with the published `SHA256SUMS` file.
+
+| Distribution | Installation |
 | --- | --- |
+| Fedora 44 / 45 | [RPM · DNF](docs/readme/REFERENCE.md#fedora-dnf--rpm) |
+| Arch Linux | [Package · makepkg](docs/readme/REFERENCE.md#arch-linux-aur--makepkg) |
+| openSUSE Tumbleweed | [RPM · Zypper](docs/readme/REFERENCE.md#opensuse-tumbleweed-zypper--rpm) |
+| Debian (forky / sid), Ubuntu (rolling), KDE neon | [DEB · APT](docs/readme/REFERENCE.md#debian-ubuntu--kde-neon-apt--deb) |
 | NixOS | [Nix profile or declarative flake](docs/readme/REFERENCE.md#nixos) |
-| Arch Linux | [PKGBUILD and makepkg](docs/readme/REFERENCE.md#arch-linux-aur--makepkg) |
-| Fedora 44 / 45 | [RPM](docs/readme/REFERENCE.md#fedora-dnf--rpm) |
-| openSUSE Tumbleweed | [RPM](docs/readme/REFERENCE.md#opensuse-tumbleweed-zypper--rpm) |
-| Debian (forky / sid), Ubuntu (26.10+), KDE neon | [DEB](docs/readme/REFERENCE.md#debian-ubuntu--kde-neon-apt--deb) |
-| Other compatible distributions | [Generic installer](#install-from-source) |
+| Other compatible distributions | [Install from source](#install-from-source) |
 
-These are packaging targets. Desktop validation depends on the distribution, GPU and display configuration.
+The native package is named `windows-11-kde-theme` and includes both light and dark modes. Prebuilt binaries are available only when attached to the release; use the linked build instructions if the matching asset is absent. NixOS uses its separate Nix build path.
 
-### Install a native package (recommended)
+### 2. Activate the theme
 
-Download the package matching your distribution and architecture from [Releases](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest), when available, or build it using the [installation guide](docs/readme/REFERENCE.md). The unified package is called `windows-11-kde-theme` and includes both light and dark modes.
-
-After installation, run as your normal desktop user, without `sudo`:
+After installing the native package, run as your normal desktop user, not root:
 
 ```bash
 windows-11-kde-theme apply --dark
-# Or use --light. Add --no-layout-reset to keep existing panels.
 ```
 
-Log out and back in to load native Plasma and KWin plugins.
+Use `--light` for light mode or add `--no-layout-reset` to keep your existing panels. First activation backs up your original desktop configuration. Log out and back in to load the native Plasma and KWin plugins.
 
-### Install from source
+### 3. Upgrade or restore
 
-For compatible systems without a suitable native package:
-
-```bash
-git clone https://github.com/YohakuSama/Windows-11-KDE-Theme.git
-cd Windows-11-KDE-Theme
-bash install.sh all --dark
-```
-
-Use `--light` for light mode. The installer may need distribution-specific build dependencies and elevated privileges for system components; launch it from your desktop user account.
-
-### Upgrade, switch appearance and restore
-
-For native packages, upgrade the system package first, then use the user-space CLI:
+After updating the system package, refresh the user-space configuration:
 
 ```bash
 windows-11-kde-theme upgrade
+```
+
+To restore your original desktop before uninstalling the system package:
+
+```bash
+windows-11-kde-theme restore
+```
+
+Log out and back in after updating or restoring native desktop plugins. See the [installation and recovery guide](docs/readme/REFERENCE.md) for package removal and post-uninstall recovery.
+
+### Appearance controls
+
+Run these commands as your desktop user:
+
+```bash
 windows-11-kde-theme mode light
 windows-11-kde-theme mode dark
 windows-11-kde-theme transparency off
 windows-11-kde-theme transparency on
 ```
 
-To return to your original KDE configuration, run `windows-11-kde-theme restore` **before** removing the native package. For the generic installer, use `bash uninstall.sh all` and the restore options described in the [installation guide](docs/readme/REFERENCE.md).
+Declarative NixOS users manage the corresponding options in their configuration.
+
+### Install from source
+
+For compatible systems without a native package, use the stable release tag:
+
+```bash
+git clone --branch v2.0.0 --depth 1 https://github.com/YohakuSama/Windows-11-KDE-Theme.git
+cd Windows-11-KDE-Theme
+bash install.sh all --dark
+```
+
+Use `--light` to activate light mode. The installer may need elevated privileges for system components and distribution-specific dependencies. Start it from your normal desktop account. To uninstall, use `bash uninstall.sh all`.
 
 ## Showcase
 
 | Light | Dark |
 | :---: | :---: |
-| ![Desktop · Light](docs/screenshots/desktop-light.png) | ![Desktop · Dark](docs/screenshots/desktop.png) |
 | ![Start · Light](docs/screenshots/start-menu-light.png) | ![Start · Dark](docs/screenshots/start-menu.png) |
 | ![Search · Light](docs/screenshots/search-light.png) | ![Search · Dark](docs/screenshots/search.png) |
 | ![Quick Settings · Light](docs/screenshots/quick-settings-light.png) | ![Quick Settings · Dark](docs/screenshots/quick-settings.png) |
 | ![Notifications and calendar · Light](docs/screenshots/notifications-calendar-light.png) | ![Notifications and calendar · Dark](docs/screenshots/notifications-calendar.png) |
 
-Screenshots illustrate the theme; exact appearance depends on Plasma, display scale and compositor support.
+[Light desktop preview](docs/screenshots/desktop-light.png) · [Dark desktop preview](docs/screenshots/desktop.png)
 
-## Documentation and releases
+Screenshots illustrate the design. Appearance depends on the Plasma version, compositor, display scale and transparency settings.
 
-- [Installation, upgrades, recovery and keyboard shortcuts](docs/readme/REFERENCE.md)
-- [Changelog](CHANGELOG.md) and [release downloads](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases)
-- [Developer documentation](docs/README.md) and [packaging architecture](packaging/README.md)
+## Compatibility and validation
 
-## Feedback and contributions
+The release preparation baseline passed the repository health check and native builds for Fedora 44/45, Arch Linux, openSUSE Tumbleweed, Debian, Ubuntu and KDE neon. See [CI run 48790357036](https://github.com/YohakuSama/Windows-11-KDE-Theme/actions/runs/48790357036). These results establish build compatibility for the checked configurations; they do not establish runtime behavior on every desktop or GPU. The release tag runs its own build and asset publication workflow.
 
-Report reproducible problems through [GitHub Issues](https://github.com/YohakuSama/Windows-11-KDE-Theme/issues). Include the theme version or commit, distribution, Plasma/KWin version, display resolution and scale, steps to reproduce, and a screenshot or relevant log when available. Remove personal information from logs.
+The project uses KDE's native services and aims for Windows 11 26H2 visual and interaction fidelity within the limits of Plasma and KWin. The final inline Acrylic menu treatment is an approximation and still requires desktop validation, particularly in light/dark modes and at fractional scale.
 
-Before contributing, review the [development guidelines](AGENTS.md) and [quality ledger](docs/PROJECT_QUALITY_LEDGER.md).
+## Documentation
+
+| Resource | Contents |
+| --- | --- |
+| [Installation and recovery](docs/readme/REFERENCE.md) | Distribution-specific setup, upgrades, removal and shortcuts |
+| [Changelog](CHANGELOG.md) | Release highlights, changes and fixes |
+| [Releases](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases) | Versioned downloads and checksums |
+| [Developer documentation](docs/README.md) | Architecture and development guidance |
+| [Packaging](packaging/README.md) | Build and installation architecture |
+| [Quality ledger](docs/PROJECT_QUALITY_LEDGER.md) | Source status, compatibility and desktop acceptance |
+
+## Contributing
+
+Use [GitHub Issues](https://github.com/YohakuSama/Windows-11-KDE-Theme/issues) for reproducible bugs and feature proposals. Include your theme version or commit, distribution, Plasma/KWin versions, display resolution and scale, reproduction steps, and a relevant screenshot or log. Remove personal information from logs.
+
+Review [AGENTS.md](AGENTS.md) and the [quality ledger](docs/PROJECT_QUALITY_LEDGER.md) before submitting changes. Community discussion is available on [Telegram](https://t.me/PretendWin11).
 
 ## License and attribution
 

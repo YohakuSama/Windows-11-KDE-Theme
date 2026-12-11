@@ -50,9 +50,9 @@ Installez le paquet unifié `windows-11-kde-theme` (modes clair et sombre inclus
 
 - **NixOS :** [Nix Profile / Flake / installateur](REFERENCE.md#nixos)
 - **Arch Linux :** [Construction du paquet natif](REFERENCE.md#arch-linux-aur--makepkg)
-- **Fedora :** `sudo dnf install ./windows-11-kde-theme-*.fc*.rpm`
-- **openSUSE :** `sudo zypper install ./windows-11-kde-theme-*.suse.*.rpm`
-- **Debian / Ubuntu / KDE neon :** `sudo apt install ./windows-11-kde-theme_*.deb`
+- **Fedora :** [RPM / DNF](REFERENCE.md#fedora-dnf--rpm)
+- **openSUSE :** [RPM / Zypper](REFERENCE.md#opensuse-tumbleweed-zypper--rpm)
+- **Debian / Ubuntu / KDE neon :** [DEB / APT](REFERENCE.md#debian-ubuntu--kde-neon-apt--deb)
 
 Activez ensuite le thème, changez de mode ou restaurez votre bureau KDE d’origine en tant qu’utilisateur standard (sans `sudo`) :
 
@@ -67,7 +67,7 @@ Changez de mode dans la Configuration du système → Couleurs → Windows 11 Li
 ### Installateur générique (autres distributions compatibles)
 
 ```bash
-git clone https://github.com/YohakuSama/Windows-11-KDE-Theme.git
+git clone --branch v2.0.0 --depth 1 https://github.com/YohakuSama/Windows-11-KDE-Theme.git
 cd Windows-11-KDE-Theme
 bash install.sh all                   # désinstallation : bash uninstall.sh all
 ```

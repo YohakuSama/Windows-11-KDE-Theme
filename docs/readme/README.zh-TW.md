@@ -50,9 +50,9 @@ NixOS · Arch Linux · Fedora (44+) · openSUSE Tumbleweed · Debian (`forky`/`s
 
 - **NixOS：** [Nix Profile / Flake / 安裝指令碼](REFERENCE.md#nixos)
 - **Arch Linux：** [原生套件建置](REFERENCE.md#arch-linux-aur--makepkg)
-- **Fedora：** `sudo dnf install ./windows-11-kde-theme-*.fc*.rpm`
-- **openSUSE：** `sudo zypper install ./windows-11-kde-theme-*.suse.*.rpm`
-- **Debian / Ubuntu / KDE neon：** `sudo apt install ./windows-11-kde-theme_*.deb`
+- **Fedora：** [RPM / DNF](REFERENCE.md#fedora-dnf--rpm)
+- **openSUSE：** [RPM / Zypper](REFERENCE.md#opensuse-tumbleweed-zypper--rpm)
+- **Debian / Ubuntu / KDE neon：** [DEB / APT](REFERENCE.md#debian-ubuntu--kde-neon-apt--deb)
 
 接著以**一般桌面使用者**身分（切勿使用 `sudo`）啟用、切換深淺色、升級同步或還原原始桌面設定：
 
@@ -67,7 +67,7 @@ windows-11-kde-theme restore          # 還原原始 KDE 桌面設定
 ### 通用安裝腳本（其他相容發行版）
 
 ```bash
-git clone https://github.com/YohakuSama/Windows-11-KDE-Theme.git
+git clone --branch v2.0.0 --depth 1 https://github.com/YohakuSama/Windows-11-KDE-Theme.git
 cd Windows-11-KDE-Theme
 bash install.sh all                   # 解除安裝：bash uninstall.sh all
 ```

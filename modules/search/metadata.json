@@ -17,7 +17,7 @@
         "Id": "org.kde.windowsmodern.search",
         "License": "GPL-3.0-or-later",
         "Name": "Search (Windows 11)",
-        "Version": "1.2.6",
+        "Version": "2.0.0",
         "Website": "https://github.com/YohakuSama/Windows-11-KDE-Theme",
         "Name[zh_CN]": "搜索（Windows 11）",
         "Description[zh_CN]": "Windows 11 26H2 任务栏搜索框及搜索按钮",

@@ -16,7 +16,7 @@
         "Name": "Windows 11: Win+Up / Win+Down",
         "Name[zh_CN]": "Windows 11：Win+Up / Win+Down 贴靠快捷键",
         "Name[zh_TW]": "Windows 11：Win+Up / Win+Down 貼齊快速鍵",
-        "Version": "1.2.6",
+        "Version": "2.0.0",
         "Website": "https://github.com/YohakuSama/Windows-11-KDE-Theme"
     },
     "X-Plasma-API": "javascript",

@@ -31,7 +31,7 @@
         "Name[ru]": "Windows 11 Тёмная",
         "Name[zh_CN]": "Windows 11 深色",
         "Name[zh_TW]": "Windows 11 深色",
-        "Version": "1.2.6",
+        "Version": "2.0.0",
         "Website": "https://github.com/YohakuSama/Windows-11-KDE-Theme"
     },
     "X-Plasma-API": "5.0"

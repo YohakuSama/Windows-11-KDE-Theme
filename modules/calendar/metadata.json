@@ -17,7 +17,7 @@
         "Id": "org.kde.windowsmodern.digitalclock",
         "License": "GPL-2.0-or-later",
         "Name": "Digital Clock (Windows 11)",
-        "Version": "1.2.6",
+        "Version": "2.0.0",
         "Website": "https://github.com/YohakuSama/Windows-11-KDE-Theme",
         "Name[zh_CN]": "数字时钟（Windows 11）",
         "Description[zh_CN]": "Windows 11 26H2 时钟、日历和通知中心",

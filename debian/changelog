@@ -1,3 +1,11 @@
+windows-11-kde-theme (2.0.0-1) unstable; urgency=medium
+
+  * Align component and package versions with the 2.0.0 release.
+  * Complete the multi-distribution release pipeline, correct native source
+    generation and dependency handling, and verify release asset integrity.
+
+ -- Yohaku <yohaku@users.noreply.github.com>  Fri, 11 Dec 2026 22:25:00 +0800
+
 windows-11-kde-theme (1.2.6-1) unstable; urgency=medium
 
   * Refine Start/Search, shell menus, notification lifecycle and popup

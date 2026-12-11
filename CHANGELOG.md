@@ -2,7 +2,45 @@
 
 User-facing changes are grouped by release. Download availability and publication status are listed on [GitHub Releases](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases). Earlier entries summarize the available release notes; this is not an exhaustive history of every commit.
 
-## 1.2.6 — 2026-12-11
+## 2.0.0 - 2026-12-11
+
+Version 2.0.0 completes the unified packaging transition begun in 1.2.6. The focus is a reproducible release pipeline and consistent installation across distributions. The existing Windows 11-inspired desktop, native KDE integration and theme configuration lifecycle are retained.
+
+### Highlights
+
+- A single version across the global theme, Plasma applets, KWin plugins and native packages.
+- Seven native-package build targets passed on the release preparation baseline: Fedora 44, Fedora 45, Arch Linux, openSUSE Tumbleweed, Debian, Ubuntu and KDE neon.
+- Distribution-specific DEB assets and an integrity-checked release asset collection.
+
+### Changes
+
+- Align global theme, applet, decoration, Plasma style and KWin component metadata with the 2.0.0 release.
+- Distinguish Debian, Ubuntu and KDE neon DEB filenames so packages built against different desktop stacks cannot overwrite one another during publication.
+- Verify the per-build package checksums, reject duplicate release filenames, and generate a single SHA-256 manifest for the final release assets.
+- Update installation documentation, versioned examples and upgrade/recovery guidance.
+
+### Bug fixes
+
+- Generate native source-map outputs before the repository health check; keep the subsequent consistency checks enabled.
+- Fix Fedora, Arch and openSUSE package version discovery by calling the shared version command.
+- Correct the openSUSE libcanberra dependency name.
+- Initialize and populate the Arch signing keyring before package installation.
+- Fix release asset collisions across DEB targets.
+
+### Upgrade and compatibility
+
+- Existing 1.2.6 users can upgrade the system package and run `windows-11-kde-theme upgrade` as their desktop user. Log out and back in to load the updated native plugins.
+- Users upgrading from 1.2.5 or earlier also receive the shell, notification, lock-screen, menu, appearance and installer improvements documented in the [1.2.6 release notes](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/tag/v1.2.6).
+- Choose a package matching the installed Plasma, KWin and Qt stack, distribution and architecture. For NixOS, rebuild against the installed nixpkgs revision.
+- Restore the original desktop configuration with `windows-11-kde-theme restore` before removing the theme package.
+
+### Validation
+
+- [CI run 48790357036](https://github.com/YohakuSama/Windows-11-KDE-Theme/actions/runs/48790357036) passed the repository health check and all seven native-package build jobs on testing commit [1242e826](https://github.com/YohakuSama/Windows-11-KDE-Theme/commit/1242e8267d94dee6f91c5e47b80fbf0d14e57d67). The 2.0.0 tag is built separately; see its Release assets and Actions results.
+- No new desktop rendering or interaction code was introduced for the 2.0.0 version promotion. Existing runtime verification limits, including the inline Acrylic menu behavior in light/dark modes and at fractional scale, remain documented in the [quality ledger](https://github.com/YohakuSama/Windows-11-KDE-Theme/blob/main/docs/PROJECT_QUALITY_LEDGER.md).
+- [Installation guide](https://github.com/YohakuSama/Windows-11-KDE-Theme/blob/main/docs/readme/REFERENCE.md) · [Full comparison](https://github.com/YohakuSama/Windows-11-KDE-Theme/compare/v1.2.6...v2.0.0)
+
+## [1.2.6](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/tag/v1.2.6) — 2026-12-11
 
 This release focuses on shell reliability, consistent Windows 11-inspired materials, native application integration and a unified packaging workflow.
 

@@ -14,7 +14,7 @@
         "Id": "org.kde.windowsmodern.startmenu",
         "License": "GPL-3.0-or-later",
         "Name": "Start Menu (Windows 11)",
-        "Version": "1.2.6",
+        "Version": "2.0.0",
         "Website": "https://github.com/YohakuSama/Windows-11-KDE-Theme",
         "Name[zh_CN]": "开始菜单（Windows 11）",
         "Description[zh_CN]": "适用于 KDE Plasma 6 的 Windows 11 26H2 开始菜单与搜索面板",

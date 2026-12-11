@@ -50,9 +50,9 @@ NixOS · Arch Linux · Fedora (44+) · openSUSE Tumbleweed · Debian (`forky`/`s
 
 - **NixOS:** [Nix Profile / Flake / установщик](REFERENCE.md#nixos)
 - **Arch Linux:** [Сборка нативного пакета](REFERENCE.md#arch-linux-aur--makepkg)
-- **Fedora:** `sudo dnf install ./windows-11-kde-theme-*.fc*.rpm`
-- **openSUSE:** `sudo zypper install ./windows-11-kde-theme-*.suse.*.rpm`
-- **Debian / Ubuntu / KDE neon:** `sudo apt install ./windows-11-kde-theme_*.deb`
+- **Fedora:** [RPM / DNF](REFERENCE.md#fedora-dnf--rpm)
+- **openSUSE:** [RPM / Zypper](REFERENCE.md#opensuse-tumbleweed-zypper--rpm)
+- **Debian / Ubuntu / KDE neon:** [DEB / APT](REFERENCE.md#debian-ubuntu--kde-neon-apt--deb)
 
 Затем активируйте тему, переключайте режим или восстанавливайте исходные настройки KDE от имени обычного пользователя (без `sudo`):
 
@@ -67,7 +67,7 @@ windows-11-kde-theme restore          # восстановление исход�
 ### Универсальный установщик (другие совместимые дистрибутивы)
 
 ```bash
-git clone https://github.com/YohakuSama/Windows-11-KDE-Theme.git
+git clone --branch v2.0.0 --depth 1 https://github.com/YohakuSama/Windows-11-KDE-Theme.git
 cd Windows-11-KDE-Theme
 bash install.sh all                   # удаление: bash uninstall.sh all
 ```

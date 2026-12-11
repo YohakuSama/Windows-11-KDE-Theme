@@ -2,7 +2,7 @@
 %global __requires_exclude ^qt6qmlimport\\(org\\.kde\\.plasma\\.(login|networkmanagement|private\\.(battery|volume)).*\\)$
 
 Name:           windows-11-kde-theme
-Version:        1.2.6
+Version:        2.0.0
 Release:        1%{?dist}%{?suse_version:%{!?dist:.suse}}
 Summary:        Complete Windows 11 26H2 global theme and shell suite for KDE Plasma 6
 License:        GPL-3.0-or-later AND GPL-2.0-or-later AND MIT AND OFL-1.1 AND LicenseRef-Microsoft-Windows-EULA
@@ -210,6 +210,10 @@ fi
 %{_datadir}/doc/%{name}
 
 %changelog
+* Fri Dec 11 2026 Yohaku <https://github.com/YohakuSama> - 2.0.0-1
+- Complete the multi-distribution release pipeline and align component versions.
+- Fix native source generation, version discovery, dependencies and release asset checksums.
+
 * Fri Dec 11 2026 Yohaku <https://github.com/YohakuSama> - 1.2.6-1
 - Refine Start/Search, shell context menus, notification lifecycle and popup Acrylic handling
 - Improve lock-screen and native plugin packaging, desktop recovery and menu resource reuse

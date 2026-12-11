@@ -10,7 +10,7 @@
   - **Fedora** (`44`, `45`): Native RPM (`distro/rpm/windows-11-kde-theme.spec`)
   - **openSUSE** (`Tumbleweed`): Native RPM (`distro/rpm/windows-11-kde-theme.spec`)
   - **Debian** (`forky` / `sid`, Plasma >= 6.6): Native DEB (`debian/`)
-  - **Ubuntu** (`26.10+`, Plasma >= 6.6): Native DEB (`debian/`)
+  - **Ubuntu** (rolling, matching Plasma/KWin/Qt stack): Native DEB (`debian/`)
   - **KDE neon** (`User Edition`, Plasma 6.8): Native DEB (`debian/`)
   - **Other compatible distributions**: Generic installer (`./install.sh` / `./uninstall.sh`)
 
@@ -28,7 +28,7 @@ Run `windows-11-kde-theme transparency off` to use solid theme-managed backgroun
 
 ## 1. Native Package Installation, Upgrade & Removal
 
-The versioned examples below use 1.2.6. Substitute the actual installed/released version and select only the appropriate package file; prebuilt assets are usable only once published. Log out and back in after activating or updating native desktop plugins.
+The versioned examples below use 2.0.0. Select the file that matches your distribution and architecture from the release assets. Prebuilt assets are usable only once published; verify the corresponding digest in SHA256SUMS. Never install multiple distribution variants using a wildcard. Log out and back in after activating or updating native desktop plugins.
 
 ### NixOS
 
@@ -40,7 +40,7 @@ Use the current NixOS nixpkgs revision so that the native Plasma, KWin and Qt pl
 revision="$(nixos-version --json | sed -n 's/.*"nixpkgsRevision"[[:space:]]*:[[:space:]]*"\([0-9a-f]\{40\}\)".*/\1/p')"
 test -n "$revision" &&
   nix profile install --override-input nixpkgs "github:NixOS/nixpkgs/$revision" \
-    'github:YohakuSama/Windows-11-KDE-Theme#windows-11-kde-theme' &&
+    'github:YohakuSama/Windows-11-KDE-Theme/v2.0.0#windows-11-kde-theme' &&
   windows-11-kde-theme apply
 ```
 
@@ -84,7 +84,7 @@ bash uninstall.sh all
 ```bash
 # Build and install native package via standard makepkg workflow
 python3 packaging/build-source-tarball.py --sync-distro
-python3 packaging/build-source-tarball.py --output distro/arch/windows-11-kde-theme-1.2.6.tar
+python3 packaging/build-source-tarball.py --output distro/arch/windows-11-kde-theme-2.0.0.tar
 (cd distro/arch && makepkg -si)
 
 # Upgrade: rebuild new version with makepkg -si (or AUR helper), then refresh user overlays
@@ -99,17 +99,17 @@ sudo pacman -Rns windows-11-kde-theme
 
 ```bash
 # Install prebuilt release RPM (or build locally via rpmbuild)
-sudo dnf install ./windows-11-kde-theme-1.2.6-1.fc45.x86_64.rpm
+sudo dnf install ./windows-11-kde-theme-2.0.0-1.fc45.x86_64.rpm
 
 # Build locally from repository checkout
 sudo dnf install rpm-build dnf5-plugins python3
 sudo dnf builddep distro/rpm/windows-11-kde-theme.spec
 mkdir -p ~/rpmbuild/SOURCES
-python3 packaging/build-source-tarball.py --output ~/rpmbuild/SOURCES/windows-11-kde-theme-1.2.6.tar
+python3 packaging/build-source-tarball.py --output ~/rpmbuild/SOURCES/windows-11-kde-theme-2.0.0.tar
 rpmbuild -bb distro/rpm/windows-11-kde-theme.spec
 
 # Upgrade package
-sudo dnf upgrade ./windows-11-kde-theme-*.fc45.x86_64.rpm
+sudo dnf upgrade ./windows-11-kde-theme-2.0.0-1.fc45.x86_64.rpm
 windows-11-kde-theme upgrade
 
 # Restore user desktop & remove package
@@ -121,10 +121,10 @@ sudo dnf remove windows-11-kde-theme
 
 ```bash
 # Install release or locally built RPM
-sudo zypper install ./windows-11-kde-theme-1.2.6-1.suse.x86_64.rpm
+sudo zypper install ./windows-11-kde-theme-2.0.0-1.suse.x86_64.rpm
 
 # Upgrade package
-sudo zypper install ./windows-11-kde-theme-*.suse*.rpm
+sudo zypper install ./windows-11-kde-theme-2.0.0-1.suse.x86_64.rpm
 windows-11-kde-theme upgrade
 
 # Restore user desktop & remove package
@@ -135,16 +135,17 @@ sudo zypper remove windows-11-kde-theme
 ### Debian, Ubuntu & KDE neon (`apt` / DEB)
 
 ```bash
-# Install release DEB matching your distribution (debian / ubuntu / neon)
-sudo apt install ./windows-11-kde-theme_*_amd64.deb
+# Install only the release DEB matching your distribution (Debian example).
+# For Ubuntu or KDE neon select the +ubuntu or +neon asset instead.
+sudo apt install ./windows-11-kde-theme_2.0.0-1+debian_amd64.deb
 
 # Or build native DEB locally from repository checkout
 sudo apt build-dep .
 dpkg-buildpackage -us -uc -b
-sudo apt install ../windows-11-kde-theme_1.2.6-1_amd64.deb
+sudo apt install ../windows-11-kde-theme_2.0.0-1_amd64.deb
 
 # Upgrade package
-sudo apt install ./windows-11-kde-theme_*_amd64.deb
+sudo apt install ./windows-11-kde-theme_2.0.0-1+debian_amd64.deb
 windows-11-kde-theme upgrade
 
 # Restore user desktop & purge package
