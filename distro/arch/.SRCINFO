@@ -1,6 +1,6 @@
 pkgbase = windows-11-kde-theme
 	pkgdesc = Complete Windows 11 26H2 global theme, Plasma 6 applets, KWin compositor effects, and native assets
-	pkgver = 1.2.6
+	pkgver = 2.0.0
 	pkgrel = 1
 	url = https://github.com/YohakuSama/Windows-11-KDE-Theme
 	install = windows-11-kde-theme.install
@@ -67,7 +67,7 @@ pkgbase = windows-11-kde-theme
 	optdepends = spectacle: Win+Shift+S Snipping Tool screenshot integration
 	provides = windows-11-kde-theme
 	conflicts = windows-modern-kde-theme
-	source = windows-11-kde-theme-1.2.6.tar::https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/download/v1.2.6/windows-11-kde-theme-1.2.6.tar
-	sha256sums = 390d1a666f2ff8b6c9fe67335a83263a2666efb397af937a30ff249a5b69296d
+	source = windows-11-kde-theme-2.0.0.tar::https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/download/v2.0.0/windows-11-kde-theme-2.0.0.tar
+	sha256sums = 207a1f6375ef58b13f4349d7339aebbf2563f954b1d6a1558f5fbef20e7443ad
 
 pkgname = windows-11-kde-theme
