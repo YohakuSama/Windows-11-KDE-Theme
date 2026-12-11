@@ -159,15 +159,25 @@ let
     install -Dm755 "${materializedSrc}/scripts/windows-11-kde-theme" "$out/bin/windows-11-kde-theme"
   '';
 
-  # Pure declarative appearance package (Plasma desktoptheme dark/light, unified look-and-feel,
-  # Aurorae decorations, color schemes, Kvantum themes, pure QML applets, panel layout,
-  # lockscreen shell, KWin scripts/switcher, icons, and runtime helpers).
-  theme = pkgs.stdenvNoCC.mkDerivation {
+  # Existing appearance package, including the session lockscreen's
+  # private native Escape adapter.
+  theme = pkgs.stdenv.mkDerivation {
     pname = "windows-modern-theme";
     version = themeVersion;
     src = materializedSrc;
-    nativeBuildInputs = [ pythonEnv pkgs.makeWrapper ];
-    dontBuild = true;
+    nativeBuildInputs = [ pythonEnv pkgs.makeWrapper pkgs.cmake pkgs.ninja ];
+    buildInputs = [ k.qtbase k.qtdeclarative ];
+    dontWrapQtApps = true;
+    dontUseCmakeConfigure = true;
+    dontUseNinjaBuild = true;
+    dontUseNinjaInstall = true;
+    dontConfigure = true;
+    buildPhase = ''
+      runHook preBuild
+      cmake -S modules/lockscreen/native -B wm-build-lockscreen -G Ninja -DCMAKE_BUILD_TYPE=Release
+      cmake --build wm-build-lockscreen --parallel "$NIX_BUILD_CORES"
+      runHook postBuild
+    '';
     installPhase = ''
       runHook preInstall
       stage="$(mktemp -d)"
@@ -197,6 +207,7 @@ let
       done
       cp -r plasma/layout-templates/org.kde.windowsmodern.panel "$out/share/plasma/layout-templates/"
       cp -r plasma/shells/org.kde.windowsmodern.lockscreen "$out/share/plasma/shells/"
+      cmake --install wm-build-lockscreen --prefix "$out"
 
       for kscript in plasma/kwinscripts/*; do
         [ -d "$kscript" ] || continue

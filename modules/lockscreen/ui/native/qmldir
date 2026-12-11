@@ -1,0 +1,3 @@
+module org.kde.windowsmodern.lockscreen.escape
+plugin windowsmodernlockescape
+classname LockEscapePlugin

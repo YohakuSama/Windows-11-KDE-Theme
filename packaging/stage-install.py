@@ -53,7 +53,17 @@ KWIN_SCRIPTS = (
     "org.kde.windowsmodern.snaplayouts",
 )
 
+LOCKSCREEN_PACKAGE = "plasma/shells/org.kde.windowsmodern.lockscreen"
+
 PLUGIN_SPECS = {
+    "lockscreen": {
+        "src": "modules/lockscreen/native",
+        "so_name": "libwindowsmodernlockescape.so",
+        "subdir": LOCKSCREEN_PACKAGE + "/contents/lockscreen/native",
+        "share_relative": True,
+        "ctest": False,
+        "test_flags": (),
+    },
     "icontasks": {
         "src": "plasma/applets/org.kde.windowsmodern.icontasks",
         "so_name": "org.kde.windowsmodern.icontasks.so",
@@ -501,6 +511,10 @@ def cmd_stage(args: argparse.Namespace) -> int:
         cli_src = src_root / "packaging/windows-11-kde-theme.sh"
     _stage_file(cli_src, bin_root / "windows-11-kde-theme", 0o755)
 
+    # _copy_clean_tree replaces its destination; copy the lockscreen shell
+    # before installing the native library inside that same package.
+    _copy_clean_tree(mat_root / LOCKSCREEN_PACKAGE, share_root / LOCKSCREEN_PACKAGE)
+
     # 2. Native C++ Qt6/Plasma6/KWin6 plugins
     plugins_dir = build_dir / "plugins"
     if plugins_dir.is_dir() and not args.skip_plugins:
@@ -513,7 +527,8 @@ def cmd_stage(args: argparse.Namespace) -> int:
             if comp == "roundedcorners" and args.hash_corners_so:
                 h16 = hashlib.sha256(built_so.read_bytes()).hexdigest()[:16]
                 target_name = f"kwin_effect_windowsmodern_corners_{h16}.so"
-            _stage_file(built_so, qt_plug_root / spec["subdir"] / target_name, 0o755)
+            plugin_root = share_root if spec.get("share_relative") else qt_plug_root
+            _stage_file(built_so, plugin_root / spec["subdir"] / target_name, 0o755)
 
     # 3. Appearance packages (Dark + Light desktoptheme, Aurorae, colors, Kvantum, Look-and-Feel)
     appearance_dir = build_dir / "appearance"
@@ -556,10 +571,6 @@ def cmd_stage(args: argparse.Namespace) -> int:
     _copy_clean_tree(
         mat_root / "plasma/layout-templates/org.kde.windowsmodern.panel",
         share_root / "plasma/layout-templates/org.kde.windowsmodern.panel",
-    )
-    _copy_clean_tree(
-        mat_root / "plasma/shells/org.kde.windowsmodern.lockscreen",
-        share_root / "plasma/shells/org.kde.windowsmodern.lockscreen",
     )
     for kscript_id in KWIN_SCRIPTS:
         _copy_clean_tree(
@@ -761,7 +772,8 @@ def cmd_verify(args: argparse.Namespace) -> int:
 
     if not args.skip_plugins:
         for comp, spec in PLUGIN_SPECS.items():
-            so_dir = qt_plug / spec["subdir"]
+            plugin_root = share if spec.get("share_relative") else qt_plug
+            so_dir = plugin_root / spec["subdir"]
             so_file = so_dir / spec["so_name"]
             if comp == "roundedcorners" and not so_file.is_file() and so_dir.is_dir():
                 hashed = sorted(so_dir.glob("kwin_effect_windowsmodern_corners_*.so"))
@@ -856,7 +868,7 @@ def main(argv: list[str] | None = None) -> int:
     p_build.add_argument("--build-dir", required=True)
     p_build.add_argument("--jobs", type=int, default=0)
     p_build.add_argument("--prebuilt-dir", default="")
-    p_build.add_argument("--components", default="icontasks,systemtray,contextmenu,roundedcorners")
+    p_build.add_argument("--components", default=",".join(PLUGIN_SPECS))
     p_build.add_argument("--skip-plugins", action="store_true")
     p_build.add_argument("--plugins-only", action="store_true")
     p_build.add_argument("--run-ctest", action="store_true")

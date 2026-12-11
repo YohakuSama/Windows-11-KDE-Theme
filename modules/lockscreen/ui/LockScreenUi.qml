@@ -75,7 +75,8 @@ Item {
         function onPromptForSecretChanged(msg) {
             if (mainBlock) {
                 mainBlock.showPassword = false;
-                mainBlock.mainPasswordBox.forceActiveFocus();
+                if (lockScreenRoot.loginUiActive)
+                    mainBlock.mainPasswordBox.forceActiveFocus();
             }
         }
     }
@@ -144,8 +145,19 @@ Item {
                 powerMenu.close();
         }
         function restoreCredentialFocus() {
-            if (lockScreenRoot.loginUiActive && mainBlock && mainBlock.mainPasswordBox)
+            if (!loginUiActive || anyFooterFlyoutOpen)
+                return;
+            if (mainBlock && mainStack.currentItem === mainBlock)
                 mainBlock.mainPasswordBox.forceActiveFocus();
+            else
+                mainStack.currentItem?.forceActiveFocus();
+        }
+        function returnToLockScreen() {
+            // loginUiActive also depends on the password length.
+            lockScreenUi.lockScreenHost.clearPassword();
+            uiVisible = false;
+            fadeoutTimer.stop();
+            forceActiveFocus();
         }
         // The login UI is shown when woken or while a password is typed.
         // Enter is accepted exactly then (MainBlock.lockScreenUiVisible):
@@ -183,14 +195,22 @@ Item {
             uiVisible = true;
         }
         onUiVisibleChanged: {
-            if (uiVisible) { Window.window.requestActivate() }
-            if (blockUI) { fadeoutTimer.running = false }
-            else if (uiVisible) { fadeoutTimer.restart() }
+            if (!uiVisible) {
+                fadeoutTimer.stop();
+                if (!loginUiActive)
+                    forceActiveFocus();
+                return;
+            }
+            Window.window?.requestActivate();
+            if (blockUI) { fadeoutTimer.stop() }
+            else { fadeoutTimer.restart() }
             authenticator.startAuthenticating();
+            Qt.callLater(restoreCredentialFocus);
         }
         onBlockUIChanged: {
-            if (blockUI) { fadeoutTimer.running = false; uiVisible = true }
-            else { fadeoutTimer.restart() }
+            if (blockUI) { fadeoutTimer.stop(); uiVisible = true }
+            else if (uiVisible) { fadeoutTimer.restart() }
+            else { fadeoutTimer.stop() }
         }
         // Heartbeat, as in stock Plasma: kscreenlocker drops a start request
         // while its PAM worker is still starting ("Worker not ready yet"),
@@ -217,15 +237,30 @@ Item {
                 if (!lockScreenRoot.anyFooterFlyoutOpen) { lockScreenRoot.uiVisible = false }
             }
         }
-        Keys.onEscapePressed: {
+        // kscreenlocker 6.8 consumes Escape KeyRelease at application level
+        // and calls DPMS Off. Isolate the private adapter in a Loader so
+        // an incompatible library cannot prevent the lock UI loading.
+        Loader {
+            source: "LockEscapeGuard.qml"
+        }
+        Keys.onEscapePressed: event => {
+            event.accepted = true;
             if (lockScreenRoot.anyFooterFlyoutOpen) {
                 lockScreenRoot.closeFooterFlyouts("");
-                lockScreenRoot.restoreCredentialFocus();
+                Qt.callLater(lockScreenRoot.restoreCredentialFocus);
                 return;
             }
-            if (loginUiActive) { uiVisible = false; lockScreenUi.lockScreenHost.clearPassword() }
+            if (loginUiActive)
+                returnToLockScreen();
         }
-        Keys.onPressed: event => { uiVisible = true; event.accepted = false }
+        Keys.onPressed: event => {
+            if (event.key === Qt.Key_Escape) {
+                event.accepted = true;
+                return;
+            }
+            uiVisible = true;
+            event.accepted = false;
+        }
 
         Timer {
             id: fadeoutTimer

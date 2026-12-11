@@ -51,7 +51,13 @@ fi
 # incomplete shell behind (which would trigger the Qt widget fallback).
 mkdir -p "$USER_SHELLS"
 STAGING_SHELL="$USER_SHELLS/.org.kde.plasma.desktop.staging.$$"
-cleanup_staging() { rm -rf "$STAGING_SHELL"; }
+native_build=""
+cleanup_staging() {
+    rm -rf -- "$STAGING_SHELL"
+    if [ -n "$native_build" ]; then
+        rm -rf -- "$native_build"
+    fi
+}
 trap cleanup_staging EXIT
 
 # ── 2. Build user shell in staging: symlinks to system for everything EXCEPT lockscreen ──
@@ -80,6 +86,19 @@ done
 # ── 3. Copy our custom lockscreen files into the overlay ──
 step "Copying custom lockscreen files..."
 cp -r "${SHELL_SRC}/contents/lockscreen" "$STAGING_SHELL/contents/"
+# Build through the existing native builder, without replacing KDE's greeter.
+# A host lacking development dependencies retains the QML-only fallback.
+if [ ! -s "$STAGING_SHELL/contents/lockscreen/native/libwindowsmodernlockescape.so" ]; then
+    native_build="$(mktemp -d)"
+    if ! python3 -I "$SRC_DIR/scripts/stage-install.py" build-plugin lockscreen \
+            --source-dir "$SRC_DIR" --build-dir "$native_build" \
+            --output "$STAGING_SHELL/contents/lockscreen/native/libwindowsmodernlockescape.so"; then
+        rm -f -- "$STAGING_SHELL/contents/lockscreen/native/libwindowsmodernlockescape.so"
+        warn "Lockscreen native Escape adapter unavailable; stock Escape/DPMS behavior remains."
+    fi
+    rm -rf -- "$native_build"
+    native_build=""
+fi
 # The package carries the sign-in portrait and small user-list glyphs.
 # Do not overwrite them with the unrelated imageres account-control icon.
 

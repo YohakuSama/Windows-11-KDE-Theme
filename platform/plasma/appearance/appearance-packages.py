@@ -480,7 +480,16 @@ def aurorae(root, destination, mode):
         data = path.read_bytes()
         if b"#ffffff" not in data:
             raise ValueError(f"Missing shared caption foreground: {path}")
-        path.write_bytes(SVG_HEX_COLOR.sub(lambda match: colors.get(match[0], match[0]), data))
+        rendered = SVG_HEX_COLOR.sub(lambda match: colors.get(match[0], match[0]), data)
+        if name == "close":
+            # Red close-hover surfaces retain white ink in light mode.
+            hover_groups = re.compile(rb'<g id="hover(?:-inactive)?-center">.*?</g>', re.S)
+            originals = hover_groups.findall(data)
+            if len(originals) != 2:
+                raise ValueError(f"Unexpected close hover state groups: {path}")
+            originals = iter(originals)
+            rendered = hover_groups.sub(lambda _match: next(originals), rendered)
+        path.write_bytes(rendered)
 
     # Reuse the window material generator rather than substituting the
     # border, shadow or active/inactive frame colors heuristically.
