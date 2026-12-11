@@ -25,6 +25,9 @@ Item {
     property Item visualParent
     property bool accountMode: false
     readonly property bool opened: popup.visible
+    property bool acrylicEnabled: false
+    readonly property rect materialRect: Qt.rect(root.x + popup.x, root.y + popup.y, popup.width, popup.height)
+    readonly property real materialOpacity: popup.opacity
     readonly property var options: [settingsOption, lockOption, logoutOption, switchOption,
                                     sleepOption, hibernateOption, shutdownOption, rebootOption]
     readonly property bool hasAnyPowerOption: sleepOption.shownForMenu || hibernateOption.shownForMenu
@@ -115,10 +118,8 @@ Item {
         y: placement.y
         height: placement.height
 
-        // Like ViewModeMenu and ContextMenu, use the elevated WinUI surface
-        // over the parent's existing Acrylic. Do not expose unblurred rows
-        // underneath or register a second blur mask on the Start window.
-        background: StartMenuBackground {}
+        // Share the host's foreground occlusion and existing Acrylic.
+        background: StartMenuBackground { acrylicEnabled: root.acrylicEnabled }
         contentItem: FocusScope {
             id: menuContent
             focus: true

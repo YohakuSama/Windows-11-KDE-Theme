@@ -7,8 +7,10 @@ import "../code/controlMetrics.js" as ControlMetrics
 
 Kirigami.ShadowedRectangle {
     readonly property bool dark: Theme.isDark(Kirigami.Theme.backgroundColor)
+    property bool acrylicEnabled: false
     radius: Metrics.menuRadius
-    color: Theme.menuSurface(Kirigami.Theme.backgroundColor)
+    color: acrylicEnabled ? Theme.menuAcrylicLayer(Kirigami.Theme.backgroundColor)
+        : Theme.menuSurface(Kirigami.Theme.backgroundColor)
     border.width: Metrics.menuBorderWidth
     border.color: Theme.menuBorder(Kirigami.Theme.backgroundColor)
     shadow.size: ControlMetrics.popupShadowSpread

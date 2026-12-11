@@ -29,7 +29,7 @@ QtObject {
     readonly property color detachedPanel: isDark ? "#1C1C1C" : ColorType.cardFill(false, false)
     readonly property color acrylicPanel: ColorType.cardFill(isDark, true)
     // WinUI LayerOnAcrylicFillColorDefault (#09FFFFFF Dark @326463, #40FFFFFF Light @326463).
-    readonly property color calendarBodyTint: isDark ? "#09FFFFFF" : "#40FFFFFF"
+    readonly property color calendarBodyTint: ColorType.layerOnAcrylicFill(isDark)
     readonly property color panelTint: isDark ? Qt.rgba(0, 0, 0, 0.10) : Qt.rgba(1, 1, 1, 0.30)
     readonly property color progressTrack: ColorType.trackFill(isDark)
     readonly property color panelBorder: ColorType.divider(isDark)

@@ -11,6 +11,9 @@ QQC2.Popup {
     property int currentMode: 0
     property int pendingMode: -1
     property Item anchorItem: null
+    property bool acrylicEnabled: false
+    readonly property rect materialRect: Qt.rect(x, y, width, height)
+    readonly property real materialOpacity: opacity
     signal modeChosen(int mode)
     readonly property int rowExtent: Metrics.menuRowExtent(metrics.height)
     FontMetrics { id: metrics; font: Kirigami.Theme.defaultFont }
@@ -89,7 +92,7 @@ QQC2.Popup {
     enter: Transition {}
     exit: Transition {}
 
-    background: StartMenuBackground {}
+    background: StartMenuBackground { acrylicEnabled: menu.acrylicEnabled }
 
     contentItem: ListView {
         id: list

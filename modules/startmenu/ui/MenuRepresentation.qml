@@ -82,6 +82,8 @@ Item {
     // A mapped popup must not retain the focus group of a replaced host.
     onPopupCoordinatorChanged: closePopup()
     onSplitBlurProviderChanged: {
+        if (rootItem)
+            rootItem.wmPopupAcrylicActive = false;
         if (root && root.visible) {
             root.applyDialogSlide();
             root.scheduleDialogBlur();
@@ -784,8 +786,10 @@ Item {
         }
 
         function applyDialogBlur() {
-            if (!main.splitBlurProvider)
+            if (!main.splitBlurProvider) {
+                rootItem.wmPopupAcrylicActive = false;
                 return;
+            }
             main.splitBlurProvider.setSplitPopupBlur(
                 rootItem, dialogBlurSurface, dialogBlurSurface, 8,
                 root.backgroundHints !== PlasmaCore.Dialog.SolidBackground);
@@ -909,6 +913,7 @@ Item {
 
         onVisibleChanged: {
             if (!visible) {
+                rootItem.wmPopupAcrylicActive = false;
                 // Preserve searching & surface width throughout KWin's slide-out animation so
                 // closing Search (758 DIP) never shrinks the popup to Start width (626 DIP)
                 // mid-transition or leaves a stale narrow window before the next Search open.
@@ -997,6 +1002,18 @@ Item {
             LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
             LayoutMirroring.childrenInherit: true
 
+            // PopupEffects publishes the committed native blur state.
+            // Scene-local menus share the parent's real Acrylic; do not
+            // sample its foreground text or register another KWin blur mask.
+            property bool wmPopupAcrylicActive: false
+            readonly property var inlineMenuOwner: sharedContextMenu?.opened ? sharedContextMenu
+                : modeMenu?.visible ? modeMenu : powerMenu?.opened ? powerMenu : null
+            readonly property rect inlineMenuRect: inlineMenuOwner
+                ? inlineMenuOwner.materialRect : Qt.rect(0, 0, 0, 0)
+            readonly property bool inlineMenuMaskActive: root.visible && root.menuTranslucent
+                && wmPopupAcrylicActive && inlineMenuOwner !== null
+                && inlineMenuRect.width > 0 && inlineMenuRect.height > 0
+                && GraphicsInfo.api !== GraphicsInfo.Software && GraphicsInfo.api !== GraphicsInfo.Unknown
             readonly property int margin: StartMetrics.contentSideMargin
             readonly property rect screen: main.effectiveScreenGeometry
             readonly property var surfaceSize: PopupPosition.surfaceSize(
@@ -1118,12 +1135,47 @@ Item {
                 ordering: Kicker.RecentUsageModel.Recent
             }
 
-            // Capture only the existing page content for the scene-local
-            // context menu. Keep every overlay outside this subtree to avoid
-            // feedback, and preserve the same coordinates and input owners.
+            // Only the foreground is layered, and only while a translucent
+            // menu is open. Include the frame insets so the footer's existing
+            // overdraw is preserved. The inner content origin stays unchanged.
             Item {
-                id: contextBackdropContent
-                anchors.fill: parent
+                id: menuForegroundLayer
+                x: -root.margins.left
+                y: -root.margins.top
+                width: rootItem.width + root.margins.left + root.margins.right
+                height: rootItem.height + root.margins.top + root.margins.bottom
+                layer.enabled: rootItem.inlineMenuMaskActive
+                layer.effect: OpacityMask {
+                    maskSource: menuOcclusionMask
+                    invert: true
+                    cached: false
+                }
+                Item {
+                    id: contextBackdropContent
+                    x: root.margins.left
+                    y: root.margins.top
+                    width: rootItem.width
+                    height: rootItem.height
+                }
+            }
+            // Mask and source are siblings, never part of each other's layer.
+            // Track the existing menu geometry and entrance opacity in DIPs.
+            Item {
+                id: menuOcclusionMask
+                width: menuForegroundLayer.width
+                height: menuForegroundLayer.height
+                visible: false
+                enabled: false
+                Rectangle {
+                    x: rootItem.inlineMenuRect.x - menuForegroundLayer.x
+                    y: rootItem.inlineMenuRect.y - menuForegroundLayer.y
+                    width: rootItem.inlineMenuRect.width
+                    height: rootItem.inlineMenuRect.height
+                    radius: StartMetrics.menuRadius
+                    antialiasing: true
+                    color: "white"
+                    opacity: rootItem.inlineMenuOwner ? rootItem.inlineMenuOwner.materialOpacity : 0
+                }
             }
 
             StartSearchField {
@@ -1741,6 +1793,7 @@ Item {
             ViewModeMenu {
                 id: modeMenu
                 parent: rootItem
+                acrylicEnabled: rootItem.inlineMenuMaskActive && rootItem.inlineMenuOwner === modeMenu
                 modes: [i18n("List"), i18n("Grid"), i18n("Category")]
                 currentMode: Plasmoid.configuration.allAppsViewMode
                 onModeChosen: index => {
@@ -1757,6 +1810,7 @@ Item {
             ShutdownMenu {
                 id: powerMenu
                 anchors.fill: parent
+                acrylicEnabled: rootItem.inlineMenuMaskActive && rootItem.inlineMenuOwner === powerMenu
                 onClosed: {
                     if (root.visible && powerMenu.visualParent)
                         powerMenu.visualParent.forceActiveFocus();
@@ -1772,8 +1826,7 @@ Item {
             ContextMenu {
                 id: sharedContextMenu
                 anchors.fill: parent
-                backdropSource: contextBackdropContent
-                acrylicEnabled: root.visible && root.menuTranslucent
+                acrylicEnabled: rootItem.inlineMenuMaskActive && rootItem.inlineMenuOwner === sharedContextMenu
                 onActionTriggered: function(actionId, argument, context) {
                     rootItem.handleContextAction(actionId, argument, context)
                 }

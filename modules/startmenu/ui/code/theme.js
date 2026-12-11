@@ -44,11 +44,12 @@ var menuTranslucencyOpaque      = 2;
 var opacityFull   = 1.0;
 var opacityHidden = 0.0;
 
-// In-window Start sub-surfaces use the elevated neutral fill
-// (#2C2C2C dark / #F9F9F9 light) without a separate KWin blur pass.
-// ContextMenu adds a clipped, locally blurred content layer when
-// translucency is enabled; the same base remains its solid fallback.
+// Solid fallback for Start's in-window surfaces. When the parent has
+// committed Acrylic, transient menus elevate that existing background
+// using the shared LayerOnAcrylicFillColorDefault; the host masks only
+// the foreground underneath the menu.
 function isDark(color) { return ColorType.isDark(color); }
 function menuSurface(bg) { return ColorType.popupSurface(isDark(bg)); }
+function menuAcrylicLayer(bg) { return ColorType.layerOnAcrylicFill(isDark(bg)); }
 function menuBorder(bg) { return ColorType.cardBorder(isDark(bg)); }
 

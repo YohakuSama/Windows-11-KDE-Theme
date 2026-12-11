@@ -2,7 +2,6 @@
 // One scene-local popup for all Start context menus.
 import QtQuick
 import QtQuick.Window
-import QtQuick.Effects
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
@@ -19,8 +18,10 @@ Item {
     property var actions: []
     property var menuStack: []
     property Item returnFocus: null
-    property Item backdropSource: null
     property bool acrylicEnabled: false
+    readonly property rect materialRect: Qt.rect(popup.x, popup.y + popup.revealOffsetY,
+                                                popup.width, popup.height)
+    readonly property real materialOpacity: popup.opacity
     z: 100
     readonly property int rowHeight: Metrics.menuRowExtent(metrics.height)
     readonly property int separatorHeight: Metrics.menuSeparatorHeight
@@ -212,74 +213,7 @@ Item {
         leftPadding: Metrics.menuInset
         rightPadding: Metrics.menuInset
         background: StartMenuBackground {
-            id: menuBackground
-
-            // This menu is an Item in the Start window, not an independent
-            // Wayland surface. KWin cannot blur content inside that window.
-            // Keep the neutral elevated base and blur only the page beneath
-            // this card, never the menu itself. Reuse Qt's blur/mask effects
-            // instead of introducing another compositor or popup window.
-            Loader {
-                anchors.fill: parent
-                anchors.margins: Metrics.menuBorderWidth
-                enabled: false
-                active: contextMenu.opened && contextMenu.acrylicEnabled
-                    && contextMenu.backdropSource !== null
-                    && width > 0 && height > 0
-                    && GraphicsInfo.api !== GraphicsInfo.Software
-                    && GraphicsInfo.api !== GraphicsInfo.Unknown
-                sourceComponent: Item {
-                    id: acrylic
-                    // A logical-pixel halo prevents a hard sampling edge at
-                    // the visible card. Textures exist only while open.
-                    readonly property int halo: 32
-                    ShaderEffectSource {
-                        id: backdrop
-                        visible: false
-                        sourceItem: contextMenu.backdropSource
-                        sourceRect: Qt.rect(
-                            popup.x + Metrics.menuBorderWidth - acrylic.halo,
-                            popup.y + popup.revealOffsetY + Metrics.menuBorderWidth - acrylic.halo,
-                            width, height)
-                        width: acrylic.width + 2 * acrylic.halo
-                        height: acrylic.height + 2 * acrylic.halo
-                        hideSource: false
-                        recursive: false
-                        live: true
-                    }
-                    Item {
-                        id: roundedMask
-                        visible: false
-                        width: backdrop.width
-                        height: backdrop.height
-                        layer.enabled: true
-                        Rectangle {
-                            x: acrylic.halo
-                            y: acrylic.halo
-                            width: acrylic.width
-                            height: acrylic.height
-                            radius: Math.max(0, Metrics.menuRadius - Metrics.menuBorderWidth)
-                            color: "white"
-                        }
-                    }
-                    MultiEffect {
-                        x: -acrylic.halo
-                        y: -acrylic.halo
-                        width: backdrop.width
-                        height: backdrop.height
-                        source: backdrop
-                        autoPaddingEnabled: false
-                        blurEnabled: true
-                        blurMax: acrylic.halo
-                        blur: 1.0
-                        maskEnabled: true
-                        maskSource: roundedMask
-                        // Match the existing menu tint weights. The opaque
-                        // neutral base prevents unblurred text leaking through.
-                        opacity: menuBackground.dark ? 0.50 : 0.60
-                    }
-                }
-            }
+            acrylicEnabled: contextMenu.acrylicEnabled
             // The menu's padding is not an outside-click dismissal target.
             MouseArea {
                 anchors.fill: parent
