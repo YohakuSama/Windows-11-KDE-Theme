@@ -1118,8 +1118,17 @@ Item {
                 ordering: Kicker.RecentUsageModel.Recent
             }
 
+            // Capture only the existing page content for the scene-local
+            // context menu. Keep every overlay outside this subtree to avoid
+            // feedback, and preserve the same coordinates and input owners.
+            Item {
+                id: contextBackdropContent
+                anchors.fill: parent
+            }
+
             StartSearchField {
                 id: startSearch
+                parent: contextBackdropContent
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
@@ -1193,6 +1202,7 @@ Item {
 
             Item {
                 id: pageArea
+                parent: contextBackdropContent
                 anchors.top: startSearch.bottom
                 anchors.bottom: footer.top
                 anchors.left: parent.left
@@ -1547,6 +1557,7 @@ Item {
 
             Rectangle {
                 id: footer
+                parent: contextBackdropContent
                 anchors.bottom: parent.bottom
                 anchors.left: parent.left
                 anchors.right: parent.right
@@ -1749,6 +1760,8 @@ Item {
             ContextMenu {
                 id: sharedContextMenu
                 anchors.fill: parent
+                backdropSource: contextBackdropContent
+                acrylicEnabled: root.visible && root.menuTranslucent
                 onActionTriggered: function(actionId, argument, context) {
                     rootItem.handleContextAction(actionId, argument, context)
                 }

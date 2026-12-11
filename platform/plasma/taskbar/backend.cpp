@@ -750,8 +750,13 @@ QIcon Backend::resolveJumpListMenuIcon(const QString &iconName,
     static const QRegularExpression reShot(QStringLiteral("(screenshot|capture|截图|捕获|拍照)"));
     static const QRegularExpression reProfile(QStringLiteral("(profile|account|配置文件|配置方案|个人资料|账户|账号)"));
     static const QRegularExpression reSettings(QStringLiteral("(setting|preferenc|configure|设置|首选项)"));
-    QString fallbackRole = QStringLiteral("actions/window-new-symbolic");
-    if (rePrivate.match(combined).hasMatch()) {
+    static const QRegularExpression reQuitKey(QStringLiteral("^(?:quit|exit)(?:[-_]|$)"));
+    static const QRegularExpression reQuitLabel(QStringLiteral("^(?:quit(?:\\s|$)|退出)"));
+    static const QRegularExpression reNewWindow(QStringLiteral("(new[-_\\s]*window|新建窗口|新窗口)"));
+    QString fallbackRole;
+    if (reQuitKey.match(kcmId).hasMatch() || reQuitLabel.match(lowerLabel).hasMatch()) {
+        fallbackRole = QStringLiteral("actions/application-exit-symbolic");
+    } else if (rePrivate.match(combined).hasMatch()) {
         fallbackRole = QStringLiteral("actions/wm-inprivate-symbolic");
     } else if (reNewTab.match(combined).hasMatch()) {
         fallbackRole = QStringLiteral("actions/tab-new-symbolic");
@@ -767,11 +772,15 @@ QIcon Backend::resolveJumpListMenuIcon(const QString &iconName,
         fallbackRole = QStringLiteral("status/user-identity-symbolic");
     } else if (reSettings.match(combined).hasMatch()) {
         fallbackRole = QStringLiteral("actions/configure-symbolic");
+    } else if (reNewWindow.match(combined).hasMatch()) {
+        fallbackRole = QStringLiteral("actions/window-new-symbolic");
     }
-    if (const QIcon semantic = tryBareOrContextualRole(fallbackRole); !semantic.isNull()) {
-        return semantic;
-    }
-    return QIcon::fromTheme(clean);
+
+    // A missing native action glyph must not silently acquire a Breeze
+    // icon or an unrelated generic "new window" glyph. Keep the action
+    // text and behavior; actual application and document icons use their
+    // separate existing paths.
+    return tryBareOrContextualRole(fallbackRole);
 }
 
 QVariantList Backend::jumpListActions(const QUrl &launcherUrl, QObject *parent)

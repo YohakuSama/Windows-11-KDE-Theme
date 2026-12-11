@@ -44,10 +44,10 @@ var menuTranslucencyOpaque      = 2;
 var opacityFull   = 1.0;
 var opacityHidden = 0.0;
 
-// In-window Start sub-surfaces (category folders, account/power menus,
-// view-mode selector, letter index, context menu) float directly over
-// Start content without a separate KWin blur pass, so they use WinUI's
-// opaque elevated flyout surface (#2C2C2C dark / #F9F9F9 light).
+// In-window Start sub-surfaces use the elevated neutral fill
+// (#2C2C2C dark / #F9F9F9 light) without a separate KWin blur pass.
+// ContextMenu adds a clipped, locally blurred content layer when
+// translucency is enabled; the same base remains its solid fallback.
 function isDark(color) { return ColorType.isDark(color); }
 function menuSurface(bg) { return ColorType.popupSurface(isDark(bg)); }
 function menuBorder(bg) { return ColorType.cardBorder(isDark(bg)); }

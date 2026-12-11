@@ -635,7 +635,9 @@ function jumpListFallbackIconRole(text, actionKey) {
     const key = String(actionKey || "").trim().toLowerCase();
     const combined = key ? (key + " " + label) : label;
     if (!combined)
-        return "window-new-symbolic";
+        return "";
+    if (/^(?:quit|exit)(?:[-_]|$)/.test(key) || /^(?:quit(?:\s|$)|退出)/.test(label))
+        return "application-exit-symbolic";
     for (let i = 0; i < _jumpListRules.length; ++i) {
         if (_jumpListRules[i][0].test(combined))
             return _jumpListRules[i][1];
@@ -651,7 +653,9 @@ function jumpListFallbackIconRole(text, actionKey) {
         if (_jumpListTailRules[i][0].test(combined))
             return _jumpListTailRules[i][1];
     }
-    return "window-new-symbolic";
+    if (/(?:new[-_\s]*window|新建窗口|新窗口)/.test(combined))
+        return "window-new-symbolic";
+    return "";
 }
 
 function normalizeShellMenuIconRole(clean, actionText, storageId) {
