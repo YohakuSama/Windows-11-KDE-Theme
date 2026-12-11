@@ -210,8 +210,9 @@ fi
 %{_datadir}/doc/%{name}
 
 %changelog
-* Mon Dec 07 2026 Yohaku <https://github.com/YohakuSama> - 1.2.6-1
-- Fix notification loss and interactive action retention, unify 26H2 context menu icons and JumpList sections, align tooltip/popup geometry, and harden lifecycle rollback
+* Fri Dec 11 2026 Yohaku <https://github.com/YohakuSama> - 1.2.6-1
+- Refine Start/Search, shell context menus, notification lifecycle and popup Acrylic handling
+- Improve lock-screen and native plugin packaging, desktop recovery and menu resource reuse
 
 * Wed Dec 02 2026 Yohaku <https://github.com/YohakuSama> - 1.2.5-1
 - Unified multi-distro native RPM packaging for Fedora and openSUSE
