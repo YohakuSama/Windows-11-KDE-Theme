@@ -3,19 +3,14 @@
 icons/** -diff
 native-assets/** -text -diff
 
-# Left out of `git archive` (the GitHub release bundle built by
-# scripts/package.sh): README screenshots and maintainer-only material.
+# Exclude screenshots and maintainer-only files from Git source archives.
 /View-*.png export-ignore
 /docs/screenshots export-ignore
 /plans export-ignore
 /AGENTS.md export-ignore
-/docs/CONTRIBUTING.md export-ignore
 /tests export-ignore
+/plasma/containmentactions/org.kde.windowsmodern.contextmenu/tests export-ignore
 /.github export-ignore
-/scripts/release.sh export-ignore
-/scripts/commit-icons.sh export-ignore
-/scripts/capture-screenshots.sh export-ignore
-/scripts/update-previews.sh export-ignore
 
 # Developer-only icon guidance; installation does not need it.
 /docs/icon-pack export-ignore

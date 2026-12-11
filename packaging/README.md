@@ -12,9 +12,9 @@ bundle verification. Native distribution packaging recipes that invoke
 [`distro/rpm/`](../distro/rpm/windows-11-kde-theme.spec) (Fedora & openSUSE),
 and [`debian/`](../debian/control) (Debian, Ubuntu & KDE neon). Use the
 [source map](../core/source-map.json) to locate generated and linked script
-outputs. The root `install.sh` / `uninstall.sh` / `install-nixos.sh` entry
-points retain their existing locations as generic and reversible NixOS
-bootstrap entry points.
+outputs. The root `install.sh` and `uninstall.sh` are the generic
+installer and recovery entry points. NixOS uses the Nix profile or
+declarative flake path documented in the [installation guide](../docs/readme/REFERENCE.md#nixos).
 
 Edit mapped scripts here and review the complete diff. Refresh generated
 component installers with `python3 -I scripts/materialize-modules.py --prepare`;

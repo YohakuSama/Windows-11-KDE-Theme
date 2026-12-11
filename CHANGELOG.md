@@ -8,6 +8,7 @@ User-facing changes are grouped by release. Download availability and publicatio
 
 - Retire the optional patched Plasma Login Manager and its submodule, Plymouth boot theme and Firefox-specific stylesheet. Keep the distribution's display manager, early-boot appearance and browser configuration under their native ownership.
 - Remove the retired installation commands, Nix outputs/options, generated source mappings and active documentation references.
+- Remove the unreferenced standalone applet log-check script and obsolete archive rules. Exclude desktop-menu regression tests from Git source archives, consistent with the native source tarball; retain all five regression-test source files in Git.
 
 ### Preserved
 

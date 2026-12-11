@@ -21,8 +21,6 @@ belong to [core](../core/README.md). Native adapters belong to
 | desktopmenu/ | Desktop context-menu layout | Containment-action plugin |
 | lockscreen/ | Session lock UI/config | Lock-screen shell overlay |
 | boot/ | Post-authentication session welcome animation | Global theme / KSplash |
-| explorer/ | Dolphin configuration and versioned presentation patches | Dolphin / isolated patch adapter |
-| terminal/ | Konsole UI configuration and native menu definitions | Konsole / private ABI adapter in platform/qt/konsole |
 
 ## Runtime composition boundaries
 
@@ -123,12 +121,10 @@ unmapped preview assets remain tracked. The shared Plasma visual atlas
 is owned by platform/plasma/appearance/atlas; its native path is generated.
 Standard install and developer entry points prepare generated
 files; full install ZIPs reconstruct them from the archived commit.
-Aurorae, application configuration and Dolphin patches are also
-generated-only. The terminal module's version-matched Konsole adapter is maintained in
-[platform/qt/konsole](../platform/qt/konsole/); its module entry
-[terminal/plugin](terminal/plugin/README.md) documents the feature boundary.
-The native build input at app-decorations/konsole is generated from that
-platform source and must not be edited directly.
+Aurorae and the mapped appearance outputs are also generated-only.
+Application appearance and recovery are handled by the existing
+[host adapter](../platform/plasma/app-appearance.py); the old Dolphin and
+Konsole private-plugin source trees are no longer present.
 Nix build expressions likewise retain their native paths as unique sources.
 Mapped script/data entry paths are source-only relative symlinks
 to their canonical files. Install ZIPs and appearance packages use real

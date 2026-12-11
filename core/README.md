@@ -10,7 +10,7 @@ declares the generated native outputs, not a second implementation.
 | materials/ | Window material/transparency planning (`window-frames.py`) and popup frame generation (`popup-frames.py`) |
 | transactions/ | Shared user-owned file validation, atomic replacement and rollback (`theme-files.py`) |
 | controls/ | Shared glyphs, buttons, avatars, sliders, scrollbars, flyout controls and palette tokens |
-| resources/ | Unified Windows 11 26H2 resource/cursor/shell-artwork importers, mapping (`native-assets-map.json`), and PE/PRI readers |
+| resources/ | Bundled Windows 11 26H2 resource mapping (`native-assets-map.json`) and asset verification (`verify-bundled-assets.py`) |
 | animations/ | Shared sign-in progress |
 | logic/ | Shared formatting, battery state, lock-screen text and panel-containment capability lookup |
 
@@ -50,9 +50,9 @@ The Plasma SVG atlas is owned by platform/plasma/appearance/atlas;
 its native tree is generated from the source map. Popup and panel frame
 generators write that atlas by default. The installable icon themes
 (`icons/windows-modern` and `icons/windows-modern-light`) hold `index.theme`
-metadata and are populated from verified `26H2` `native-assets` (see
-[SVG resource policy](../docs/SVG_RESOURCES.md) and
-[native assets guide](../docs/NATIVE_ASSETS.md)).
+metadata and are populated from the bundled `native-assets` (see
+[icon pack architecture](../docs/icon-pack/README.md) and the
+[bundled asset manifest](../native-assets/core/manifest.json)).
 
 See [modules](../modules/README.md), [platform](../platform/README.md),
 [packaging](../packaging/README.md) and the

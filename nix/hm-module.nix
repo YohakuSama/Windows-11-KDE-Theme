@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Declarative Home Manager module for Windows 11 Theme for KDE Plasma.
 # Supports dynamic wallpaper/manual accent, mutable Kvantum/Aurorae runtime targets,
-# verified 26H2 native assets, safe rollback, and coexistence with install-nixos.sh.
+# verified 26H2 native assets and safe rollback.
 { repoRoot ? ../. }:
 { config, lib, pkgs, ... }:
 let

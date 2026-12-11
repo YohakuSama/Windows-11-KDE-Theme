@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Declarative Flake interface for Windows 11 Theme for KDE Plasma (Windows 11 26H2),
-# modeled on catppuccin/nix (https://github.com/catppuccin/nix) while preserving
-# imperative ./install.sh and ./install-nixos.sh workflows.
+# modeled on catppuccin/nix (https://github.com/catppuccin/nix).
+# NixOS uses the profile or declarative flake installation path.
 {
   description = "Windows 11 Theme for KDE Plasma — A complete Windows 11-inspired global theme for KDE Plasma 6, based on Windows 11 26H2, with integrated light and dark modes.";
 
