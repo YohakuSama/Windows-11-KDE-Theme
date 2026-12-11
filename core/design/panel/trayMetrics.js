@@ -21,13 +21,12 @@ function coreIconSize(thickness, scaleToFit) {
 }
 
 // KDE Kirigami SVG rasterization optical calibration (shared via ControlMetrics):
-// - Chevron ("^", U+E70E): 0.9375x (15 DIP -> 17x10px at 150%).
-// - Status pictograms & ordinary/overflow tray icons (Wi-Fi, Volume, Battery, Bluetooth,
-//   Contacts, SNI, BackgroundApp): 1.0625x (17 DIP -> Wi-Fi 26x19px, Volume 26x22px,
-//   Battery 31x21px, SNI 26x26px at 150%, unified across visible & hidden overflow tray).
-// - Prominent full-em indicators (CJK IME "中"/"英" & Notification Bell): 1.125x
-//   (18 DIP -> 23-25px ink at 150%), preserving Win11 26H2's intentional visual
-//   hierarchy where IME and Bell read slightly larger than status pictograms.
+// - Chevron ("^", U+E70E): 16 DIP (18x10px at 150%, +1 DIP horizontal panel baseline offset).
+// - Status pictograms (Wi-Fi, Volume, Battery): 18 DIP (27x20px, 27x22px, 33x22px at 150%),
+//   with full-bleed 1.000em glyphs (Bluetooth, USB, Clipboard, etc.) optically normalized
+//   to ~21-22px tall so every tray indicator shares one harmonious height band.
+// - Third-party freedesktop SNI / BackgroundApp icons & Notification Bell: 17 DIP (~22px ink).
+// - Full-em CJK IME indicators ("中"/"英"): 16 DIP (21-22px ink at 150%, 15 DIP text fallback).
 function panelChevronExtent(slotSize, maxExtent) {
     return ControlMetrics.panelChevronExtent(slotSize, maxExtent);
 }
@@ -36,8 +35,12 @@ function panelStatusGlyphExtent(slotSize, maxExtent) {
     return ControlMetrics.panelStatusGlyphExtent(slotSize, maxExtent);
 }
 
+function panelAppIconExtent(slotSize, maxExtent) {
+    return ControlMetrics.panelAppIconExtent(slotSize, maxExtent);
+}
+
 function panelImeGlyphExtent(slotSize, maxExtent) {
-    return ControlMetrics.panelProminentGlyphExtent(slotSize, maxExtent);
+    return ControlMetrics.panelImeGlyphExtent(slotSize, maxExtent);
 }
 
 function panelBellGlyphExtent(slotSize, maxExtent) {
@@ -251,7 +254,7 @@ function quickTileRadius(scale) {
 }
 
 function quickTileGlyphSize(scale) {
-    return Math.max(12, Math.round(16 * scale));
+    return Math.max(12, Math.round(17 * scale));
 }
 
 function quickTileCaptionFontSize(scale) {

@@ -17,6 +17,7 @@ Kirigami.Icon {
     }
     readonly property string nativeSource: NativeAssets.resolveRole(roleName, locateAsset)
         || NativeAssets.resolveRole(fallbackRoleName, locateAsset)
+    readonly property var opticalMetrics: NativeAssets.glyphOpticalMetrics(nativeSource || roleName)
     source: nativeSource
     fallback: ""
     visible: nativeSource.length > 0
@@ -24,4 +25,16 @@ Kirigami.Icon {
     color: foreground
     animated: false
     roundToIconSize: false
+    transform: [
+        Scale {
+            origin.x: glyph.width * 0.5
+            origin.y: glyph.height * 0.5
+            xScale: glyph.opticalMetrics.scale
+            yScale: glyph.opticalMetrics.scale
+        },
+        Translate {
+            x: Math.round(glyph.opticalMetrics.dx * glyph.width * 2) * 0.5
+            y: Math.round(glyph.opticalMetrics.dy * glyph.height * 2) * 0.5
+        }
+    ]
 }

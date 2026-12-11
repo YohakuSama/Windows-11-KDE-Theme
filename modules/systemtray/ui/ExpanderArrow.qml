@@ -118,8 +118,10 @@ PlasmaCore.ToolTipArea {
 
     Kirigami.Icon {
         anchors.centerIn: parent
-        // SegoeIcons U+E70E occupies 0.750x0.406em in its 2048 viewBox; panelChevronExtent
-        // (15 DIP) renders a crisp 17x10px chevron at 150%, centered on the panel midline.
+        anchors.verticalCenterOffset: tooltip.vertical ? 0 : 1
+        // SegoeIcons U+E70E occupies 0.750x0.406em (cy=0.484) in its 2048 viewBox;
+        // 16 DIP + 1 DIP baseline offset renders a crisp 18x10px chevron at 150%
+        // aligned horizontally with tray status glyphs, percentage text, and the clock.
         width: TrayMetrics.panelChevronExtent(tooltip.iconSize, Math.min(tooltip.width, tooltip.height))
         height: width
 

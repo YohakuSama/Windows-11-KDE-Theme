@@ -319,8 +319,8 @@ Item {
                             NativeGlyph {
                                 id: closeGlyph
                                 anchors.centerIn: parent
-                                width: 12
-                                height: 12
+                                width: 11
+                                height: 11
                                 roleName: "window-close-symbolic"
                                 foreground: (closeMouse.containsMouse || closeMouse.containsPress || closeButton.activeFocus)
                                     ? "#FFFFFF" : Kirigami.Theme.textColor
@@ -536,8 +536,8 @@ Item {
 
                                         NativeGlyph {
                                             anchors.centerIn: parent
-                                            width: 12
-                                            height: 12
+                                            width: 15
+                                            height: 15
                                             roleName: "go-down-symbolic"
                                             foreground: Kirigami.Theme.textColor
                                             rotation: historyPopup.visible ? 180 : 0

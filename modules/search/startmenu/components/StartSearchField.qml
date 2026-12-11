@@ -152,8 +152,8 @@ RowLayout {
 
             NativeGlyph {
                 anchors.centerIn: parent
-                width: 12
-                height: 12
+                width: 11
+                height: 11
                 roleName: "window-close-symbolic"
                 opacity: clearMouse.containsMouse ? 1.0 : 0.72
             }

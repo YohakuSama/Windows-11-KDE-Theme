@@ -87,6 +87,11 @@ ColumnLayout {
                     Layout.preferredWidth: page.emojiTabsAvailable ? -1 : 40
                     Layout.preferredHeight: 34
                     Layout.alignment: Qt.AlignVCenter
+                    padding: 0
+                    topPadding: 0
+                    bottomPadding: 0
+                    leftPadding: 0
+                    rightPadding: 0
                     text: modelData.label
                     Accessible.name: text
                     onClicked: page.activeTab = modelData.key
@@ -167,8 +172,8 @@ ColumnLayout {
             Layout.preferredHeight: 32
             Layout.alignment: Qt.AlignVCenter
             text: i18n("Close")
-            icon.width: 14
-            icon.height: 14
+            icon.width: 11
+            icon.height: 11
             onClicked: page.closeRequested()
             PlasmaComponents3.ToolTip {
                 text: closeBtn.text
@@ -398,8 +403,8 @@ ColumnLayout {
                     width: nativeIcon.length > 0 ? 28 : Math.min(84, implicitWidth)
                     height: 28
                     text: card.pinned ? i18n("Unpin") : i18n("Pin")
-                    icon.width: 14
-                    icon.height: 14
+                    icon.width: 15
+                    icon.height: 15
                     icon.color: card.pinned ? page.accent : Kirigami.Theme.textColor
                     opacity: card.pinned || card.cardHoveredOrFocused || pinButton.activeFocus ? 1 : 0.72
                     onClicked: card.model.starred = !card.pinned
@@ -417,8 +422,8 @@ ColumnLayout {
                     width: nativeIcon.length > 0 ? 28 : Math.min(84, implicitWidth)
                     height: 28
                     text: i18n("Delete")
-                    icon.width: 14
-                    icon.height: 14
+                    icon.width: 15
+                    icon.height: 15
                     enabled: !!page.historyController && card.itemUuid.length > 0
                     opacity: card.cardHoveredOrFocused || deleteButton.activeFocus ? 1 : 0.72
                     onClicked: {

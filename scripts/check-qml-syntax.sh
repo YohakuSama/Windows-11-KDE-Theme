@@ -34,5 +34,25 @@ while IFS= read -r -d '' file; do
         failed=1
     fi
 done < <(find "${find_roots[@]}" -type f -name '*.qml' -print0)
+
+linter=""
+for candidate in "$tool_dir/qmllint" /usr/bin/qmllint-qt6 /usr/lib64/qt6/bin/qmllint /usr/lib/qt6/bin/qmllint qmllint-qt6 qmllint; do
+    if command -v "$candidate" >/dev/null 2>&1; then linter="$(command -v "$candidate")"; break; fi
+done
+if [ -n "$linter" ]; then
+    qml_import_args=(--bare)
+    for qdir in /usr/lib64/qt6/qml /usr/lib/qt6/qml /usr/lib/x86_64-linux-gnu/qt6/qml; do
+        [ -d "$qdir" ] && qml_import_args+=(-I "$qdir")
+    done
+    mapfile -d '' lint_files < <(find "$ROOT/plasma" "$ROOT/platform/plasma" -type f -name '*.qml' -print0)
+    if [ "${#lint_files[@]}" -gt 0 ]; then
+        lint_out="$("$linter" "${qml_import_args[@]}" "${lint_files[@]}" 2>&1 || true)"
+        if grep -E '\[(duplicate-property-binding|non-list-property)\]' <<<"$lint_out" >&2; then
+            echo "QML default-property / duplicate-binding check failed" >&2
+            failed=1
+        fi
+    fi
+fi
+
 echo "Parsed $count QML files"
 [ "$count" -gt 0 ] && [ "$failed" -eq 0 ]

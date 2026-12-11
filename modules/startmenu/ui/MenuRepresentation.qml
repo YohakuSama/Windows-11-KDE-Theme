@@ -514,6 +514,16 @@ Item {
         function onModelReset() { Qt.callLater(root.setModels); }
     }
 
+    // Dialog's default property is its single QQuickItem mainItem; non-visual
+    // helpers such as Timer must live on the owning Item, never inside Dialog.
+    Timer {
+        id: searchPrewarmTimer
+        interval: 2000
+        running: !root.searchPrewarmed
+        repeat: false
+        onTriggered: root.searchPrewarmed = true
+    }
+
     PlasmaCore.Dialog {
         id: root
 
@@ -547,14 +557,6 @@ Item {
         property string pendingSingleRunner: ""
         readonly property var searchPage: searchPageLoader.item
         property bool categoryViewActivated: Plasmoid.configuration.allAppsViewMode === 2
-
-        Timer {
-            id: searchPrewarmTimer
-            interval: 2000
-            running: !root.searchPrewarmed
-            repeat: false
-            onTriggered: root.searchPrewarmed = true
-        }
 
         onBackgroundHintsChanged: {
             scheduleDialogBlur();

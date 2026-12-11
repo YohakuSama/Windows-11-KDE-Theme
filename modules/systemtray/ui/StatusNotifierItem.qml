@@ -96,13 +96,18 @@ AbstractItem {
         return "";
     }
 
+    readonly property real panelBaselineOffsetY: taskIcon.inVisibleLayout && !taskIcon.trayRoot.vertical ? 0.5 : 0
+
     Kirigami.Icon {
         parent: taskIcon.iconContainer
-        anchors.centerIn: parent
         readonly property int glyphExtent: TrayMetrics.panelStatusGlyphExtent(
             taskIcon.iconContainer.height, Math.min(taskIcon.width, taskIcon.height))
-        width: glyphExtent
-        height: glyphExtent
+        readonly property var optical: NativeAssets.glyphOpticalMetrics(taskIcon.nativeSniGlyphSource || taskIcon.nativeSniGlyphRole)
+        anchors.centerIn: parent
+        anchors.horizontalCenterOffset: Math.round(optical.dx * width * 2) * 0.5
+        anchors.verticalCenterOffset: Math.round(optical.dy * height * 2) * 0.5 + taskIcon.panelBaselineOffsetY
+        width: glyphExtent * optical.scale
+        height: width
         visible: taskIcon.languageLabel.length === 0 && taskIcon.nativeSniGlyphSource.length > 0
         source: taskIcon.nativeSniGlyphSource
         fallback: ""
@@ -114,8 +119,11 @@ AbstractItem {
 
     Kirigami.Icon {
         parent: taskIcon.iconContainer
+        readonly property var optical: NativeAssets.glyphOpticalMetrics(taskIcon.languageGlyphSource || taskIcon.languageGlyphRole)
         anchors.centerIn: parent
-        width: taskIcon.languageBoxExtent
+        anchors.horizontalCenterOffset: Math.round(optical.dx * width * 2) * 0.5
+        anchors.verticalCenterOffset: Math.round(optical.dy * height * 2) * 0.5 + taskIcon.panelBaselineOffsetY
+        width: taskIcon.languageBoxExtent * optical.scale
         height: width
         visible: taskIcon.languageLabel.length > 0 && taskIcon.languageGlyphSource.length > 0
         source: taskIcon.languageGlyphSource
@@ -153,7 +161,7 @@ AbstractItem {
             && /^fcitx5?$/i.test(taskIcon.itemId) && !(taskIcon.model?.IconName || "")
             && !!taskIcon.model?.Icon && taskIcon.model?.status !== PlasmaCore.Types.NeedsAttentionStatus
         readonly property int sniExtent: textPixmap ? taskIcon.languageBoxExtent
-            : TrayMetrics.panelStatusGlyphExtent(parent.height, Math.min(taskIcon.width, taskIcon.height))
+            : TrayMetrics.panelAppIconExtent(parent.height, Math.min(taskIcon.width, taskIcon.height))
         readonly property rect glyphBounds: textPixmap && typeof Plasmoid.panelPixmapGlyphBounds === "function"
             ? Plasmoid.panelPixmapGlyphBounds(taskIcon.model.Icon) : Qt.rect(0, 0, 1, 1)
         readonly property var placement: textPixmap ? TrayMetrics.opticalPlacement(glyphBounds, sniExtent, sniExtent)

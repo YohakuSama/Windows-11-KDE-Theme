@@ -31,13 +31,17 @@ Item {
     Row {
         id: row
         anchors.centerIn: parent
-        spacing: 3
+        spacing: 2
 
         BatteryGlyph {
             glyphSize: root.glyphSize
             width: implicitWidth
             height: implicitHeight
             anchors.verticalCenter: parent.verticalCenter
+            // Sysbatt.ttf places the 0.625em battery body at y=384..1664 while top
+            // AC plug / bolt badges protrude into y=0..384; +1 DIP aligns the battery
+            // body optically with adjacent percentage text on KDE panels and footers.
+            anchors.verticalCenterOffset: root.glyphSize >= 15 ? 1 : 0
             percent: root.percentKnown ? root.displayPercent : -1
             charging: root.charging
             full: root.full

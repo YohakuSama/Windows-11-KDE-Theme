@@ -27,8 +27,8 @@ PlasmaComponents.Button {
     padding: 6
     leftPadding: 8
     rightPadding: 8
-    icon.width: 14
-    icon.height: 14
+    icon.width: 15
+    icon.height: 15
     font.pixelSize: 12
     Win11Palette { id: colors }
     readonly property bool selected: checked || attentionActive
@@ -65,8 +65,12 @@ PlasmaComponents.Button {
             implicitHeight: control.icon.height
 
             Kirigami.Icon {
+                id: buttonIcon
+                readonly property var optical: NativeAssets.glyphOpticalMetrics(control.nativeIconSource || control.nativeIconName)
                 anchors.centerIn: parent
-                width: Math.min(parent.width, parent.height)
+                anchors.horizontalCenterOffset: Math.round(optical.dx * width * 2) * 0.5
+                anchors.verticalCenterOffset: Math.round(optical.dy * height * 2) * 0.5
+                width: Math.min(parent.width, parent.height) * optical.scale
                 height: width
                 source: control.nativeIconSource
                 fallback: ""

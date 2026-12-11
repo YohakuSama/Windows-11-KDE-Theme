@@ -355,12 +355,16 @@ AbstractItem {
         return name;
     }
 
+    readonly property real panelBaselineOffsetY: plasmoidContainer.inVisibleLayout
+        && !plasmoidContainer.trayRoot.vertical ? 0.5 : 0
+
     Component {
         id: networkGlyph
         Item {
             PlasmaNM.ConnectionIcon { id: liveConnection }
             PanelStatusGlyph {
                 anchors.fill: parent
+                baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
                 readonly property string iconName: {
                     const icon = liveConnection.connectionIcon || "network-unavailable-symbolic";
                     return icon.endsWith("-symbolic") ? icon : icon + "-symbolic";
@@ -381,6 +385,7 @@ AbstractItem {
     Component {
         id: bluetoothGlyph
         PanelStatusGlyph {
+            baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
             source: plasmoidContainer.panelGlyph("network-bluetooth-symbolic")
         }
     }
@@ -388,6 +393,7 @@ AbstractItem {
     Component {
         id: clipboardGlyph
         PanelStatusGlyph {
+            baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
             source: plasmoidContainer.panelGlyph("edit-paste-symbolic")
         }
     }
@@ -395,6 +401,7 @@ AbstractItem {
     Component {
         id: removableGlyph
         PanelStatusGlyph {
+            baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
             source: plasmoidContainer.panelGlyph("device-notifier-symbolic")
         }
     }
@@ -402,6 +409,7 @@ AbstractItem {
     Component {
         id: volumeGlyph
         PanelStatusGlyph {
+            baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
             readonly property var sink: plasmoidContainer.trayRoot.panelAudioSink
             readonly property bool available: !!sink && sink.name !== "auto_null"
             readonly property bool muted: available ? !!sink.muted : true
@@ -425,6 +433,7 @@ AbstractItem {
     Component {
         id: brightnessGlyph
         PanelStatusGlyph {
+            baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
             source: plasmoidContainer.panelGlyph("brightness-high-symbolic")
         }
     }
@@ -432,6 +441,7 @@ AbstractItem {
     Component {
         id: notificationsGlyph
         PanelStatusGlyph {
+            baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
             source: plasmoidContainer.panelGlyph("notifications-symbolic")
         }
     }
@@ -439,6 +449,7 @@ AbstractItem {
     Component {
         id: cameraGlyph
         PanelStatusGlyph {
+            baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
             source: plasmoidContainer.panelGlyph(plasmoidContainer.plasmoidIconOr("camera-web-symbolic"))
         }
     }
@@ -446,6 +457,7 @@ AbstractItem {
     Component {
         id: printerGlyph
         PanelStatusGlyph {
+            baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
             source: plasmoidContainer.panelGlyph("document-print-symbolic")
         }
     }
@@ -453,6 +465,7 @@ AbstractItem {
     Component {
         id: displayGlyph
         PanelStatusGlyph {
+            baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
             source: plasmoidContainer.panelGlyph("preferences-desktop-display-symbolic")
         }
     }
@@ -460,6 +473,7 @@ AbstractItem {
     Component {
         id: keyboardGlyph
         PanelStatusGlyph {
+            baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
             source: plasmoidContainer.panelGlyph(plasmoidContainer.plasmoidIconOr("input-keyboard-symbolic"))
         }
     }
@@ -467,6 +481,7 @@ AbstractItem {
     Component {
         id: inputMethodGlyph
         PanelStatusGlyph {
+            baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
             source: plasmoidContainer.panelGlyph(plasmoidContainer.plasmoidIconOr("input-keyboard-virtual-symbolic"))
         }
     }
@@ -474,6 +489,7 @@ AbstractItem {
     Component {
         id: mediaControllerGlyph
         PanelStatusGlyph {
+            baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
             source: plasmoidContainer.panelGlyph(plasmoidContainer.plasmoidIconOr("applications-multimedia-symbolic"))
         }
     }
@@ -481,6 +497,7 @@ AbstractItem {
     Component {
         id: dwellClickerGlyph
         PanelStatusGlyph {
+            baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
             source: plasmoidContainer.panelGlyph(plasmoidContainer.plasmoidIconOr("input-mouse-click-left-symbolic"))
         }
     }
@@ -488,6 +505,7 @@ AbstractItem {
     Component {
         id: weatherGlyph
         PanelStatusGlyph {
+            baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
             source: plasmoidContainer.panelGlyph(plasmoidContainer.plasmoidIconOr("weather-clear-symbolic"))
         }
     }
@@ -495,6 +513,7 @@ AbstractItem {
     Component {
         id: diskQuotaGlyph
         PanelStatusGlyph {
+            baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
             source: plasmoidContainer.panelGlyph(plasmoidContainer.plasmoidIconOr("disk-quota-symbolic"))
         }
     }
@@ -502,6 +521,7 @@ AbstractItem {
     Component {
         id: kdeConnectGlyph
         PanelStatusGlyph {
+            baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
             source: plasmoidContainer.panelGlyph(plasmoidContainer.plasmoidIconOr("kdeconnect-symbolic"))
         }
     }
@@ -509,6 +529,7 @@ AbstractItem {
     Component {
         id: vaultGlyph
         PanelStatusGlyph {
+            baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
             source: plasmoidContainer.panelGlyph(plasmoidContainer.plasmoidIconOr("plasmavault-symbolic"))
         }
     }
@@ -516,6 +537,7 @@ AbstractItem {
     Component {
         id: kateSessionsGlyph
         PanelStatusGlyph {
+            baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
             source: plasmoidContainer.panelGlyph("kate-symbolic")
         }
     }
@@ -523,6 +545,7 @@ AbstractItem {
     Component {
         id: contactsGlyph
         PanelStatusGlyph {
+            baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
             source: plasmoidContainer.panelGlyph("im-user-symbolic")
         }
     }

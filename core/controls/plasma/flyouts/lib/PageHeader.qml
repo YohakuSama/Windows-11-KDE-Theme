@@ -33,12 +33,12 @@ RowLayout {
         objectName: "wmDetailBack"
         nativeRole: header.LayoutMirroring.enabled || Application.layoutDirection === Qt.RightToLeft
             ? "go-next-symbolic" : "go-previous-symbolic"
-        Layout.preferredWidth: nativeIcon.length > 0 ? 36 : implicitWidth
-        Layout.preferredHeight: 36
+        Layout.preferredWidth: nativeIcon.length > 0 ? 34 : implicitWidth
+        Layout.preferredHeight: 34
         Layout.alignment: Qt.AlignVCenter
         text: i18n("Back")
-        icon.width: 18
-        icon.height: 18
+        icon.width: 16
+        icon.height: 16
         onClicked: header.back()
         PlasmaComponents3.ToolTip { text: parent.text }
     }

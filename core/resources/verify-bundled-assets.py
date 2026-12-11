@@ -106,6 +106,14 @@ def verify_cursor_assets(root: Path, *, allow_flattened: bool = False, repair: b
     return manifest
 
 
+def _has_tangent_border_curve(raw: bytes) -> bool:
+    """Return True only when quadratic Bezier arcs touch the outer 0/2048 box (e.g. refresh ring)."""
+    return (
+        (b" 0Q" in raw or b"Q0 " in raw or b"M0 " in raw)
+        and (b" 2048Q" in raw or b"Q2048 " in raw or b"M2048 " in raw)
+    )
+
+
 def _transform_theme_svg(raw: bytes, *, dark: bool) -> tuple[bytes, bool]:
     """Adapt a verified 26H2 SVG for dark/light XDG icon themes without mutating native-assets.
 
@@ -113,16 +121,19 @@ def _transform_theme_svg(raw: bytes, *, dark: bool) -> tuple[bytes, bool]:
        windows-modern-light) into #current-color-scheme so non-KIconEngine renderers (Qt6
        QSvgIconEngine, AppletConfiguration ConfigView, GTK 3/4, Electron, QImageReader) never
        invert dark-on-dark or light-on-light, while KIconEngine still recolors FollowsColorScheme.
-    2. Expands full-bleed Segoe Fluent viewBox="0 0 2048 2048" to "-86 -86 2220 2220" (~0.93 px
-       AA breathing room at 24x24 px) so outer arcs like view-refresh-symbolic never clip.
+    2. Adds a 0.5px@24px (-44..2092) anti-aliasing margin ONLY on full-bleed circular arcs that
+       touch both 0 and 2048 borders (such as view-refresh-symbolic), preserving 1:1 optical scale
+       across all other symbolic icons.
     """
     if b"ColorScheme-Text" not in raw:
         return raw, False
-    out = raw.replace(
-        b'viewBox="0 0 2048 2048"',
-        b'viewBox="-86 -86 2220 2220"',
-        1,
-    )
+    out = raw
+    if _has_tangent_border_curve(raw):
+        out = out.replace(
+            b'viewBox="0 0 2048 2048"',
+            b'viewBox="-44 -44 2136 2136"',
+            1,
+        )
     target_ink = b"#fcfcfc" if dark else b"#1e1e1e"
     out = out.replace(
         b".ColorScheme-Text {color:#232629;}",

@@ -88,10 +88,13 @@ function taskbarRunningIndicatorColor(dark, active, attention, accentColor) {
 }
 
 // KDE Plasma / Kirigami SVG & FreeType optical calibration for 16 DIP taskbar tray slots:
-// Genuine Windows 11 26H2 renders "中"/"英" IME indicators and the Notification Bell
-// visually slightly larger (~23-25px ink at 150%) than status pictograms (Wi-Fi 18-19px,
-// Volume 22px, Battery 21px) and the overflow chevron (17x10px), while Qt QSvgRenderer
-// linear coverage AA renders ~6-10% lighter/smaller than DirectWrite stem darkening.
+// - Status pictograms with internal em-box bearings (Wi-Fi 0.703em, Volume 0.843em,
+//   Battery 0.625em body): 1.125x (18 DIP -> Wi-Fi 27x20px, Volume 27x22px, Battery 33x22px
+//   at 150%), while full-bleed 1.000em status glyphs (Bluetooth, USB, Clipboard, etc.)
+//   are normalized by glyphOpticalMetrics (0.88-0.90x -> ~21-22px tall) so they never tower.
+// - Full-em CJK IME indicators ("中"/"英", 0.875-0.938em) and overflow chevron ("^", 0.750x0.406em):
+//   1.000x (16 DIP -> IME 21-22px ink, chevron 18x10px at 150%).
+// - Notification bell (0.812x0.938em) and freedesktop app SNI icons: 1.0625x (17 DIP -> ~22px ink).
 function clampPanelExtent(base, minVal, maxExtent) {
     if (maxExtent === undefined || !Number.isFinite(maxExtent))
         return Math.max(minVal, base);
@@ -99,17 +102,25 @@ function clampPanelExtent(base, minVal, maxExtent) {
 }
 
 function panelChevronExtent(slotSize, maxExtent) {
-    return clampPanelExtent(Math.round(slotSize * 0.9375), 12, maxExtent);
+    return clampPanelExtent(Math.round(slotSize), 12, maxExtent);
 }
 
 function panelStatusGlyphExtent(slotSize, maxExtent) {
-    return clampPanelExtent(Math.round(slotSize * 1.0625), 1, maxExtent);
-}
-
-function panelProminentGlyphExtent(slotSize, maxExtent) {
     return clampPanelExtent(Math.round(slotSize * 1.125), 1, maxExtent);
 }
 
+function panelAppIconExtent(slotSize, maxExtent) {
+    return clampPanelExtent(Math.round(slotSize * 1.0625), 1, maxExtent);
+}
+
+function panelImeGlyphExtent(slotSize, maxExtent) {
+    return clampPanelExtent(Math.round(slotSize), 11, maxExtent);
+}
+
+function panelProminentGlyphExtent(slotSize, maxExtent) {
+    return clampPanelExtent(Math.round(slotSize * 1.0625), 1, maxExtent);
+}
+
 function panelImeFontPixelSize(slotSize, maxExtent) {
-    return clampPanelExtent(Math.round(slotSize), 10, maxExtent);
+    return clampPanelExtent(Math.round(slotSize * 0.9375), 10, maxExtent);
 }

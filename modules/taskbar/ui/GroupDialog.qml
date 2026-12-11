@@ -410,8 +410,8 @@ PlasmaCore.PopupPlasmaWindow {
 
                             Kirigami.Icon {
                                 anchors.centerIn: parent
-                                width: 12
-                                height: 12
+                                width: 14
+                                height: 14
                                 source: groupDialog.tasksRoot.backend.normalizedPanelIcon("window-close")
                                 roundToIconSize: false
                                 isMask: true

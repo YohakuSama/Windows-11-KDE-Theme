@@ -388,7 +388,7 @@ KCMUtils.SimpleKCM {
         modality: Qt.WindowModal
         parentWindow: appearancePage.Window.window
 
-        property font fontChosen: null
+        property font fontChosen
 
         onAccepted: {
             fontChosen = font

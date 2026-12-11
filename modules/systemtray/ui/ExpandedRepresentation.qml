@@ -376,8 +376,9 @@ Item {
                     visible: qAction && qAction.visible
                     contentItem: Kirigami.Icon {
                         anchors.centerIn: parent
-                        active: actionButton.hovered
-                        implicitWidth: Kirigami.Units.iconSizes.smallMedium
+                        active: false
+                        roundToIconSize: false
+                        implicitWidth: Kirigami.Units.iconSizes.small
                         implicitHeight: implicitWidth
                         source: actionButton.qAction ? actionButton.qAction.icon.name : ""
                     }
@@ -420,9 +421,10 @@ Item {
                 Kirigami.Icon {
                     parent: actionsButton
                     anchors.centerIn: parent
-                    active: actionsButton.hovered
-                    implicitWidth: Kirigami.Units.iconSizes.smallMedium
-                    implicitHeight: implicitWidth
+                    active: false
+                    roundToIconSize: false
+                    width: Kirigami.Units.iconSizes.small
+                    height: width
                     source: actionsButton.singleAction !== null ? actionsButton.singleAction.icon.name : ""
                     visible: actionsButton.singleAction
                 }

@@ -232,7 +232,7 @@ ColumnLayout {
             objectName: "wmQuickTileDetailsGlyph"
             x: arrowMA.x + (arrowMA.width - width) / 2
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.max(8, Math.round(12 * tile.uiScale))
+            width: Math.max(10, Math.round(13 * tile.uiScale))
             height: width
             roundToIconSize: false
             roleName: tile.mirroredLayout ? "go-previous-symbolic" : "go-next-symbolic"

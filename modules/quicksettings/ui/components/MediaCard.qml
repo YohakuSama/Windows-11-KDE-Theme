@@ -154,7 +154,7 @@ Rectangle {
         contentItem: Item {
             NativeGlyph {
                 anchors.centerIn: parent
-                width: Math.max(10, Math.round(12 * card.uiScale))
+                width: Math.max(11, Math.round(14 * card.uiScale))
                 height: width
                 roleName: (navControl.forward !== navControl.mirrored)
                     ? "go-next-symbolic" : "go-previous-symbolic"

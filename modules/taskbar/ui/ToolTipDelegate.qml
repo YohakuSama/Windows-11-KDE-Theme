@@ -293,8 +293,8 @@ Loader {
 
                                 Kirigami.Icon {
                                     anchors.centerIn: parent
-                                    width: 12
-                                    height: 12
+                                    width: toolTipDelegate.closeGlyphCanvas
+                                    height: toolTipDelegate.closeGlyphCanvas
                                     source: toolTipDelegate.backend.normalizedPanelIcon("window-close")
                                     roundToIconSize: false
                                     isMask: true

@@ -136,7 +136,7 @@ ContainmentItem {
         : TrayMetrics.panelStatusGlyphExtent(coreItemSize, height)
     readonly property int batteryPercentageWidth: Math.ceil(batteryPercentMetrics.advanceWidth)
     readonly property int batteryContentWidth: panelHasBattery
-        ? Math.ceil(batteryGlyphSize * 1.25) + (showPanelBatteryPercentage ? 3 + batteryPercentageWidth : 0)
+        ? Math.ceil(batteryGlyphSize * 1.25) + (showPanelBatteryPercentage ? 2 + batteryPercentageWidth : 0)
         : coreItemSize
 
     readonly property alias visibleLayout: tasksGrid

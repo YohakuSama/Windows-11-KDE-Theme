@@ -148,11 +148,11 @@ ColumnLayout {
         NativeGlyph {
             anchors.left: searchField.LayoutMirroring.enabled ? undefined : parent.left
             anchors.right: searchField.LayoutMirroring.enabled ? parent.right : undefined
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
+            anchors.leftMargin: 9
+            anchors.rightMargin: 9
             anchors.verticalCenter: parent.verticalCenter
-            width: 14
-            height: 14
+            width: 16
+            height: 16
             roleName: "edit-find-symbolic"
             foreground: Kirigami.Theme.textColor
             opacity: 0.72
@@ -162,7 +162,7 @@ ColumnLayout {
             id: clearSearchButton
             objectName: "wmEmojiSearchClear"
             visible: searchField.text.length > 0
-            nativeRole: "edit-clear"
+            nativeRole: "window-close-symbolic"
             anchors.left: searchField.LayoutMirroring.enabled ? parent.left : undefined
             anchors.right: searchField.LayoutMirroring.enabled ? undefined : parent.right
             anchors.leftMargin: 3
@@ -171,8 +171,8 @@ ColumnLayout {
             width: 26
             height: 26
             text: i18nd("plasma_applet_org.kde.windowsmodern.systemtray", "Clear search")
-            icon.width: 12
-            icon.height: 12
+            icon.width: 11
+            icon.height: 11
             onClicked: {
                 searchField.clear();
                 searchField.forceActiveFocus();

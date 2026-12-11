@@ -29,7 +29,7 @@ AbstractItem {
         id: iconItem
         parent: taskIcon.iconContainer
         anchors.centerIn: iconItem.parent
-        readonly property int appIconExtent: TrayMetrics.panelStatusGlyphExtent(
+        readonly property int appIconExtent: TrayMetrics.panelAppIconExtent(
             iconItem.parent.height, Math.min(taskIcon.width, taskIcon.height))
         width: appIconExtent
         height: appIconExtent

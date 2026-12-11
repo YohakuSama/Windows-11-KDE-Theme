@@ -687,8 +687,8 @@ Item {
                             NativeGlyph {
                                 id: kcmSearchGlyph
                                 anchors.centerIn: parent
-                                width: 18
-                                height: 18
+                                width: 20
+                                height: 20
                                 roleName: parent.kcmGlyphRole
                                 visible: parent.kcmGlyphRole.length > 0 && nativeSource.length > 0
                             }
@@ -1040,8 +1040,8 @@ Item {
                                 visible: !actionDelegate.isSeparator
                                     && Array.isArray(actionDelegate.modelData.subActions)
                                     && actionDelegate.modelData.subActions.length > 0
-                                Layout.preferredWidth: 12
-                                Layout.preferredHeight: 12
+                                Layout.preferredWidth: 14
+                                Layout.preferredHeight: 14
                                 Layout.alignment: Qt.AlignVCenter
                                 NativeGlyph {
                                     anchors.fill: parent

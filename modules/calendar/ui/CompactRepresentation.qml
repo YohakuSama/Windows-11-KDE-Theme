@@ -584,6 +584,7 @@ MouseArea {
             contentItem: Item {
                 Kirigami.Icon {
                     anchors.centerIn: parent
+                    anchors.verticalCenterOffset: Plasmoid.formFactor === PlasmaCore.Types.Vertical ? 0 : 0.5
                     width: Math.min(main.bellIconSize, parent.width, parent.height)
                     height: width
                     roundToIconSize: false

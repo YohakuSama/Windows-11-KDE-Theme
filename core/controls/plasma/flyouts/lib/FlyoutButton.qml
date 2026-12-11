@@ -65,8 +65,8 @@ PlasmaComponents3.Button {
     leftPadding: 12
     rightPadding: 12
     spacing: 6
-    icon.width: 14
-    icon.height: 14
+    icon.width: 15
+    icon.height: 15
     font.pixelSize: 12
     icon.color: foregroundColor
     palette.buttonText: foregroundColor
@@ -98,8 +98,11 @@ PlasmaComponents3.Button {
             implicitHeight: control.icon.height
 
             Kirigami.Icon {
+                readonly property var optical: NativeAssets.glyphOpticalMetrics(control.effectiveIconSource || control.nativeIconName)
                 anchors.centerIn: parent
-                width: Math.min(parent.width, parent.height)
+                anchors.horizontalCenterOffset: Math.round(optical.dx * width * 2) * 0.5
+                anchors.verticalCenterOffset: Math.round(optical.dy * height * 2) * 0.5
+                width: Math.min(parent.width, parent.height) * optical.scale
                 height: width
                 source: control.effectiveIconSource
                 fallback: control.preserveActionIcon && control.nativeIconSource.length === 0 ? "tools-symbolic" : ""

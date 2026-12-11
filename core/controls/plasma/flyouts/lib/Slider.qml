@@ -311,9 +311,10 @@ Item {
 
             Row {
                 anchors.centerIn: parent
-                spacing: Math.round(2 * root.controlScale)
-                readonly property int glyphExtent: Math.max(8, Math.round((root.reserveDetailsSpace ? 16 : 18) * root.controlScale))
+                spacing: 0
+                readonly property int glyphExtent: Math.max(12, Math.round((root.reserveDetailsSpace ? 16 : 18) * root.controlScale))
                 Components.NativeGlyph {
+                    anchors.verticalCenter: parent.verticalCenter
                     visible: !root.soundOutputDetails && nativeSource.length > 0
                     width: parent.glyphExtent
                     height: parent.glyphExtent
@@ -321,6 +322,7 @@ Item {
                 }
                 Kirigami.Icon {
                     objectName: "wmNativeSoundOutputGlyph"
+                    anchors.verticalCenter: parent.verticalCenter
                     visible: root.soundOutputDetails && String(root.nativeSoundOutputAsset).length > 0
                     width: parent.glyphExtent
                     height: parent.glyphExtent
@@ -332,8 +334,11 @@ Item {
                 }
                 Components.NativeGlyph {
                     objectName: "wmFluentSliderDetailsChevron"
-                    width: Math.max(6, Math.round((root.reserveDetailsSpace ? 8 : 12) * root.controlScale))
-                    height: parent.glyphExtent
+                    anchors.verticalCenter: parent.verticalCenter
+                    // go-next-symbolic occupies 0.406x0.750em inside its 2048 square em-box;
+                    // keep a 12-13 DIP square slot so Kirigami never collapses min(width,height) to 8 DIP.
+                    width: Math.max(11, Math.round((root.reserveDetailsSpace ? 12 : 14) * root.controlScale))
+                    height: width
                     roleName: (root.LayoutMirroring.enabled || slider.mirrored)
                         ? "go-previous-symbolic" : "go-next-symbolic"
                     roundToIconSize: false

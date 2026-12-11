@@ -570,7 +570,7 @@ ColumnLayout {
 
                         Components.NativeGlyph {
                             anchors.centerIn: parent
-                            width: Math.max(10, Math.round(11 * actionPanel.uiScale))
+                            width: Math.max(11, Math.round(12 * actionPanel.uiScale))
                             height: width
                             roleName: "window-unpin-symbolic"
                             fallbackRoleName: "list-remove-symbolic"
@@ -665,7 +665,7 @@ ColumnLayout {
                 Keys.onSpacePressed: event => { if (!event.isAutoRepeat) navigate(); }
                 Components.NativeGlyph {
                     anchors.centerIn: parent
-                    width: Math.max(8, Math.round(10 * actionPanel.uiScale))
+                    width: Math.max(10, Math.round(12 * actionPanel.uiScale))
                     height: width
                     roleName: pageArrow.atEnd ? "wm-quick-page-up-symbolic" : "wm-quick-page-down-symbolic"
                     foreground: actionPanel.dark ? "#CCCCCC" : "#737373"
