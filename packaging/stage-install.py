@@ -57,7 +57,7 @@ LOCKSCREEN_PACKAGE = "plasma/shells/org.kde.windowsmodern.lockscreen"
 
 PLUGIN_SPECS = {
     "lockscreen": {
-        "src": "modules/lockscreen/native",
+        "src": "plasma/lockscreen-native",
         "so_name": "libwindowsmodernlockescape.so",
         "subdir": LOCKSCREEN_PACKAGE + "/contents/lockscreen/native",
         "share_relative": True,

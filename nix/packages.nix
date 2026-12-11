@@ -174,7 +174,7 @@ let
     dontConfigure = true;
     buildPhase = ''
       runHook preBuild
-      cmake -S modules/lockscreen/native -B wm-build-lockscreen -G Ninja -DCMAKE_BUILD_TYPE=Release
+      cmake -S plasma/lockscreen-native -B wm-build-lockscreen -G Ninja -DCMAKE_BUILD_TYPE=Release
       cmake --build wm-build-lockscreen --parallel "$NIX_BUILD_CORES"
       runHook postBuild
     '';
