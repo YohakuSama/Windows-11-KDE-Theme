@@ -136,6 +136,7 @@ Item {
         positionWindow();
         Qt.callLater(function() {
             if (!root.opened) return;
+            root.positionWindow();
             queryField.forceActiveFocus();
             queryField.selectAll();
         });

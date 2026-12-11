@@ -298,6 +298,7 @@ Item {
                         readonly property bool recentDocumentRow: row.modelData.actionId === "_kicker_recentDocument"
                         readonly property bool sectionTitleRow: row.modelData.type === "title"
                         readonly property string resolvedRole: Tools.actionIconRole(row.modelData)
+                        readonly property string fallbackRole: Tools.actionFallbackIconRole(row.modelData)
                         NativeGlyph {
                             id: actionGlyph
                             objectName: "wmStartActionGlyph"
@@ -306,12 +307,12 @@ Item {
                             roleName: parent.recentDocumentRow
                                 ? (!row.modelData.icon ? "document-open-symbolic" : "")
                                 : parent.resolvedRole
-                            fallbackRoleName: ""
+                            fallbackRoleName: parent.recentDocumentRow ? "" : parent.fallbackRole
                         }
                         Kirigami.Icon {
                             objectName: "wmStartRecentDocumentIcon"
                             anchors.fill: parent
-                            visible: (parent.recentDocumentRow || !actionGlyph.visible) && !!row.modelData.icon
+                            visible: parent.recentDocumentRow && !!row.modelData.icon
                             source: visible ? row.modelData.icon : ""
                             fallback: parent.recentDocumentRow ? "application-octet-stream" : ""
                             isMask: false

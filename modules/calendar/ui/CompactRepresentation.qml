@@ -254,13 +254,8 @@ MouseArea {
             clockGeometryProbe.restart();
         }
         onHeightChanged: if (visible) {
-            const prevH = lastMappedHeight;
             lastMappedHeight = height;
             clockPopupAnchor.sync();
-            if (prevH > 0 && height < prevH - 1) {
-                clockDialog.visualParent = null;
-                clockDialog.visualParent = clockPopupAnchor;
-            }
             if (main.clockPopupContent) main.clockPopupContent.scheduleSplitBlurGeometry();
             clockGeometryProbe.restart();
         }
@@ -340,8 +335,8 @@ MouseArea {
 
     // The panel sizes applets from their Layout hints; without them the
     // clock got a square cell and a full-year date overflowed it.
-    readonly property int leadingInset: 5
-    readonly property int trailingInset: showBell ? 2 : Kirigami.Units.smallSpacing
+    readonly property int leadingInset: 6
+    readonly property int trailingInset: showBell ? 2 : 6
     readonly property int bellCellWidth: 24
     // SegoeIcons bell/snooze glyphs fill 0.875-0.938em of their 2048 viewBox;
     // panelProminentGlyphExtent (18 DIP -> 23x25px ink at 150%) preserves Windows 11

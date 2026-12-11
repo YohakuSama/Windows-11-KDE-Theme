@@ -294,9 +294,13 @@ PlasmaExtras.Menu {
         id: startNewInstanceItem
         visible: menu.get(TaskManager.AbstractTasksModel.CanLaunchNewInstance)
         text: (menu.visualParent as Task)?.appName || i18n("Open new window")
-        icon: menu.backend.nativeMenuIcon("actions/window-new")
+        icon: menu.backend.normalizedPanelIcon(
+            menu.get(TaskManager.AbstractTasksModel.Decoration),
+            menu.get(TaskManager.AbstractTasksModel.LauncherUrlWithoutIcon),
+            menu.backend.iconThemeRevision)
 
         onClicked: tasksModel.requestNewInstance(menu.modelIndex)
+        Component.onCompleted: menu.backend.preserveMenuActionIcon(action)
     }
 
     PlasmaExtras.MenuItem {

@@ -11,12 +11,12 @@ import org.kde.plasma.configuration
 ConfigModel {
     ConfigCategory {
          name: i18n("General")
-         icon: "configure"
+         icon: "configure-symbolic"
          source: "ConfigGeneral.qml"
     }
     ConfigCategory {
          name: i18n("Colors")
-         icon: "preferences-desktop-color"
+         icon: "preferences-desktop-color-symbolic"
          source: "ConfigColors.qml"
     }
 }

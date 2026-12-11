@@ -69,18 +69,27 @@ function iconButtonExtent(thickness) {
     return thickness >= 44 ? Math.round(thickness * 44 / 48) : thickness;
 }
 
+function iconsOnlySpacingExtra(inputs) {
+    const adj = Number.isFinite(inputs.spacingAdjustment) ? inputs.spacingAdjustment : 1;
+    if (adj <= 0)
+        return -2;
+    if (adj > 1)
+        return Math.round((adj - 1) * 4);
+    return 0;
+}
+
 function preferredMaxWidth(inputs) {
     if (inputs.iconsOnly) {
         if (inputs.vertical) {
             if (inputs.width === 0) {
-                return 0
+                return 0;
             }
-            return inputs.width + verticalMargins(inputs);
+            return inputs.width;
         } else {
             if (inputs.height === 0) {
-                return 0
+                return 0;
             }
-            return iconButtonExtent(inputs.height) + horizontalMargins(inputs);
+            return Math.max(1, iconButtonExtent(inputs.height) + iconsOnlySpacingExtra(inputs));
         }
     }
 
@@ -127,13 +136,15 @@ function preferredMinHeight() {
 
 function preferredMaxHeight(inputs) {
     if (inputs.vertical) {
-        let taskPreferredSize = 0;
         if (inputs.iconsOnly) {
-            taskPreferredSize = iconButtonExtent(inputs.width) / maxStripes(inputs);
-        } else {
-            taskPreferredSize = Math.max(Kirigami.Units.iconSizes.sizeForLabels,
-                                         Kirigami.Units.iconSizes.medium);
+            if (inputs.width === 0) {
+                return 0;
+            }
+            const taskPreferredSize = (iconButtonExtent(inputs.width) + iconsOnlySpacingExtra(inputs)) / maxStripes(inputs);
+            return Math.max(1, Math.min(inputs.width / maxStripes(inputs), taskPreferredSize));
         }
+        const taskPreferredSize = Math.max(Kirigami.Units.iconSizes.sizeForLabels,
+                                           Kirigami.Units.iconSizes.medium);
         return verticalMargins(inputs) +
             Math.min(
                 // Do not allow the preferred icon size to exceed the width of
@@ -161,6 +172,12 @@ function spaceRequiredToShowText() {
 }
 
 function preferredMinLauncherWidth(inputs) {
+    if (inputs.iconsOnly && !inputs.vertical) {
+        if (inputs.height === 0) {
+            return 0;
+        }
+        return Math.max(1, iconButtonExtent(inputs.height) + iconsOnlySpacingExtra(inputs));
+    }
     const horizontalExtent = inputs.iconsOnly ? iconButtonExtent(inputs.height) : inputs.height;
     const baseWidth = inputs.vertical ? preferredMinHeight() : Math.min(horizontalExtent, Kirigami.Units.iconSizes.small * 3);
 

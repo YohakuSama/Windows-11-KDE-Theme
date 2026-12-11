@@ -54,6 +54,7 @@ PlasmaCore.ToolTipArea {
 
     property bool wasExpanded
     property bool suppressLatchedHover: false
+    property bool closingPress: false
 
     TapHandler {
         id: arrowTap
@@ -62,8 +63,10 @@ PlasmaCore.ToolTipArea {
                 if (tooltip.focus)
                     tooltip.focus = false;
                 tooltip.wasExpanded = tooltip.trayState.overflowSessionOpen;
+                tooltip.closingPress = tooltip.wasExpanded;
             }
         }
+        onCanceled: tooltip.closingPress = false
         onTapped: (eventPoint, button) => {
             tooltip.trayState.toggleHome(true, tooltip.wasExpanded);
             tooltip.resetHiddenSelectionRequested();
@@ -79,22 +82,24 @@ PlasmaCore.ToolTipArea {
         readonly property bool arrowActive: tooltip.trayState.overflowSessionOpen
         onArrowActiveChanged: {
             if (!arrowActive) {
+                tooltip.closingPress = false;
                 if (tooltip.focus)
                     tooltip.focus = false;
                 if (arrowHover.hovered)
                     tooltip.suppressLatchedHover = true;
-            } else {
-                tooltip.suppressLatchedHover = false;
+            } else if (arrowHover.hovered && !arrowTap.pressed) {
+                tooltip.suppressLatchedHover = true;
             }
         }
-        readonly property bool arrowHovered: (!tooltip.suppressLatchedHover && arrowHover.hovered)
+        readonly property bool arrowHovered: (!tooltip.closingPress && !tooltip.suppressLatchedHover && arrowHover.hovered)
             || (tooltip.activeFocus && !arrowActive)
         readonly property bool visibleState: arrowHovered || arrowTap.pressed || arrowActive
-        property color lastFillColor: ControlMetrics.taskbarTileFill(darkPanel, false, true, false, false)
+        readonly property color restFadeFill: ControlMetrics.taskbarTileFill(darkPanel, false, true, false, false)
+        property color lastFillColor: restFadeFill
         property color lastStrokeColor: ControlMetrics.taskbarTileStroke(darkPanel, false, true, false, false)
         readonly property color targetFill: ControlMetrics.taskbarTileFill(darkPanel, arrowActive, arrowHovered, arrowTap.pressed, false)
         readonly property color targetStroke: ControlMetrics.taskbarTileStroke(darkPanel, arrowActive, arrowHovered, arrowTap.pressed, false)
-        onTargetFillChanged: if (visibleState) lastFillColor = targetFill
+        onTargetFillChanged: if (visibleState) lastFillColor = tooltip.closingPress ? restFadeFill : targetFill
         onTargetStrokeChanged: if (visibleState) lastStrokeColor = targetStroke
         x: hoverRect.x
         y: hoverRect.y
@@ -113,7 +118,10 @@ PlasmaCore.ToolTipArea {
     HoverHandler {
         id: arrowHover
         onPointChanged: tooltip.suppressLatchedHover = false
-        onHoveredChanged: if (!hovered) tooltip.suppressLatchedHover = false
+        onHoveredChanged: if (!hovered) {
+            tooltip.suppressLatchedHover = false;
+            tooltip.closingPress = false;
+        }
     }
 
     Kirigami.Icon {

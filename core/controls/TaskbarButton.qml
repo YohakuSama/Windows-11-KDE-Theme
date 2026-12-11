@@ -29,6 +29,7 @@ MouseArea {
     property bool selectedIconIsMask: iconIsMask
     property bool selected: false
     property bool fullBleedGlyph: false
+    property bool opticalSearchGlyph: false
     property bool searchTiltAnimation: false
     property Component customGlyph: null
     // Only a reviewed absolute native resource path is passed by our applets.
@@ -59,33 +60,38 @@ MouseArea {
     property bool forceHovered: false
     property bool forcePressed: false
     property bool suppressLatchedHover: false
+    property bool closingPress: false
 
     signal triggered()
 
     onSelectedChanged: {
         if (!selected) {
+            closingPress = false;
             if (focus)
                 focus = false;
             if (containsMouse && !forceHovered)
                 suppressLatchedHover = true;
-        } else {
-            suppressLatchedHover = false;
+        } else if (containsMouse && !forceHovered && !containsPress) {
+            suppressLatchedHover = true;
         }
     }
 
     readonly property bool showPressed: forcePressed || containsPress
-    readonly property bool showHovered: forceHovered || (!suppressLatchedHover && containsMouse) || (activeFocus && !selected)
+    readonly property bool showHovered: forceHovered || (!closingPress && !suppressLatchedHover && containsMouse) || (activeFocus && !selected)
     readonly property bool animationsEnabled: Kirigami.Units.shortDuration > 0
 
     // The colour scheme decides: light text means a dark taskbar.
     readonly property bool darkTheme: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.textColor)
                                       === Kirigami.ColorUtils.Light
 
-    // Full-bleed shell assets (Search, Task View) use the 24 DIP optical canvas;
-    // padded theme/app icons use the 28 DIP canvas (~24.5 DIP visible ink).
-    readonly property int glyphSize: fullBleedGlyph
-        ? TaskbarGeometry.shellGlyphSize(width, height)
-        : TaskbarGeometry.iconCanvasSize(width, height)
+    // Task View (full-bleed 24x24 SVG) uses the 24 DIP optical canvas; imported
+    // 64x64 Search PNGs (with 3px transparent bearing + thin circular ring) use
+    // 26 DIP (~23.8 DIP visible ink); padded 48/64px app icons use 28 DIP (~24.5 DIP ink).
+    readonly property int glyphSize: opticalSearchGlyph
+        ? TaskbarGeometry.searchGlyphSize(width, height)
+        : (fullBleedGlyph
+            ? TaskbarGeometry.shellGlyphSize(width, height)
+            : TaskbarGeometry.iconCanvasSize(width, height))
 
     property real iconScale: 1.0
     property real iconRotation: 0.0
@@ -188,8 +194,16 @@ MouseArea {
 
     onEntered: suppressLatchedHover = false
     onPositionChanged: suppressLatchedHover = false
-    onExited: suppressLatchedHover = false
-    onPressed: if (button.focus) button.focus = false
+    onExited: {
+        suppressLatchedHover = false;
+        closingPress = false;
+    }
+    onPressed: {
+        if (button.focus)
+            button.focus = false;
+        closingPress = button.selected;
+    }
+    onCanceled: closingPress = false
     onClicked: button.triggered()
 
     Keys.onPressed: event => {
@@ -228,7 +242,9 @@ MouseArea {
             button.darkTheme, button.selected, button.showHovered, button.showPressed, false)
         readonly property color targetStroke: TaskbarGeometry.tileStrokeColor(
             button.darkTheme, button.selected, button.showHovered, button.showPressed, false)
-        onTargetFillChanged: if (visibleState) lastFillColor = targetFill
+        readonly property color restFadeFill: TaskbarGeometry.tileFillColor(
+            button.darkTheme, false, true, false, false)
+        onTargetFillChanged: if (visibleState) lastFillColor = button.closingPress ? restFadeFill : targetFill
         onTargetStrokeChanged: if (visibleState) lastStrokeColor = targetStroke
         Component.onCompleted: {
             if (visibleState) {

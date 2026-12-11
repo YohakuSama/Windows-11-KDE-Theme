@@ -80,6 +80,7 @@ public:
     Q_INVOKABLE QVariantList placesActions(const QUrl &launcherUrl, bool showAllPlaces, QObject *parent);
     Q_INVOKABLE QVariantList recentDocumentActions(const QUrl &launcherUrl, QObject *parent);
     Q_INVOKABLE void setActionGroup(QAction *action) const;
+    Q_INVOKABLE void preserveMenuActionIcon(QAction *action) const;
 
     Q_INVOKABLE QRect globalRect(QQuickItem *item) const;
     Q_INVOKABLE QVariant normalizedPanelIcon(const QVariant &decoration,

@@ -92,14 +92,95 @@ void SystemTray::registerShellShortcuts(QQuickItem *representation)
 
 QRect SystemTray::runDialogArea(QQuickItem *anchor) const
 {
-    auto *output = QGuiApplication::screenAt(QCursor::pos());
-    if (!output && anchor && anchor->window()) {
+    QScreen *output = nullptr;
+    if (anchor && anchor->window() && anchor->window()->screen()) {
         output = anchor->window()->screen();
+    }
+    if (QScreen *cursorScreen = QGuiApplication::screenAt(QCursor::pos())) {
+        if (!output || QCursor::pos() != QPoint(0, 0)) {
+            output = cursorScreen;
+        }
     }
     if (!output) {
         output = QGuiApplication::primaryScreen();
     }
-    return output ? output->availableGeometry() : QRect();
+    if (!output) {
+        return QRect();
+    }
+
+    QRect area = output->availableGeometry();
+    const QRect screenGeo = output->geometry();
+
+    // On Qt 6 Wayland, QScreen::availableGeometry() equals full output->geometry() because
+    // Wayland xdg_output does not subtract zwlr_layer_surface_v1 panel exclusive zones.
+    // Subtract our own panel's strut along Plasma::Applet::location() and any other visible
+    // PanelView docks on the same output so Win+R sits 12 DIP clear of the taskbar.
+    if (anchor && anchor->window() && anchor->window()->screen() == output) {
+        const QWindow *panelWin = anchor->window();
+        switch (location()) {
+        case Plasma::Types::BottomEdge: {
+            const int h = panelWin->height();
+            if (h > 0 && h < screenGeo.height() / 2) {
+                area.setBottom(std::min(area.bottom(), screenGeo.bottom() - h));
+            }
+            break;
+        }
+        case Plasma::Types::TopEdge: {
+            const int h = panelWin->height();
+            if (h > 0 && h < screenGeo.height() / 2) {
+                area.setTop(std::max(area.top(), screenGeo.top() + h));
+            }
+            break;
+        }
+        case Plasma::Types::LeftEdge: {
+            const int w = panelWin->width();
+            if (w > 0 && w < screenGeo.width() / 2) {
+                area.setLeft(std::max(area.left(), screenGeo.left() + w));
+            }
+            break;
+        }
+        case Plasma::Types::RightEdge: {
+            const int w = panelWin->width();
+            if (w > 0 && w < screenGeo.width() / 2) {
+                area.setRight(std::min(area.right(), screenGeo.right() - w));
+            }
+            break;
+        }
+        default:
+            break;
+        }
+    }
+
+    for (const QWindow *win : QGuiApplication::topLevelWindows()) {
+        if (!win || !win->isVisible() || win->screen() != output) {
+            continue;
+        }
+        if (anchor && win == anchor->window()) {
+            continue;
+        }
+        if (!win->inherits("PanelView") && !win->inherits("PlasmaQuick::ContainmentView")) {
+            continue;
+        }
+        const QRect wg = win->geometry();
+        if (!wg.isValid() || wg == screenGeo) {
+            continue;
+        }
+        if (wg.width() >= screenGeo.width() * 3 / 4 && wg.height() > 0 && wg.height() < screenGeo.height() / 3) {
+            if (std::abs(wg.bottom() - screenGeo.bottom()) <= 4) {
+                area.setBottom(std::min(area.bottom(), screenGeo.bottom() - wg.height()));
+            } else if (std::abs(wg.top() - screenGeo.top()) <= 4 && wg.top() > 0) {
+                area.setTop(std::max(area.top(), screenGeo.top() + wg.height()));
+            }
+        } else if (wg.height() >= screenGeo.height() * 3 / 4 && wg.width() > 0 && wg.width() < screenGeo.width() / 3) {
+            if (std::abs(wg.right() - screenGeo.right()) <= 4) {
+                area.setRight(std::min(area.right(), screenGeo.right() - wg.width()));
+            } else if (std::abs(wg.left() - screenGeo.left()) <= 4 && wg.left() > 0) {
+                area.setLeft(std::max(area.left(), screenGeo.left() + wg.width()));
+            }
+        }
+    }
+
+    return area;
 }
 
 bool SystemTray::runCommand(const QString &command)

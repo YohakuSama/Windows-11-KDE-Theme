@@ -87,14 +87,18 @@ function taskbarRunningIndicatorColor(dark, active, attention, accentColor) {
     return dark ? "#8BFFFFFF" : "#72000000";
 }
 
-// KDE Plasma / Kirigami SVG & FreeType optical calibration for 16 DIP taskbar tray slots:
-// - Status pictograms with internal em-box bearings (Wi-Fi 0.703em, Volume 0.843em,
-//   Battery 0.625em body): 1.125x (18 DIP -> Wi-Fi 27x20px, Volume 27x22px, Battery 33x22px
-//   at 150%), while full-bleed 1.000em status glyphs (Bluetooth, USB, Clipboard, etc.)
-//   are normalized by glyphOpticalMetrics (0.88-0.90x -> ~21-22px tall) so they never tower.
-// - Full-em CJK IME indicators ("中"/"英", 0.875-0.938em) and overflow chevron ("^", 0.750x0.406em):
-//   1.000x (16 DIP -> IME 21-22px ink, chevron 18x10px at 150%).
-// - Notification bell (0.812x0.938em) and freedesktop app SNI icons: 1.0625x (17 DIP -> ~22px ink).
+// KDE Plasma / Kirigami SVG & FreeType optical calibration for 16 DIP taskbar tray slots,
+// preserving genuine Windows 11 26H2 relative visual hierarchy:
+// - Overflow chevron ("^", 0.750x0.408em): 1.000x (16 DIP -> 18x10px at 150%).
+// - Status pictograms (Wi-Fi 0.704em, Volume 0.842em, Battery 0.625em body): 1.0625x (17 DIP ->
+//   Wi-Fi 25x18px, Volume 25x21px, Battery 32x21px at 150%), while full-bleed 1.000em vertical
+//   glyphs (Bluetooth, USB, etc.) are normalized to ~21px tall by glyphOpticalMetrics (0.85x).
+// - Full-em CJK IME indicators ("中"/"英") and Notification Bell: 1.125x (18 DIP -> ~23-24px ink
+//   at 150%), preserving Windows 11's native hierarchy where IME and Bell read slightly fuller
+//   than Wi-Fi/Volume/USB/Bluetooth.
+// - Third-party freedesktop panel SNI icons: 1.0625x (17 DIP -> ~21-22px ink).
+// - Overflow ("^") 5-column hidden icons grid: uniform 16 DIP status slot + 18 DIP padded-app
+//   canvas so every cell in the grid shares a uniform ~21-22px optical size without big/small jumps.
 function clampPanelExtent(base, minVal, maxExtent) {
     if (maxExtent === undefined || !Number.isFinite(maxExtent))
         return Math.max(minVal, base);
@@ -106,21 +110,29 @@ function panelChevronExtent(slotSize, maxExtent) {
 }
 
 function panelStatusGlyphExtent(slotSize, maxExtent) {
-    return clampPanelExtent(Math.round(slotSize * 1.125), 1, maxExtent);
+    return clampPanelExtent(Math.round(slotSize * 1.0625), 1, maxExtent);
 }
 
 function panelAppIconExtent(slotSize, maxExtent) {
     return clampPanelExtent(Math.round(slotSize * 1.0625), 1, maxExtent);
 }
 
+function overflowStatusGlyphExtent(slotSize, maxExtent) {
+    return clampPanelExtent(Math.round(slotSize), 1, maxExtent);
+}
+
+function overflowAppIconExtent(slotSize, maxExtent) {
+    return clampPanelExtent(Math.round(slotSize * 1.125), 1, maxExtent);
+}
+
 function panelImeGlyphExtent(slotSize, maxExtent) {
-    return clampPanelExtent(Math.round(slotSize), 11, maxExtent);
+    return clampPanelExtent(Math.round(slotSize * 1.125), 11, maxExtent);
 }
 
 function panelProminentGlyphExtent(slotSize, maxExtent) {
-    return clampPanelExtent(Math.round(slotSize * 1.0625), 1, maxExtent);
+    return clampPanelExtent(Math.round(slotSize * 1.125), 1, maxExtent);
 }
 
 function panelImeFontPixelSize(slotSize, maxExtent) {
-    return clampPanelExtent(Math.round(slotSize * 0.9375), 10, maxExtent);
+    return clampPanelExtent(Math.round(slotSize), 10, maxExtent);
 }

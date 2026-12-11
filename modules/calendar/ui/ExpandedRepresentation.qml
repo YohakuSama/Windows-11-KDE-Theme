@@ -135,8 +135,6 @@ FocusScope {
                 expandedRoot.previousCalendarPanelY = -1;
                 expandedRoot.previousPopupWindowY = -1;
                 expandedRoot.previousPopupWindowHeight = -1;
-                expandedRoot.focusChangePending = false;
-                focusSettleTimer.stop();
                 calendarView.clearPointerShiftGuard();
             }
         }
@@ -155,39 +153,13 @@ FocusScope {
     readonly property int focusFooterHeight: 44
     readonly property int bodyInset: 10
     readonly property var focusSession: clockApplet.focusSession
-    property bool focusChangePending: false
-    property rect lastFocusTriggerGlobalRect: Qt.rect(-10000, -10000, 0, 0)
     property real previousCalendarPanelY: -1
     property real previousPopupWindowY: -1
     property real previousPopupWindowHeight: -1
-    Timer {
-        id: focusSettleTimer
-        interval: 450
-        repeat: false
-        onTriggered: expandedRoot.focusChangePending = false
-    }
-    function captureFocusFooterGlobalRect() {
-        if (!focusRow.Window.window || focusRow.width <= 0 || focusRow.height <= 0)
-            return lastFocusTriggerGlobalRect;
-        const tl = focusRow.mapToGlobal(0, 0);
-        const pad = 16;
-        const cur = Qt.rect(tl.x - pad, tl.y - pad, focusRow.width + 2 * pad, focusRow.height + 2 * pad);
-        if (lastFocusTriggerGlobalRect.width > 0 && lastFocusTriggerGlobalRect.height > 0 && focusChangePending) {
-            const left = Math.min(cur.x, lastFocusTriggerGlobalRect.x);
-            const top = Math.min(cur.y, lastFocusTriggerGlobalRect.y);
-            const right = Math.max(cur.x + cur.width, lastFocusTriggerGlobalRect.x + lastFocusTriggerGlobalRect.width);
-            const bottom = Math.max(cur.y + cur.height, lastFocusTriggerGlobalRect.y + lastFocusTriggerGlobalRect.height);
-            return Qt.rect(left, top, right - left, bottom - top);
-        }
-        return cur;
-    }
     function notePopupGeometryShift() {
         if (!clockApplet.flyoutOpen)
             return;
-        lastFocusTriggerGlobalRect = captureFocusFooterGlobalRect();
-        focusChangePending = true;
-        focusSettleTimer.restart();
-        calendarView.armPointerShiftGuard(lastFocusTriggerGlobalRect);
+        calendarView.armFocusFooterGuard();
     }
     onPopupWindowYChanged: {
         if (clockApplet.flyoutOpen && previousPopupWindowY >= 0
@@ -205,30 +177,17 @@ FocusScope {
         if (clockApplet.flyoutOpen)
             previousPopupWindowHeight = popupWindowHeight;
     }
-    function applyFocusChange(session, stop) {
-        try {
-            if (session && session === focusSession && session.running === stop) {
-                if (stop)
-                    session.stop();
-                else
-                    session.start();
-            }
-        } finally {
-            focusSettleTimer.restart();
-        }
-    }
     function toggleFocusSession() {
-        if (focusChangePending || !focusSession)
+        if (!focusSession)
             return;
-        lastFocusTriggerGlobalRect = Qt.rect(-10000, -10000, 0, 0);
-        lastFocusTriggerGlobalRect = captureFocusFooterGlobalRect();
-        focusChangePending = true;
-        focusSettleTimer.restart();
+        // Guard the calendar grid against async Wayland xdg_popup resize commits without
+        // ever throttling or delaying consecutive Focus / End session button clicks.
         calendarView.resetWheelInput();
-        calendarView.armPointerShiftGuard(lastFocusTriggerGlobalRect);
-        // The popup may resize when DND changes. Do not do that inside the
-        // button release event; leave the countdown with its existing owner.
-        Qt.callLater(applyFocusChange, focusSession, focusSession.running);
+        calendarView.armFocusFooterGuard();
+        if (focusSession.running)
+            focusSession.stop();
+        else
+            focusSession.start();
     }
     readonly property var panelScreen: clockApplet.popupScreenGeometry
     readonly property real rawScreenWidth: Number(panelScreen?.width || 0)
@@ -296,12 +255,28 @@ FocusScope {
     }
 
     readonly property real calendarBodyBudget: expandedBodyBudget
+    // On Wayland, PlasmaCore.Dialog updates ExpandedRepresentation.height 1-2 frames before
+    // the compositor commits the new xdg_popup buffer height and upward y reposition. Anchor
+    // mainColumn to the live mapped Window height on bottom/side panels so calendarPanel and
+    // focusRow never shift downward under a stationary cursor during DND banner toggles.
+    readonly property real committedWindowHeight: (expandedRoot.Window.window
+        && expandedRoot.Window.window.visible
+        && expandedRoot.Window.window.height >= collapsedCalendarHeight)
+        ? expandedRoot.Window.window.height
+        : expandedRoot.height
+    readonly property bool bottomAnchoredPopup: Plasmoid.location !== PlasmaCore.Types.TopEdge
+    readonly property real liveLayoutHeight: bottomAnchoredPopup ? committedWindowHeight : expandedRoot.height
+    readonly property bool surfaceHeightSettling: expandedRoot.Window.window
+        && expandedRoot.Window.window.visible
+        && Math.abs(expandedRoot.Window.window.height - expandedRoot.popupHeight) > 1.5
 
     Item {
         id: mainColumn
         objectName: "wmClockContent"
-        anchors.fill: parent
-        anchors.margins: expandedRoot.margin
+        x: expandedRoot.margin
+        y: expandedRoot.margin
+        width: Math.max(0, expandedRoot.width - 2 * expandedRoot.margin)
+        height: Math.max(0, expandedRoot.liveLayoutHeight - 2 * expandedRoot.margin)
 
         Rectangle {
             id: notificationPanel
@@ -309,7 +284,9 @@ FocusScope {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            height: expandedRoot.notificationPanelHeight
+            height: Math.max(expandedRoot.notificationMinimum,
+                Math.min(expandedRoot.notificationPanelHeight,
+                    Math.max(0, mainColumn.height - expandedRoot.calendarPanelHeight - expandedRoot.sectionGap)))
             clip: true
             radius: ClockMetrics.flyoutCardRadius
             color: expandedRoot.splitAcrylic ? wmColors.acrylicPanel : wmColors.detachedPanel
@@ -564,7 +541,7 @@ FocusScope {
                         regionalLocale: expandedRoot.regionalLocale
                         applet: expandedRoot.clockApplet
                         focus: false
-                        inputBlocked: expandedRoot.focusChangePending || expandedRoot.popupGeometryPending
+                        inputBlocked: expandedRoot.surfaceHeightSettling
                         dayHeightLimit: Math.max(24, Math.min(expandedRoot.targetDayRowHeight, Math.floor(
                             (expandedRoot.calendarBodyBudget - chromeHeight) / 6)))
                     }
@@ -636,7 +613,11 @@ FocusScope {
                         nativeIconName: "list-remove"
                         missingIconText: "−"
                         display: PlasmaComponents.AbstractButton.IconOnly
-                        onClicked: expandedRoot.focusSession.adjust(-5)
+                        onPressed: calendarView.armFocusFooterGuard()
+                        onClicked: {
+                            calendarView.armFocusFooterGuard();
+                            expandedRoot.focusSession.adjust(-5);
+                        }
                         PlasmaComponents.ToolTip { text: parent.text }
                     }
                     PlasmaComponents.Label {
@@ -670,7 +651,11 @@ FocusScope {
                         nativeIconName: "list-add"
                         missingIconText: "+"
                         display: PlasmaComponents.AbstractButton.IconOnly
-                        onClicked: expandedRoot.focusSession.adjust(5)
+                        onPressed: calendarView.armFocusFooterGuard()
+                        onClicked: {
+                            calendarView.armFocusFooterGuard();
+                            expandedRoot.focusSession.adjust(5);
+                        }
                         PlasmaComponents.ToolTip { text: parent.text }
                     }
 
@@ -713,6 +698,7 @@ FocusScope {
                             visible: focusButton.hovered && focusButton.textTruncated
                             text: focusButton.text
                         }
+                        onPressed: calendarView.armFocusFooterGuard()
                         onClicked: expandedRoot.toggleFocusSession()
                     }
                 }

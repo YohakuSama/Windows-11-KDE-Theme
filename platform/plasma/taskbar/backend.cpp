@@ -36,6 +36,7 @@
 #include <QAction>
 #include <QActionGroup>
 #include <QApplication>
+#include <QBuffer>
 #include <QJsonArray>
 #include <QIcon>
 #include <QImage>
@@ -352,12 +353,34 @@ QVariant Backend::nativeMenuIcon(const QString &role) const
     if (path.isEmpty())
         return QVariant::fromValue(QIcon());
 
+    QFile svgFile(path);
+    if (!svgFile.open(QIODevice::ReadOnly))
+        return QVariant::fromValue(QIcon());
+    QByteArray svgBytes = svgFile.readAll();
+    if (svgBytes.isEmpty())
+        return QVariant::fromValue(QIcon());
+    // Windows 11 26H2 JumpViewUI renders Close window (U+E8BB / U+E711, full-bleed 2048x2048)
+    // at 12px inside a 16px menu icon slot (0.75x) so its stroke weight and optical mass match
+    // Unpin from taskbar. Other full-bleed 2048x2048 Segoe Fluent glyphs receive a ~0.93px AA
+    // guard margin so outer strokes never clip at 150% DPI.
+    const bool isCompactCloseGlyph = (role == QLatin1String("actions/window-close-symbolic")
+                                      || role == QLatin1String("actions/window-close")
+                                      || role == QLatin1String("actions/application-exit")
+                                      || role == QLatin1String("actions/application-exit-symbolic"));
+    svgBytes.replace(QByteArrayLiteral("viewBox=\"0 0 2048 2048\""),
+                     isCompactCloseGlyph
+                         ? QByteArrayLiteral("viewBox=\"-340 -340 2728 2728\"")
+                         : QByteArrayLiteral("viewBox=\"-86 -86 2220 2220\""));
+
     QColor disabled = foreground;
     disabled.setAlpha(96);
     QIcon icon;
     for (const qreal dpr : activeMenuDprs()) {
         const int size = qRound(16 * dpr);
-        QImageReader reader(path);
+        QBuffer buffer(&svgBytes);
+        if (!buffer.open(QIODevice::ReadOnly))
+            continue;
+        QImageReader reader(&buffer, QByteArrayLiteral("svg"));
         reader.setScaledSize(QSize(size, size));
         const QImage mask = reader.read().convertToFormat(QImage::Format_ARGB32_Premultiplied);
         if (mask.isNull())
@@ -716,6 +739,38 @@ QIcon Backend::resolveJumpListMenuIcon(const QString &iconName,
             return direct;
         }
     }
+
+    // Semantic Windows 11 Segoe Fluent fallback for app desktop jump-list verbs
+    // so KDE Breeze monochrome #232629 icons never leak into dark/light JumpLists.
+    const QString combined = kcmId.isEmpty() ? lowerLabel : (kcmId + QLatin1Char(' ') + lowerLabel);
+    static const QRegularExpression rePrivate(QStringLiteral("(private|incognito|inprivate|隐私|隐身|无痕|プライベート|시크릿)"));
+    static const QRegularExpression reNewTab(QStringLiteral("(\\btab\\b|new\\s*tab|标签页|分页|タブ|탭)"));
+    static const QRegularExpression reRecord(QStringLiteral("(record|screencast|录制|录像)"));
+    static const QRegularExpression reRegion(QStringLiteral("(rectangular|region|crop|矩形|区域)"));
+    static const QRegularExpression reShot(QStringLiteral("(screenshot|capture|截图|捕获|拍照)"));
+    static const QRegularExpression reProfile(QStringLiteral("(profile|account|配置文件|配置方案|个人资料|账户|账号)"));
+    static const QRegularExpression reSettings(QStringLiteral("(setting|preferenc|configure|设置|首选项)"));
+    QString fallbackRole = QStringLiteral("actions/window-new-symbolic");
+    if (rePrivate.match(combined).hasMatch()) {
+        fallbackRole = QStringLiteral("actions/wm-inprivate-symbolic");
+    } else if (reNewTab.match(combined).hasMatch()) {
+        fallbackRole = QStringLiteral("actions/tab-new-symbolic");
+    } else if (reRecord.match(combined).hasMatch()) {
+        fallbackRole = reRegion.match(combined).hasMatch()
+            ? QStringLiteral("actions/media-record-symbolic")
+            : QStringLiteral("devices/camera-video-symbolic");
+    } else if (reRegion.match(combined).hasMatch()) {
+        fallbackRole = QStringLiteral("actions/transform-crop-symbolic");
+    } else if (reShot.match(combined).hasMatch()) {
+        fallbackRole = QStringLiteral("devices/camera-photo-symbolic");
+    } else if (reProfile.match(combined).hasMatch()) {
+        fallbackRole = QStringLiteral("status/user-identity-symbolic");
+    } else if (reSettings.match(combined).hasMatch()) {
+        fallbackRole = QStringLiteral("actions/configure-symbolic");
+    }
+    if (const QIcon semantic = tryBareOrContextualRole(fallbackRole); !semantic.isNull()) {
+        return semantic;
+    }
     return QIcon::fromTheme(clean);
 }
 
@@ -850,10 +905,38 @@ QVariantList Backend::placesActions(const QUrl &launcherUrl, bool showAllPlaces,
         }
 
         const QString &title = idx.data(Qt::DisplayRole).toString();
-        const QIcon &icon = idx.data(Qt::DecorationRole).value<QIcon>();
+        QIcon icon = idx.data(Qt::DecorationRole).value<QIcon>();
         const QUrl &url = idx.data(KFilePlacesModel::UrlRole).toUrl();
+        const QString iconName = icon.name();
+        const QString desktopDir = QStandardPaths::writableLocation(QStandardPaths::DesktopLocation);
+        QString coloredPlaceRole;
+        if (iconName == QLatin1String("user-desktop")
+            || url.scheme() == QLatin1String("desktop")
+            || (!desktopDir.isEmpty() && url.isLocalFile() && QFileInfo(url.toLocalFile()) == QFileInfo(desktopDir))) {
+            coloredPlaceRole = QStringLiteral("user-desktop");
+        } else if (iconName == QLatin1String("user-home")) {
+            coloredPlaceRole = QStringLiteral("folder-home");
+        } else if (iconName == QLatin1String("user-trash") || iconName == QLatin1String("user-trash-full")) {
+            coloredPlaceRole = QStringLiteral("folder-trash");
+        } else if (iconName == QLatin1String("inode-directory") || iconName == QLatin1String("folder")
+                   || iconName.startsWith(QLatin1String("folder-"))) {
+            coloredPlaceRole = iconName == QLatin1String("inode-directory") ? QStringLiteral("folder") : iconName;
+        }
+        if (!coloredPlaceRole.isEmpty()) {
+            const QString placeSvg = QStandardPaths::locate(
+                QStandardPaths::GenericDataLocation,
+                QStringLiteral("windows-modern/native-assets/icons/places/") + coloredPlaceRole + QStringLiteral(".svg"),
+                QStandardPaths::LocateFile);
+            if (!placeSvg.isEmpty()) {
+                const QIcon placeIcon(placeSvg);
+                if (!placeIcon.isNull()) {
+                    icon = placeIcon;
+                }
+            }
+        }
 
         QAction *placeAction = new QAction(icon, title, parent);
+        placeAction->setProperty("wmMenuPreserveColorIcon", true);
 
         connect(placeAction, &QAction::triggered, this, [url, desktopEntryUrl] {
             KService::Ptr service = KService::serviceByDesktopPath(desktopEntryUrl.toLocalFile());
@@ -984,6 +1067,7 @@ QVariantList Backend::recentDocumentActions(const QUrl &launcherUrl, QObject *pa
             mimeIcon = QIcon::fromTheme(QStringLiteral("application-octet-stream"));
         }
         action->setIcon(mimeIcon);
+        action->setProperty("wmMenuPreserveColorIcon", true);
         action->setProperty("agent", storageId);
         action->setProperty("entryPath", desktopEntryUrl);
         action->setProperty("mimeType", mimetype);
@@ -1088,6 +1172,13 @@ void Backend::setActionGroup(QAction *action) const
 {
     if (action) {
         action->setActionGroup(m_actionGroup);
+    }
+}
+
+void Backend::preserveMenuActionIcon(QAction *action) const
+{
+    if (action) {
+        action->setProperty("wmMenuPreserveColorIcon", true);
     }
 }
 

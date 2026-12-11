@@ -9,6 +9,7 @@
 // (28 * 0.875 = 24.5 DIP); full-bleed shell assets (Search, Task View) use 24 DIP.
 const panelButtonWidth = 44;
 const iconCanvas = 28;
+const searchGlyphCanvas = 26;
 const shellGlyphCanvas = 24;
 const tileInset = 2;
 
@@ -29,6 +30,10 @@ function panelButtonExtent(thickness) {
 
 function iconCanvasSize(width, height) {
     return Math.max(0, Math.min(iconCanvas, Math.floor(Math.min(width, height) - 2 * tileInset)));
+}
+
+function searchGlyphSize(width, height) {
+    return Math.max(0, Math.min(searchGlyphCanvas, Math.floor(Math.min(width, height) - 2 * tileInset)));
 }
 
 function shellGlyphSize(width, height) {

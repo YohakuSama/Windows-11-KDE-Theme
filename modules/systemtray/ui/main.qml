@@ -136,7 +136,7 @@ ContainmentItem {
         : TrayMetrics.panelStatusGlyphExtent(coreItemSize, height)
     readonly property int batteryPercentageWidth: Math.ceil(batteryPercentMetrics.advanceWidth)
     readonly property int batteryContentWidth: panelHasBattery
-        ? Math.ceil(batteryGlyphSize * 1.25) + (showPanelBatteryPercentage ? 2 + batteryPercentageWidth : 0)
+        ? Math.ceil(batteryGlyphSize * 1.25) + (showPanelBatteryPercentage ? 4 + batteryPercentageWidth : 0)
         : coreItemSize
 
     readonly property alias visibleLayout: tasksGrid
@@ -407,21 +407,28 @@ ContainmentItem {
                     width: hoverRect.width
                     height: hoverRect.height
                     radius: ControlMetrics.controlCornerRadius
+                    property bool closingGroupPress: false
                     readonly property bool isGroupActive: systemTrayState.quickSettingsSessionOpen
                     onIsGroupActiveChanged: {
+                        root.hoveredQuickSetting = null;
                         if (!isGroupActive)
-                            root.hoveredQuickSetting = null;
+                            closingGroupPress = false;
                     }
-                    readonly property bool isGroupHovered: root.hoveredQuickSetting !== null
                     readonly property bool isGroupPressed: root.pressedQuickSetting !== null
+                    onIsGroupPressedChanged: {
+                        if (isGroupPressed && isGroupActive)
+                            closingGroupPress = true;
+                    }
+                    readonly property bool isGroupHovered: !closingGroupPress && root.hoveredQuickSetting !== null
                     readonly property bool visibleState: isGroupActive || isGroupHovered || isGroupPressed
-                    property color lastFillColor: ControlMetrics.taskbarTileFill(root.darkPanel, false, true, false, false)
+                    readonly property color restFadeFill: ControlMetrics.taskbarTileFill(root.darkPanel, false, true, false, false)
+                    property color lastFillColor: restFadeFill
                     property color lastStrokeColor: ControlMetrics.taskbarTileStroke(root.darkPanel, false, true, false, false)
                     readonly property color targetFill: ControlMetrics.taskbarTileFill(
                         root.darkPanel, isGroupActive, isGroupHovered, isGroupPressed, false)
                     readonly property color targetStroke: ControlMetrics.taskbarTileStroke(
                         root.darkPanel, isGroupActive, isGroupHovered, isGroupPressed, false)
-                    onTargetFillChanged: if (visibleState) lastFillColor = targetFill
+                    onTargetFillChanged: if (visibleState) lastFillColor = closingGroupPress ? restFadeFill : targetFill
                     onTargetStrokeChanged: if (visibleState) lastStrokeColor = targetStroke
                     Component.onCompleted: {
                         if (visibleState) {
@@ -519,14 +526,14 @@ ContainmentItem {
                             const previous = tasksGrid.itemAtIndex(index - 1);
                             return TrayMetrics.systemEdgeInset(systemGroup,
                                 !!previous && previous.systemGroup, baseSystemCellLength, contentLength,
-                                root.vertical ? 10 : 7);
+                                root.vertical ? 10 : 8);
                         }
                         trailingSystemInset: {
                             const revision = tasksGrid.delegateRevision;
                             const next = tasksGrid.itemAtIndex(index + 1);
                             return TrayMetrics.systemEdgeInset(systemGroup,
                                 !!next && next.systemGroup, baseSystemCellLength, contentLength,
-                                root.vertical ? 10 : 7);
+                                root.vertical ? 10 : 8);
                         }
                         readonly property int cellLength: systemGroup
                             ? leadingSystemInset + baseSystemCellLength + trailingSystemInset

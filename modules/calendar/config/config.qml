@@ -20,17 +20,17 @@ ConfigModel {
 
     ConfigCategory {
          name: i18n("Appearance")
-         icon: "preferences-desktop-color"
+         icon: "preferences-desktop-color-symbolic"
          source: "configAppearance.qml"
     }
     ConfigCategory {
         name: i18n("Calendar")
-        icon: "office-calendar"
+        icon: "office-calendar-symbolic"
         source: "configCalendar.qml"
     }
     ConfigCategory {
         name: i18n("Time Zones")
-        icon: "preferences-system-time"
+        icon: "preferences-system-time-symbolic"
         source: "configTimeZones.qml"
     }
 

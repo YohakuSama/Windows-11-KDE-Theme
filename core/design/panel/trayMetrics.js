@@ -39,6 +39,14 @@ function panelAppIconExtent(slotSize, maxExtent) {
     return ControlMetrics.panelAppIconExtent(slotSize, maxExtent);
 }
 
+function overflowStatusGlyphExtent(slotSize, maxExtent) {
+    return ControlMetrics.overflowStatusGlyphExtent(slotSize, maxExtent);
+}
+
+function overflowAppIconExtent(slotSize, maxExtent) {
+    return ControlMetrics.overflowAppIconExtent(slotSize, maxExtent);
+}
+
 function panelImeGlyphExtent(slotSize, maxExtent) {
     return ControlMetrics.panelImeGlyphExtent(slotSize, maxExtent);
 }
@@ -99,7 +107,7 @@ function paddedCoreContentLength(contentLength) {
 }
 
 function coreCellLength(size, coreSize, spacing) {
-    return Math.max(cellLength(size, true, spacing), paddedCoreContentLength(coreSize));
+    return Math.max(cellLength(size, true, spacing), paddedCoreContentLength(coreSize) + 2);
 }
 
 function isQuickSettings(id) {
@@ -109,13 +117,14 @@ function isQuickSettings(id) {
 }
 
 function cellLength(size, compact, spacing) {
-    // Normal Windows notification items/chevron: 32; core group: 24.
-    // Keep the existing KDE spacing choices without tying them to font size.
-    const extra = spacing === 1 ? 8 : spacing === 6 ? 24 : 16;
-    // Preserve 32/24px normal hit cells independently of the glyph canvas.
-    // Above the default size, the minimum four-pixel cell inset still applies.
+    // Windows 11 26H2 SystemTrayResources.xbf rhythm:
+    // - Standalone notification items & chevron ("^", USB, BT, IME): 26 DIP default cell
+    //   (16 DIP icon + 5 DIP padding each side -> crisp ~14-16 DIP visual gaps).
+    // - Quick Settings core status icons (Wi-Fi, Volume): 26 DIP cell (~9 DIP internal gap
+    //   between 17 DIP glyphs, matching ControlCenterButton StackPanel spacing).
+    const extra = spacing === 1 ? 6 : spacing === 6 ? 18 : 10;
     const opticalInset = Math.max(0, Math.min(4, size - 16));
-    return Math.max(size + 4, size + extra - opticalInset - (compact ? 8 : 0));
+    return Math.max(size + 4, size + extra - opticalInset - (compact ? 0 : 0));
 }
 
 // A contiguous system group has equal optical outer padding. Its first

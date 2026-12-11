@@ -76,7 +76,7 @@ Kirigami.PageRow {
         }
         QQC2.Button {
             text: i18n("Add Selected Time Zone")
-            icon.name: "list-add"
+            icon.name: "list-add-symbolic"
             enabled: timeZoneSelector.selectedTimeZone
             onClicked: {
                 timeZones.selectedTimeZones = [...timeZones.selectedTimeZones, timeZoneSelector.selectedTimeZone]
@@ -179,14 +179,14 @@ Kirigami.PageRow {
                     QQC2.Button {
                         visible: timeZoneListItem.model.isLocalTimeZone && KConfig.KAuthorized.authorizeControlModule("kcm_clock.desktop")
                         text: i18n("Switch Systemwide Time Zone…")
-                        icon.name: "preferences-system-time"
+                        icon.name: "preferences-system-time-symbolic"
                         font.bold: false
                         onClicked: KCMUtils.KCMLauncher.openSystemSettings("kcm_clock")
                     }
 
                     QQC2.Button {
                         visible: !timeZoneListItem.model.isLocalTimeZone && configuredTimeZoneList.count > 1
-                        icon.name: "edit-delete-remove"
+                        icon.name: "edit-delete-remove-symbolic"
                         font.bold: false
                         onClicked: timeZoneListItem.model.checked = false;
                         QQC2.ToolTip {

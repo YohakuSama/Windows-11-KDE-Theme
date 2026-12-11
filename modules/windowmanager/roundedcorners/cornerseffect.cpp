@@ -1981,14 +1981,39 @@ void WindowsModernCornersEffect::syncSlidePopupState(KWin::EffectWindow *w)
     }
     if (const KWin::SurfaceInterface *surf = w->surface()) {
         if (const KWin::SlideInterface *slide = surf->slideOnShowHide()) {
-            TrackedSlidePopupState state;
+            const bool wasTracked = m_slidePopups.contains(w);
+            TrackedSlidePopupState &state = m_slidePopups[w];
             state.location = static_cast<int>(slide->location());
             state.offset = slide->offset();
-            m_slidePopups[w] = state;
+            state.supersededByNewPopup = false;
+            state.slideCompleted = false;
+            if (!wasTracked && !w->isNotification() && !w->isCriticalNotification()
+                && !isPlasmaOsd(w) && !w->isTooltip()) {
+                for (auto sit = m_slidePopups.begin(); sit != m_slidePopups.end(); ++sit) {
+                    KWin::EffectWindow *oldW = sit.key();
+                    if (oldW && oldW != w && oldW->isDeleted()
+                        && !oldW->isNotification() && !oldW->isCriticalNotification()
+                        && !isPlasmaOsd(oldW) && !oldW->isTooltip()
+                        && !sit->supersededByNewPopup) {
+                        sit->supersededByNewPopup = true;
+                        oldW->addRepaintFull();
+                        if (KWin::effects) {
+                            KWin::effects->addRepaint(oldW->expandedGeometry());
+                            if (!sit->lastSlideRepaintRect.isEmpty()) {
+                                KWin::effects->addRepaint(sit->lastSlideRepaintRect);
+                            }
+                        }
+                    }
+                }
+            }
             return;
         }
     }
-    m_slidePopups.remove(w);
+    // Never erase w from m_slidePopups when slideOnShowHide() clears to nullptr:
+    // on Wayland, PlasmaQuick::Dialog::event(QEvent::Hide) resets KWindowEffects::slideWindow
+    // immediately before windowClosed(), while !w->isDeleted() is still true. Retaining the
+    // last slide edge/offset until handleWindowDeleted(w) guarantees every closing shell flyout
+    // slides out at 100% Acrylic opacity instead of falling back to fadingpopups' 600 ms fade.
 }
 
 void WindowsModernCornersEffect::disconnectWindowSignals(KWin::EffectWindow *w)
@@ -2093,6 +2118,25 @@ void WindowsModernCornersEffect::handleWindowAdded(KWin::EffectWindow *w)
     syncPopupState(w);
     syncSlidePopupState(w);
     applyPopupForceBlurRole(w);
+    if (m_slidePopups.contains(w) && !w->isNotification() && !w->isCriticalNotification()
+        && !isPlasmaOsd(w) && !w->isTooltip()) {
+        for (auto sit = m_slidePopups.begin(); sit != m_slidePopups.end(); ++sit) {
+            KWin::EffectWindow *oldW = sit.key();
+            if (oldW && oldW != w && oldW->isDeleted()
+                && !oldW->isNotification() && !oldW->isCriticalNotification()
+                && !isPlasmaOsd(oldW) && !oldW->isTooltip()
+                && !sit->supersededByNewPopup) {
+                sit->supersededByNewPopup = true;
+                oldW->addRepaintFull();
+                if (KWin::effects) {
+                    KWin::effects->addRepaint(oldW->expandedGeometry());
+                    if (!sit->lastSlideRepaintRect.isEmpty()) {
+                        KWin::effects->addRepaint(sit->lastSlideRepaintRect);
+                    }
+                }
+            }
+        }
+    }
     if (m_popups.contains(w) && !w->isTooltip() && !isInputMethodPopup(w)) {
         // Match Windows 11 26H2 single-instance MenuFlyout behavior: when a new menu opens,
         // mark any already-closed (isDeleted) menu still lingering in KWin fadingpopups'
@@ -2203,7 +2247,13 @@ void WindowsModernCornersEffect::handleWindowDeleted(KWin::EffectWindow *w)
         }
         m_popups.erase(pit);
     }
-    m_slidePopups.remove(w);
+    auto sit = m_slidePopups.find(w);
+    if (sit != m_slidePopups.end()) {
+        if (KWin::effects && !sit->lastSlideRepaintRect.isEmpty()) {
+            KWin::effects->addRepaint(sit->lastSlideRepaintRect);
+        }
+        m_slidePopups.erase(sit);
+    }
     m_popupCardsCache.remove(w);
     m_clientPopupCache.remove(w);
     refreshModalSmokeStates();
@@ -2441,6 +2491,19 @@ void WindowsModernCornersEffect::prePaintScreen(KWin::ScreenPrePaintData &data)
         }
     }
 
+    for (auto sit = m_slidePopups.begin(); sit != m_slidePopups.end(); ++sit) {
+        KWin::EffectWindow *w = sit.key();
+        if (!w || !w->isVisible() || sit->lastSlideRepaintRect.isEmpty()) {
+            continue;
+        }
+        if (sit->supersededByNewPopup || sit->slideCompleted) {
+            data.paint += KWin::Region(sit->lastSlideRepaintRect.toAlignedRect());
+            sit->lastSlideRepaintRect = KWin::RectF();
+        } else if (w->isDeleted()) {
+            data.paint += KWin::Region(sit->lastSlideRepaintRect.toAlignedRect());
+        }
+    }
+
     m_hasTick = anyAnimating;
     KWin::OffscreenEffect::prePaintScreen(data);
 }
@@ -2473,6 +2536,16 @@ void WindowsModernCornersEffect::postPaintScreen()
             KWin::effects->addRepaint(framelessShadowLogicalRect(w));
         }
     }
+    for (auto sit = m_slidePopups.constBegin(); sit != m_slidePopups.constEnd(); ++sit) {
+        KWin::EffectWindow *w = sit.key();
+        if (!w || !w->isVisible() || sit->lastSlideRepaintRect.isEmpty()
+            || sit->supersededByNewPopup || sit->slideCompleted) {
+            continue;
+        }
+        if (w->isDeleted()) {
+            KWin::effects->addRepaint(sit->lastSlideRepaintRect);
+        }
+    }
 }
 
 void WindowsModernCornersEffect::prePaintWindow(KWin::RenderView *view,
@@ -2499,6 +2572,14 @@ void WindowsModernCornersEffect::prePaintWindow(KWin::RenderView *view,
                 || w->opacity() < 0.999 || pit->lastPaintedOpacity < 0.999f) {
                 data.setTransformed();
             }
+        } else if (w && m_slidePopups.contains(w)) {
+            data.setTranslucent();
+            if (w->isDeleted() || w->opacity() < 0.999) {
+                data.setTransformed();
+            }
+        } else if (w && w->isDeleted() && (w->isAppletPopup() || w->isPopupWindow())) {
+            data.setTranslucent();
+            data.setTransformed();
         }
     }
     KWin::effects->prePaintWindow(view, w, data);
@@ -2550,12 +2631,18 @@ bool WindowsModernCornersEffect::paintWindowImpl(
         if (!w->isDeleted() && !w->hasDecoration() && !w->isDock() && !w->isDesktop()) {
             syncSlidePopupState(w);
         }
-        const auto sit = m_slidePopups.constFind(w);
-        if (sit != m_slidePopups.constEnd() && (mask & PAINT_WINDOW_TRANSFORMED) != 0) {
+        auto sit = m_slidePopups.find(w);
+        if (sit != m_slidePopups.end()) {
+            if (sit->supersededByNewPopup || sit->slideCompleted) {
+                data.setOpacity(0.0);
+                return true;
+            }
             const double dx = data.xTranslation();
             const double dy = data.yTranslation();
             const double op = data.opacity();
-            if (std::abs(dx) > 0.001 || std::abs(dy) > 0.001 || (w->isDeleted() && op < 0.999999)) {
+            const bool hasSlideTranslation = std::abs(dx) > 0.001 || std::abs(dy) > 0.001;
+            if ((mask & PAINT_WINDOW_TRANSFORMED) != 0
+                && (hasSlideTranslation || (w->isDeleted() && op < 0.999999))) {
                 const KWin::RectF eg = w->expandedGeometry();
                 const KWin::RectF screenGeo = KWin::effects
                     ? KWin::effects->clientArea(KWin::FullScreenArea, w)
@@ -2595,47 +2682,85 @@ bool WindowsModernCornersEffect::paintWindowImpl(
                     // caps slide travel at fontHeight * 8 (~144 DIP) and multiplies data.opacity()
                     // by timeline.value() whenever expandedGeometry exceeds that cap, turning Start,
                     // Search, Quick Settings, and Notification Center transparent before retracting.
-                    // Restore 100% opacity and translate across the full clip span so BlurEffect::drawWindow,
-                    // renderAcrylicBackdrop, and ItemRendererOpenGL slide at full 26H2 Acrylic opacity.
+                    // In addition, if PlasmaQuick::Dialog cleared slideWindow on QEvent::Hide right
+                    // before windowClosed(), scripted fadingpopups (600 ms OutQuart, dx == dy == 0)
+                    // drives data.opacity() instead. In both cases, restore 100% opacity and slide
+                    // across fullTravel on the exact 167 ms 26H2 OpenKeySpline / CloseKeySpline.
                     double oneMinusT = 0.0;
-                    if (op < 0.999999) {
-                        const double t = std::clamp(op, 0.0, 1.0);
-                        if (t <= 0.001) {
+                    if (!hasSlideTranslation && w->isDeleted() && op < 0.999999) {
+                        const double p600 = std::clamp(
+                            1.0 - std::sqrt(std::sqrt(std::clamp(op, 0.0, 1.0))), 0.0, 1.0);
+                        const double p = std::clamp(p600 / (167.0 / 600.0), 0.0, 1.0);
+                        if (p >= 0.995) {
+                            sit->slideCompleted = true;
+                            data.setOpacity(0.0);
                             return true;
                         }
-                        oneMinusT = 1.0 - t;
-                        data.setOpacity(1.0);
-                    } else {
-                        const double curShift = std::hypot(dx, dy);
-                        oneMinusT = std::clamp(curShift / origSpan, 0.0, 1.0);
-                        if (oneMinusT >= 0.999) {
-                            return true;
-                        }
-                    }
-                    // Invert KWin SlidingPopupsEffect's OutCubic (open: (1-p)^3) / InCubic (close: p^3)
-                    // back to linear normalized progress p in [0, 1], then evaluate exact 26H2 splines:
-                    // - OpenKeySpline  = cubic-bezier(0, 0, 0, 1) -> x = u^3,       y = 3u^2 - 2u^3
-                    // - CloseKeySpline = cubic-bezier(1, 0, 1, 1) -> x = 1-(1-u)^3, y = 3u^2 - 2u^3
-                    if (w->isDeleted()) {
-                        const double p = std::clamp(std::cbrt(std::clamp(oneMinusT, 0.0, 1.0)), 0.0, 1.0);
                         const double u = 1.0 - std::cbrt(std::max(0.0, 1.0 - p));
                         oneMinusT = std::clamp(3.0 * u * u - 2.0 * u * u * u, 0.0, 1.0);
-                        if (oneMinusT >= 0.999) {
-                            return true;
-                        }
+                        data.setOpacity(1.0);
                     } else {
-                        const double p = std::clamp(1.0 - std::cbrt(std::clamp(oneMinusT, 0.0, 1.0)), 0.0, 1.0);
-                        const double u = std::cbrt(p);
-                        const double y = 3.0 * u * u - 2.0 * u * u * u;
-                        oneMinusT = std::clamp(1.0 - y, 0.0, 1.0);
+                        if (op < 0.999999) {
+                            const double t = std::clamp(op, 0.0, 1.0);
+                            if (t <= 0.001) {
+                                if (w->isDeleted()) {
+                                    sit->slideCompleted = true;
+                                }
+                                data.setOpacity(0.0);
+                                return true;
+                            }
+                            oneMinusT = 1.0 - t;
+                            data.setOpacity(1.0);
+                        } else {
+                            const double curShift = std::hypot(dx, dy);
+                            oneMinusT = std::clamp(curShift / origSpan, 0.0, 1.0);
+                            if (oneMinusT >= 0.999) {
+                                if (w->isDeleted()) {
+                                    sit->slideCompleted = true;
+                                }
+                                data.setOpacity(0.0);
+                                return true;
+                            }
+                        }
+                        // Invert KWin SlidingPopupsEffect's OutCubic (open: (1-p)^3) / InCubic (close: p^3)
+                        // back to linear normalized progress p in [0, 1], then evaluate exact 26H2 splines:
+                        // - OpenKeySpline  = cubic-bezier(0, 0, 0, 1) -> x = u^3,       y = 3u^2 - 2u^3
+                        // - CloseKeySpline = cubic-bezier(1, 0, 1, 1) -> x = 1-(1-u)^3, y = 3u^2 - 2u^3
+                        if (w->isDeleted()) {
+                            const double p = std::clamp(std::cbrt(std::clamp(oneMinusT, 0.0, 1.0)), 0.0, 1.0);
+                            const double u = 1.0 - std::cbrt(std::max(0.0, 1.0 - p));
+                            oneMinusT = std::clamp(3.0 * u * u - 2.0 * u * u * u, 0.0, 1.0);
+                            if (oneMinusT >= 0.999) {
+                                sit->slideCompleted = true;
+                                data.setOpacity(0.0);
+                                return true;
+                            }
+                        } else {
+                            const double p = std::clamp(1.0 - std::cbrt(std::clamp(oneMinusT, 0.0, 1.0)), 0.0, 1.0);
+                            const double u = std::cbrt(p);
+                            const double y = 3.0 * u * u - 2.0 * u * u * u;
+                            oneMinusT = std::clamp(1.0 - y, 0.0, 1.0);
+                        }
                     }
-                    const double desiredDx = signX * fullTravel * oneMinusT;
-                    const double desiredDy = signY * fullTravel * oneMinusT;
+                    const double scale = std::max(1.0, viewport.scale());
+                    const double desiredDx = std::round(signX * fullTravel * oneMinusT * scale) / scale;
+                    const double desiredDy = std::round(signY * fullTravel * oneMinusT * scale) / scale;
+                    const KWin::RectF prevSlideRect = sit->lastSlideRepaintRect;
+                    const KWin::RectF curSlideRect = eg.translated(desiredDx, desiredDy).adjusted(-2.0, -2.0, 2.0, 2.0);
+                    sit->lastSlideRepaintRect = prevSlideRect.isEmpty() ? curSlideRect : (prevSlideRect | curSlideRect);
+                    if (KWin::effects && !prevSlideRect.isEmpty() && prevSlideRect != curSlideRect) {
+                        KWin::effects->addRepaint(prevSlideRect);
+                    }
                     data.translate(desiredDx - dx, desiredDy - dy);
                 }
+            } else if (!w->isDeleted() && !sit->lastSlideRepaintRect.isEmpty()) {
+                if (KWin::effects) {
+                    KWin::effects->addRepaint(sit->lastSlideRepaintRect);
+                }
+                sit->lastSlideRepaintRect = KWin::RectF();
             }
         } else {
-            // Non-sliding transient menus, Jump Lists, dropdowns, and tooltips (m_popups):
+            // Non-sliding transient menus, Jump Lists, dropdowns, tooltips, and floating popups:
             // KWin's scripted fadingpopups animates fade-in as 150 ms Linear and fade-out as a
             // sluggish 600 ms OutQuart ghost (op = (1 - p)^4). Remap open to 26H2 OpenKeySpline
             // cubic-bezier(0, 0, 0, 1) with a crisp 6 DIP directional reveal on menus, and
@@ -2643,22 +2768,27 @@ bool WindowsModernCornersEffect::paintWindowImpl(
             // WindowClosedGrabRole (preserving KWin's EffectWindowDeletedRef lifetime safety).
             const auto pit = m_popups.constFind(w);
             const double op = data.opacity();
-            if (pit != m_popups.constEnd() && !pit->supersededByNewMenu
-                && !isInputMethodPopup(w) && op < 0.999) {
+            const bool managedPopup = (pit != m_popups.constEnd() && !pit->supersededByNewMenu);
+            const bool closingUnmappedPopup = !managedPopup && w->isDeleted()
+                && (w->isAppletPopup() || w->isPopupWindow())
+                && !w->isNotification() && !w->isCriticalNotification() && !isPlasmaOsd(w);
+            if ((managedPopup || closingUnmappedPopup) && !isInputMethodPopup(w) && op < 0.999) {
                 if (w->isDeleted()) {
                     const double p = std::clamp(
                         1.0 - std::sqrt(std::sqrt(std::clamp(op, 0.0, 1.0))), 0.0, 1.0);
                     const double closeT = std::clamp(p / (83.0 / 600.0), 0.0, 1.0);
                     if (closeT >= 0.995) {
-                        auto mpit = m_popups.find(w);
-                        if (mpit != m_popups.end()) {
-                            mpit->lastPaintedOpacity = 0.0f;
+                        if (managedPopup) {
+                            auto mpit = m_popups.find(w);
+                            if (mpit != m_popups.end()) {
+                                mpit->lastPaintedOpacity = 0.0f;
+                            }
                         }
                         data.setOpacity(0.0);
                         return true;
                     }
                     data.setOpacity(1.0 - closeT);
-                } else if (op > 0.001) {
+                } else if (managedPopup && op > 0.001) {
                     const double u = std::cbrt(std::clamp(op, 0.0, 1.0));
                     const double y = std::clamp(3.0 * u * u - 2.0 * u * u * u, 0.0, 1.0);
                     if (w->isTooltip()) {
@@ -2854,10 +2984,10 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
     const bool isOsd = !w->isDock() && isPlasmaOsd(w);
     const bool usePyramidBlur = !useTaskbarWallpaper
         && (usedCachedCards || isMenuOrTip || isOsd);
-    // Include a 48 DIP backdrop halo around pyramid-blurred popups/flyouts (clamped to the
-    // output viewport) so edge diffusion matches KWin BlurEffect (BlurStrength = 15) and
-    // Windows 11 26H2 DWM GaussianBlur(sigma = 30 DIP) with zero boundary step on slide-out.
-    static constexpr double kPyramidHaloDip = 48.0;
+    // Include a 96 DIP backdrop halo around pyramid-blurred popups/flyouts (clamped to the
+    // output viewport) so wide low-frequency diffusion matches KWin BlurEffect (BlurStrength = 15)
+    // and Windows 11 26H2 DWM GaussianBlur(sigma = 30 DIP) with zero brightness step on slide-out.
+    static constexpr double kPyramidHaloDip = 96.0;
     const KWin::Rect blitLogical = usePyramidBlur
         ? unionGlobal.adjusted(-kPyramidHaloDip, -kPyramidHaloDip, kPyramidHaloDip, kPyramidHaloDip)
               .toAlignedRect()
@@ -2945,7 +3075,7 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
             };
             auto *fboA = m_backdropFbo.get();
             auto *fboB = m_blurFallbackFbo.get();
-            // Downsample 1/2 -> 1/64, two C^2 smoothing cycles at 1/64 <-> 1/32, upsample -> 1/8.
+            // Downsample 1/2 -> 1/64, three C^2 smoothing cycles at 1/64 <-> 1/32, upsample -> 1/8.
             stepBlit(fboA, fboB, w2, h2, w4, h4, false);
             stepBlit(fboB, fboA, w4, h4, w8, h8, false);
             stepBlit(fboA, fboB, w8, h8, w16, h16, false);
@@ -2953,9 +3083,11 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
             stepBlit(fboA, fboB, w32, h32, w64, h64, true);
             stepBlit(fboB, fboA, w64, h64, w32, h32, false);
             stepBlit(fboA, fboB, w32, h32, w64, h64, true);
+            stepBlit(fboB, fboA, w64, h64, w32, h32, false);
+            stepBlit(fboA, fboB, w32, h32, w64, h64, true);
             stepBlit(fboB, fboA, w64, h64, w32, h32, true);
             stepBlit(fboA, fboB, w32, h32, w16, h16, true);
-            stepBlit(fboB, fboA, w16, h16, w8, h8, false);
+            stepBlit(fboB, fboA, w16, h16, w8, h8, true);
         }
         if (scissorBeforeBlit) {
             glEnable(GL_SCISSOR_TEST);
@@ -3216,6 +3348,10 @@ bool WindowsModernCornersEffect::drawWindowImpl(
     const float effOpacity = float(w->opacity() * data.opacity());
     auto it = m_windows.find(w);
     if (it == m_windows.end() || !it->redirected) {
+        const auto sit = m_slidePopups.constFind(w);
+        if (sit != m_slidePopups.constEnd() && (sit->supersededByNewPopup || sit->slideCompleted)) {
+            return true;
+        }
         auto pit = m_popups.find(w);
         if (pit != m_popups.end()) {
             if (pit->supersededByNewMenu) {

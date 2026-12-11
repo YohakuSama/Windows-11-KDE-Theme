@@ -184,6 +184,28 @@ QString resolveNativeGlyphRoleForIconName(const QString &rawName)
         clean = clean.mid(slash + 1);
     if (clean.isEmpty())
         return {};
+    // Preserve Sun Valley 3D colored places/folders unless an action explicitly
+    // requested a monochrome symbolic role via useSymbolic().
+    if (clean == QLatin1String("user-desktop")
+        || clean == QLatin1String("user-home")
+        || clean == QLatin1String("user-trash")
+        || clean == QLatin1String("user-trash-full")
+        || clean == QLatin1String("folder")
+        || clean == QLatin1String("inode-directory")
+        || (clean.startsWith(QLatin1String("folder-"))
+            && clean != QLatin1String("folder-new")
+            && clean != QLatin1String("folder-new-symbolic")
+            && clean != QLatin1String("folder-add")
+            && clean != QLatin1String("folder-add-symbolic")
+            && clean != QLatin1String("folder-open")
+            && clean != QLatin1String("folder-open-symbolic")
+            && clean != QLatin1String("folder-open-recent")
+            && clean != QLatin1String("folder-open-recent-symbolic")
+            && clean != QLatin1String("folder-stash")
+            && clean != QLatin1String("folder-stash-symbolic")
+            && !clean.endsWith(QLatin1String("-symbolic")))) {
+        return {};
+    }
     static const QHash<QString, QString> kSemanticAliases = {
         {QStringLiteral("utilities-system-monitor"), QStringLiteral("actions/speedometer-symbolic")},
         {QStringLiteral("org.kde.plasma-systemmonitor"), QStringLiteral("actions/speedometer-symbolic")},
@@ -191,6 +213,13 @@ QString resolveNativeGlyphRoleForIconName(const QString &rawName)
         {QStringLiteral("ksysguard"), QStringLiteral("actions/speedometer-symbolic")},
         {QStringLiteral("system-software-install"), QStringLiteral("actions/applications-all-symbolic")},
         {QStringLiteral("org.kde.discover"), QStringLiteral("actions/applications-all-symbolic")},
+        {QStringLiteral("preferences-desktop-plasma"), QStringLiteral("actions/view-list-icons-symbolic")},
+        {QStringLiteral("applets"), QStringLiteral("actions/view-list-icons-symbolic")},
+        {QStringLiteral("application-x-plasma"), QStringLiteral("actions/view-list-icons-symbolic")},
+        {QStringLiteral("alternatives"), QStringLiteral("actions/widget-alternatives-symbolic")},
+        {QStringLiteral("panel"), QStringLiteral("actions/configure-symbolic")},
+        {QStringLiteral("configure-toolbars"), QStringLiteral("actions/configure-symbolic")},
+        {QStringLiteral("show-desktop"), QStringLiteral("apps/preferences-desktop-display-symbolic")},
         {QStringLiteral("object-rows"), QStringLiteral("actions/view-split-top-bottom-symbolic")},
         {QStringLiteral("object-columns"), QStringLiteral("actions/view-split-left-right-symbolic")},
         {QStringLiteral("align-horizontal-left"), QStringLiteral("actions/format-justify-left-symbolic")},
@@ -256,9 +285,16 @@ QIcon nativeMenuIcon(const QString &role, const QString &fallbackRole,
     if (!svgFile.open(QIODevice::ReadOnly)) return {};
     QByteArray svgBytes = svgFile.readAll();
     // Expand full-bleed 2048x2048 Segoe Fluent glyphs by ~0.93 px AA margin at 24x24 px
-    // so bottom/outer arcs (such as view-refresh-symbolic U+E72C) never clip or flatten.
+    // so bottom/outer arcs (such as view-refresh-symbolic U+E72C) never clip or flatten,
+    // and render window-close / application-exit at 12 DIP (0.75x) inside the 16 DIP slot.
+    const bool isCompactCloseGlyph = resolvedPath.endsWith(QLatin1String("/window-close-symbolic.svg"))
+        || resolvedPath.endsWith(QLatin1String("/window-close.svg"))
+        || resolvedPath.endsWith(QLatin1String("/application-exit-symbolic.svg"))
+        || resolvedPath.endsWith(QLatin1String("/application-exit.svg"));
     svgBytes.replace(QByteArrayLiteral("viewBox=\"0 0 2048 2048\""),
-                     QByteArrayLiteral("viewBox=\"-86 -86 2220 2220\""));
+                     isCompactCloseGlyph
+                         ? QByteArrayLiteral("viewBox=\"-340 -340 2728 2728\"")
+                         : QByteArrayLiteral("viewBox=\"-86 -86 2220 2220\""));
     QIcon result;
     for (const qreal dpr : activeMenuScreenDprs()) {
         const int size = qRound(16 * dpr);
@@ -350,6 +386,8 @@ QIcon ensureContrastFallbackIcon(const QIcon &origIcon, bool dark, bool desktopN
 void setMenuActionIcon(QAction *action, bool dark, const QColor &accent, bool panelMenu)
 {
     if (!action || action->isSeparator()) return;
+    if (action->property("wmMenuPreserveColorIcon").toBool())
+        return;
     if (!action->property("wmMenuOriginalIcon").isValid()) {
         const QIcon orig = action->icon();
         action->setProperty("wmMenuOriginalIcon", QVariant::fromValue(orig));

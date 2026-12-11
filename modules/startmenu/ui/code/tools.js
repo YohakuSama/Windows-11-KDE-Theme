@@ -673,6 +673,15 @@ function normalizeShellMenuIconRole(clean, actionText, storageId) {
         ? _shellMenuRoleAliases[clean] : clean;
 }
 
+function actionFallbackIconRole(action) {
+    if (!action || action.type === "separator" || action.type === "title" || action.checkable)
+        return "";
+    const actionId = typeof action.actionId === "string" ? action.actionId : "";
+    if (actionId === "_kicker_recentDocument")
+        return "";
+    return jumpListFallbackIconRole(action.text, actionId);
+}
+
 function actionIconRole(action) {
     if (!action || action.type === "separator" || action.type === "title")
         return "";
@@ -688,7 +697,7 @@ function actionIconRole(action) {
             ? action.icon
             : (typeof action.iconName === "string" ? action.iconName : ""));
     if (!rawIcon)
-        return "";
+        return actionFallbackIconRole(action);
     const clean = rawIcon.trim().replace(/\.svg$/i, "").replace(/^.*\//, "");
     return normalizeShellMenuIconRole(clean, action.text, "");
 }

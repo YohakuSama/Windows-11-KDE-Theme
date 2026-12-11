@@ -165,13 +165,16 @@ Item {
     readonly property bool menuActive: root.dashWindow?.menuShown ?? false
     readonly property bool taskbarSearchOpen: root.dashWindow?.taskbarSearchActive ?? false
     property bool suppressLatchedHover: false
-    readonly property bool effectiveMouseHovered: !root.suppressLatchedHover && mouseArea.containsMouse
+    property bool closingPress: false
+    readonly property bool effectiveMouseHovered: !root.closingPress && !root.suppressLatchedHover && mouseArea.containsMouse
     readonly property bool buttonHovered: root.effectiveMouseHovered || (root.activeFocus && !root.taskbarSearchOpen && !root.menuActive)
     readonly property bool buttonPressed: mouseArea.containsPress
     onMenuActiveChanged: {
         if (menuActive) {
-            suppressLatchedHover = false;
+            if (mouseArea.containsMouse && !mouseArea.containsPress)
+                suppressLatchedHover = true;
         } else {
+            closingPress = false;
             if (root.focus)
                 root.focus = false;
             if (mouseArea.containsMouse)
@@ -197,9 +200,12 @@ Item {
             root.darkPanel, root.menuActive, root.buttonHovered, root.buttonPressed, false)
         readonly property color targetStrokeColor: TaskbarGeometry.tileStrokeColor(
             root.darkPanel, root.menuActive, root.buttonHovered, root.buttonPressed, false)
+        readonly property color restFadeFill: TaskbarGeometry.tileFillColor(
+            root.darkPanel, false, true, false, false)
         property color lastFillColor: "transparent"
         property color lastStrokeColor: "transparent"
-        onTargetFillColorChanged: if (activeVisualState && targetFillColor.a > 0) lastFillColor = targetFillColor
+        onTargetFillColorChanged: if (activeVisualState && targetFillColor.a > 0)
+            lastFillColor = root.closingPress ? restFadeFill : targetFillColor
         onTargetStrokeColorChanged: if (activeVisualState && targetStrokeColor.a > 0) lastStrokeColor = targetStrokeColor
         Component.onCompleted: {
             if (activeVisualState) {
@@ -260,10 +266,14 @@ Item {
             ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
 
         onEntered: root.suppressLatchedHover = false
-        onExited: root.suppressLatchedHover = false
+        onExited: {
+            root.suppressLatchedHover = false;
+            root.closingPress = false;
+        }
         onPositionChanged: root.suppressLatchedHover = false
         onPressed: mouse => {
             root.suppressLatchedHover = false;
+            root.closingPress = mouse.button === Qt.LeftButton && root.menuActive;
             if (mouse.button === Qt.RightButton) {
                 suppressQuickLinksToggle = !!(root.dashWindow && root.dashWindow.quickLinksShown);
                 if (suppressQuickLinksToggle)
@@ -283,6 +293,7 @@ Item {
         }
         onCanceled: {
             suppressQuickLinksToggle = false;
+            root.closingPress = false;
             if (root.useDefaultLogo) {
                 startLogo.cancelPress();
             } else {

@@ -56,11 +56,23 @@ function horizontalAnchorOffset(mode, screen, button, panel, popupWidth, searchA
     if (mode === 1 || mode === 2) {
         center = (left + right) / 2;
     } else if (validSearchAnchor) {
-        // A leading-aligned taskbar opens Search at its own leading edge.
-        // Centered layouts align with the Search button rather than Start.
+        // On a leading-aligned taskbar where Start and Search sit together in the
+        // leading cluster, Windows 11 26H2 opens both Start and Search from the same
+        // 12 DIP leading taskbar edge so switching between Start's search bar and the
+        // Taskbar Search button never teleports the 774 DIP Search surface horizontally.
+        // Centered layouts (or a Search widget placed elsewhere on the panel) align
+        // with the Search button itself.
         const rtlLeading = !!mirrored && right - (button.x + button.width) <= button.width + Geometry.popupGap();
         const ltrLeading = !mirrored && (mode === 3 || button.x - left <= button.width + Geometry.popupGap());
-        center = rtlLeading && hasPopupWidth
+        const rtlLeadingCluster = rtlLeading
+            && Math.abs(button.x - (searchAnchor.x + searchAnchor.width)) <= button.width * 1.5;
+        const ltrLeadingCluster = ltrLeading
+            && Math.abs(searchAnchor.x - (button.x + button.width)) <= button.width * 1.5;
+        center = rtlLeadingCluster && hasPopupWidth
+            ? right - Geometry.popupGap() - popupWidth / 2
+            : ltrLeadingCluster && hasPopupWidth
+            ? left + Geometry.popupGap() + popupWidth / 2
+            : rtlLeading && hasPopupWidth
             ? searchAnchor.x + searchAnchor.width - popupWidth / 2
             : ltrLeading && hasPopupWidth
             ? searchAnchor.x + popupWidth / 2

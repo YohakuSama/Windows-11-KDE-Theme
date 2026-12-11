@@ -260,8 +260,10 @@ AbstractItem {
         id: statusGlyphLoader
         parent: plasmoidContainer.iconContainer
         anchors.centerIn: parent
-        readonly property int glyphExtent: TrayMetrics.panelStatusGlyphExtent(
-            parent.height, Math.min(plasmoidContainer.width, plasmoidContainer.height))
+        readonly property int maxSlotExtent: Math.min(plasmoidContainer.width, plasmoidContainer.height)
+        readonly property int glyphExtent: plasmoidContainer.inHiddenLayout
+            ? TrayMetrics.overflowStatusGlyphExtent(parent.height, maxSlotExtent)
+            : TrayMetrics.panelStatusGlyphExtent(parent.height, maxSlotExtent)
         width: plasmoidContainer.itemId === "org.kde.plasma.battery"
             ? (plasmoidContainer.inVisibleLayout ? parent.width : Math.ceil(glyphExtent * 1.25))
             : glyphExtent

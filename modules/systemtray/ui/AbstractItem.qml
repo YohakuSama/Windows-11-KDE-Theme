@@ -53,6 +53,7 @@ PlasmaCore.ToolTipArea {
          itemId === "org.kde.plasma.volume" || itemId === "org.kde.plasma.battery")
     property bool effectivePressed: false
     property bool suppressLatchedHover: false
+    property bool closingPress: false
     property bool keyboardFocused: false
 
     HoverHandler {
@@ -102,7 +103,10 @@ PlasmaCore.ToolTipArea {
         // onEntered will change the index while the items are scrolling,
         // making it harder to scroll.
         onEntered: abstractItem.suppressLatchedHover = false
-        onExited: abstractItem.suppressLatchedHover = false
+        onExited: {
+            abstractItem.suppressLatchedHover = false;
+            abstractItem.closingPress = false;
+        }
         onPositionChanged: {
             abstractItem.suppressLatchedHover = false;
             if (abstractItem.inHiddenLayout) {
@@ -113,6 +117,7 @@ PlasmaCore.ToolTipArea {
         onClicked: mouse => { abstractItem.clicked(mouse) }
         onPressed: mouse => {
             abstractItem.suppressLatchedHover = false;
+            abstractItem.closingPress = mouse.button === Qt.LeftButton && abstractItem.activePanelApplet;
             abstractItem.keyboardFocused = false;
             if (abstractItem.groupedQuickSettings) {
                 abstractItem.trayRoot.pressedQuickSetting = abstractItem;
@@ -130,6 +135,7 @@ PlasmaCore.ToolTipArea {
             }
         }
         onCanceled: {
+            abstractItem.closingPress = false;
             if (abstractItem.trayRoot.pressedQuickSetting === abstractItem) {
                 abstractItem.trayRoot.pressedQuickSetting = null;
             }
@@ -171,12 +177,16 @@ PlasmaCore.ToolTipArea {
     onActivePanelAppletChanged: {
         keyboardFocused = false;
         if (activePanelApplet) {
-            suppressLatchedHover = false;
-        } else if (inVisibleLayout && mouseArea.containsMouse) {
-            suppressLatchedHover = true;
+            if (inVisibleLayout && mouseArea.containsMouse && !mouseArea.containsPress)
+                suppressLatchedHover = true;
+        } else {
+            closingPress = false;
+            if (inVisibleLayout && mouseArea.containsMouse)
+                suppressLatchedHover = true;
         }
     }
-    readonly property bool effectiveMouseHovered: (!abstractItem.inVisibleLayout || !abstractItem.suppressLatchedHover)
+    readonly property bool effectiveMouseHovered: (!abstractItem.inVisibleLayout
+        || (!abstractItem.closingPress && !abstractItem.suppressLatchedHover))
         && mouseArea.containsMouse
     readonly property bool showItemHoverTile: abstractItem.inHiddenLayout
         || (abstractItem.inVisibleLayout && !abstractItem.groupedQuickSettings
@@ -214,9 +224,12 @@ PlasmaCore.ToolTipArea {
             ? Qt.rgba(inkColor.r, inkColor.g, inkColor.b, 0.08)
             : ControlMetrics.taskbarTileStroke(
                 darkItem, abstractItem.activePanelApplet, itemHovered, itemPressed, false)
+        readonly property color restFadeFill: ControlMetrics.taskbarTileFill(
+            darkItem, false, true, false, false)
         property color lastFillColor: "transparent"
         property color lastStrokeColor: "transparent"
-        onTargetFillColorChanged: if (activeVisualState && targetFillColor.a > 0) lastFillColor = targetFillColor
+        onTargetFillColorChanged: if (activeVisualState && targetFillColor.a > 0)
+            lastFillColor = (!abstractItem.inHiddenLayout && abstractItem.closingPress) ? restFadeFill : targetFillColor
         onTargetStrokeColorChanged: if (activeVisualState && targetStrokeColor.a > 0) lastStrokeColor = targetStrokeColor
         Component.onCompleted: {
             if (activeVisualState) {

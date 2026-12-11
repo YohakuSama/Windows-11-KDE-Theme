@@ -25,21 +25,18 @@ MouseArea {
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
     property point pressedOrigin: Qt.point(0, 0)
+    property point pressedSceneOrigin: Qt.point(0, 0)
     property double pressedDate: NaN
     property int pressedRevision: -1
     onPressed: mouse => {
+        void mouse;
         pressedDate = NaN;
         pressedRevision = -1;
-        // Consume stale gestures during native window repositioning.
-        if (calendarController.inputBlocked)
+        // Consume stale gestures during native window repositioning or Focus clicks.
+        if (calendarController.isPointerSelectionBlocked())
             return;
-        const globalPt = dayDelegate.mapToGlobal(mouse.x, mouse.y);
-        if (calendarController.pointerShiftGuarded) {
-            if (calendarController.isGlobalPointGuarded(globalPt))
-                return;
-            calendarController.clearPointerShiftGuard();
-        }
         pressedOrigin = mapToGlobal(0, 0);
+        pressedSceneOrigin = mapToItem(null, 0, 0);
         pressedDate = dayData.date.getTime();
         pressedRevision = calendarController.inputRevision;
     }
@@ -83,15 +80,17 @@ MouseArea {
         dayDelegate.calendarController.selectDate(dayData.date)
 
     onClicked: mouse => {
+        void mouse;
         // Ignore a release if a panel resize moved this cell under the pointer.
         const origin = mapToGlobal(0, 0);
-        const globalPt = dayDelegate.mapToGlobal(mouse.x, mouse.y);
-        if (!calendarController.inputBlocked
+        const sceneOrigin = mapToItem(null, 0, 0);
+        if (!calendarController.isPointerSelectionBlocked()
                 && pressedRevision === calendarController.inputRevision
-                && !calendarController.isGlobalPointGuarded(globalPt)
                 && pressedDate === dayData.date.getTime()
                 && Math.abs(origin.x - pressedOrigin.x) < 1
-                && Math.abs(origin.y - pressedOrigin.y) < 1)
+                && Math.abs(origin.y - pressedOrigin.y) < 1
+                && Math.abs(sceneOrigin.x - pressedSceneOrigin.x) < 1
+                && Math.abs(sceneOrigin.y - pressedSceneOrigin.y) < 1)
             dayDelegate.calendarController.selectDate(dayData.date);
     }
     onPressAndHold: mouse => {

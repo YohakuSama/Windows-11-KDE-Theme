@@ -100,8 +100,10 @@ AbstractItem {
 
     Kirigami.Icon {
         parent: taskIcon.iconContainer
-        readonly property int glyphExtent: TrayMetrics.panelStatusGlyphExtent(
-            taskIcon.iconContainer.height, Math.min(taskIcon.width, taskIcon.height))
+        readonly property int maxSlotExtent: Math.min(taskIcon.width, taskIcon.height)
+        readonly property int glyphExtent: taskIcon.inHiddenLayout
+            ? TrayMetrics.overflowStatusGlyphExtent(taskIcon.iconContainer.height, maxSlotExtent)
+            : TrayMetrics.panelStatusGlyphExtent(taskIcon.iconContainer.height, maxSlotExtent)
         readonly property var optical: NativeAssets.glyphOpticalMetrics(taskIcon.nativeSniGlyphSource || taskIcon.nativeSniGlyphRole)
         anchors.centerIn: parent
         anchors.horizontalCenterOffset: Math.round(optical.dx * width * 2) * 0.5
@@ -160,8 +162,11 @@ AbstractItem {
         readonly property bool textPixmap: taskIcon.inVisibleLayout
             && /^fcitx5?$/i.test(taskIcon.itemId) && !(taskIcon.model?.IconName || "")
             && !!taskIcon.model?.Icon && taskIcon.model?.status !== PlasmaCore.Types.NeedsAttentionStatus
+        readonly property int maxAppExtent: Math.min(taskIcon.width, taskIcon.height)
         readonly property int sniExtent: textPixmap ? taskIcon.languageBoxExtent
-            : TrayMetrics.panelAppIconExtent(parent.height, Math.min(taskIcon.width, taskIcon.height))
+            : (taskIcon.inHiddenLayout
+                ? TrayMetrics.overflowAppIconExtent(parent.height, maxAppExtent)
+                : TrayMetrics.panelAppIconExtent(parent.height, maxAppExtent))
         readonly property rect glyphBounds: textPixmap && typeof Plasmoid.panelPixmapGlyphBounds === "function"
             ? Plasmoid.panelPixmapGlyphBounds(taskIcon.model.Icon) : Qt.rect(0, 0, 1, 1)
         readonly property var placement: textPixmap ? TrayMetrics.opticalPlacement(glyphBounds, sniExtent, sniExtent)

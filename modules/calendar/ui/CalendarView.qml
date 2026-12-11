@@ -54,39 +54,56 @@ ColumnLayout {
     property bool inputBlocked: false
     property int inputRevision: 0
     property bool pointerShiftGuarded: false
-    property rect guardedGlobalRect: Qt.rect(-10000, -10000, 0, 0)
+    property point guardedLocalPoint: Qt.point(-10000, -10000)
+    property bool guardedLocalPointValid: false
+    Timer {
+        id: focusFooterGuardTimer
+        interval: 360
+        repeat: false
+        onTriggered: {
+            if (!calendarView.inputBlocked)
+                calendarView.clearPointerShiftGuard();
+        }
+    }
     onInputBlockedChanged: {
         if (inputBlocked) {
             ++inputRevision;
             resetWheelInput();
+            focusFooterGuardTimer.restart();
+        } else if (pointerShiftGuarded && !focusFooterGuardTimer.running) {
+            focusFooterGuardTimer.restart();
         }
     }
-    function isGlobalPointGuarded(globalPt) {
-        if (!pointerShiftGuarded || guardedGlobalRect.width <= 0 || guardedGlobalRect.height <= 0)
-            return false;
-        return globalPt.x >= guardedGlobalRect.x
-            && globalPt.x <= guardedGlobalRect.x + guardedGlobalRect.width
-            && globalPt.y >= guardedGlobalRect.y
-            && globalPt.y <= guardedGlobalRect.y + guardedGlobalRect.height;
+    function isPointerSelectionBlocked() {
+        return inputBlocked || pointerShiftGuarded;
     }
-    function armPointerShiftGuard(globalRect) {
+    function armFocusFooterGuard() {
         ++inputRevision;
         resetWheelInput();
         pointerShiftGuarded = true;
-        if (globalRect && globalRect.width > 0 && globalRect.height > 0)
-            guardedGlobalRect = globalRect;
+        guardedLocalPointValid = false;
+        focusFooterGuardTimer.restart();
     }
     function clearPointerShiftGuard() {
+        focusFooterGuardTimer.stop();
         pointerShiftGuarded = false;
-        guardedGlobalRect = Qt.rect(-10000, -10000, 0, 0);
+        guardedLocalPointValid = false;
+        guardedLocalPoint = Qt.point(-10000, -10000);
     }
     HoverHandler {
         id: calendarPointerObserver
         onPointChanged: {
             if (!calendarView.pointerShiftGuarded || calendarView.inputBlocked)
                 return;
-            const globalPt = calendarView.mapToGlobal(point.position.x, point.position.y);
-            if (!calendarView.isGlobalPointGuarded(globalPt))
+            const pos = point.position;
+            if (!calendarView.guardedLocalPointValid) {
+                calendarView.guardedLocalPoint = Qt.point(pos.x, pos.y);
+                calendarView.guardedLocalPointValid = true;
+                return;
+            }
+            const dx = pos.x - calendarView.guardedLocalPoint.x;
+            const dy = pos.y - calendarView.guardedLocalPoint.y;
+            if ((dx * dx + dy * dy) >= 36)
                 calendarView.clearPointerShiftGuard();
         }
     }
@@ -96,13 +113,14 @@ ColumnLayout {
     property int zoom: CalendarView.Zoom.Month
 
     // A wheel event is not necessarily a physical detent. Wayland can
-    // deliver many fractional angle events or pixel events for one gesture.
+    // deliver fractional angle events or pixel events for touchpad gestures,
+    // and also populates pixelDelta (~15 px) alongside ±120 angleDelta on
+    // physical mouse wheels even when event.device.type is Unknown/TouchPad.
     property real wheelAngleRemainder: 0
     property real wheelPixelRemainder: 0
     property int wheelPixelLastSign: 0
     property bool wheelPixelGesture: false
-    property bool wheelPixelPaged: false
-    readonly property int wheelPixelThreshold: 64
+    readonly property int wheelPixelThreshold: 56
 
     Timer {
         id: wheelIdle
@@ -116,18 +134,17 @@ ColumnLayout {
         wheelPixelRemainder = 0;
         wheelPixelLastSign = 0;
         wheelPixelGesture = false;
-        wheelPixelPaged = false;
     }
 
     function handleWheel(angleX, angleY, pixelX, pixelY, isDiscreteWheel = false) {
-        if (inputBlocked) {
+        if (isPointerSelectionBlocked()) {
             resetWheelInput();
             return;
         }
-        // On Wayland, physical discrete mouse wheels also populate pixelDelta
-        // (~15 px/notch). Honor PointerDevice.Mouse via angleDelta so every
-        // physical wheel notch flips one page without touchpad inertia lockout.
-        const hasPixels = !isDiscreteWheel && (pixelX !== 0 || pixelY !== 0);
+        const isDiscreteNotch = isDiscreteWheel
+            || (pixelX === 0 && pixelY === 0)
+            || (Math.abs(angleY) >= 120 && (Math.abs(angleY) % 120) === 0);
+        const hasPixels = !isDiscreteNotch && (pixelX !== 0 || pixelY !== 0);
         const dx = hasPixels ? pixelX : angleX;
         const dy = hasPixels ? pixelY : angleY;
         if (dy === 0 || Math.abs(dx) > Math.abs(dy))
@@ -140,37 +157,27 @@ ColumnLayout {
                 wheelPixelGesture = true;
             } else if (wheelPixelLastSign !== 0 && wheelPixelLastSign !== sign) {
                 wheelPixelRemainder = 0;
-                wheelPixelPaged = false;
             }
             wheelPixelLastSign = sign;
-            // Only one page per continuous unidirectional touchpad swipe.
             wheelIdle.restart();
-            if (wheelPixelPaged)
-                return;
             wheelPixelRemainder += dy;
             if (Math.abs(wheelPixelRemainder) >= wheelPixelThreshold) {
-                wheelPixelPaged = true;
-                page(wheelPixelRemainder > 0 ? -1 : 1);
+                const step = wheelPixelRemainder > 0 ? -1 : 1;
+                wheelPixelRemainder %= wheelPixelThreshold;
+                page(step);
             }
             return;
         }
 
-        if (isDiscreteWheel && wheelPixelGesture)
+        if (wheelPixelGesture)
             resetWheelInput();
 
-        // Some touchpads send angle-only events at the end of a pixel swipe.
-        if (wheelPixelGesture) {
-            wheelIdle.restart();
-            return;
-        }
         wheelIdle.restart();
         if (wheelAngleRemainder * dy < 0)
             wheelAngleRemainder = 0;
         wheelAngleRemainder += dy;
         if (Math.abs(wheelAngleRemainder) >= 120) {
             const step = wheelAngleRemainder > 0 ? -1 : 1;
-            // Do not queue extra pages from a coalesced event. Retain only
-            // the fractional part, not skipped whole detents.
             wheelAngleRemainder %= 120;
             page(step);
         }
@@ -241,29 +248,16 @@ ColumnLayout {
     focus: true
 
     property real pageSlideOffsetY: 0
-    property real pageSlideOpacity: 1.0
 
-    ParallelAnimation {
+    NumberAnimation {
         id: pageSlideAnim
-        NumberAnimation {
-            id: pageSlideTranslateAnim
-            target: calendarView
-            property: "pageSlideOffsetY"
-            from: 24
-            to: 0
-            duration: 167
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: [0, 0, 0, 1, 1, 1]
-        }
-        NumberAnimation {
-            target: calendarView
-            property: "pageSlideOpacity"
-            from: 0.25
-            to: 1.0
-            duration: 167
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: [0, 0, 0, 1, 1, 1]
-        }
+        target: calendarView
+        property: "pageSlideOffsetY"
+        from: 36
+        to: 0
+        duration: 167
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: [0, 0, 0, 1, 1, 1]
     }
 
     function triggerPageSlide(direction) {
@@ -271,11 +265,11 @@ ColumnLayout {
                 || Kirigami.Units.shortDuration <= 0 || direction === 0) {
             pageSlideAnim.stop();
             pageSlideOffsetY = 0;
-            pageSlideOpacity = 1.0;
             return;
         }
         pageSlideAnim.stop();
-        pageSlideTranslateAnim.from = direction > 0 ? 24 : -24;
+        const travel = Math.max(28, Math.round(zoomHost.dayCellHeight));
+        pageSlideAnim.from = direction > 0 ? travel : -travel;
         pageSlideAnim.restart();
     }
 
@@ -292,7 +286,6 @@ ColumnLayout {
         } else if (!animateSlide) {
             pageSlideAnim.stop();
             pageSlideOffsetY = 0;
-            pageSlideOpacity = 1.0;
         }
     }
 
@@ -340,7 +333,6 @@ ColumnLayout {
         if (!inputBlocked && zoom < CalendarView.Zoom.Decade) {
             pageSlideAnim.stop();
             pageSlideOffsetY = 0;
-            pageSlideOpacity = 1.0;
             zoom++;
         }
     }
@@ -557,12 +549,6 @@ ColumnLayout {
             font.weight: Font.DemiBold
         }
 
-        Item {
-            id: pageSlideViewport
-            anchors.fill: parent
-            opacity: calendarView.pageSlideOpacity
-            transform: Translate { y: calendarView.pageSlideOffsetY }
-
         ZoomLevel {
             anchors.fill: parent
             level: CalendarView.Zoom.Month
@@ -576,7 +562,7 @@ ColumnLayout {
                 }
                 spacing: calendarView.spacing
 
-                // Day-of-week header: match the seven grid columns.
+                // Day-of-week header: stationary across month paging like Windows 11 26H2.
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 0
@@ -615,39 +601,47 @@ ColumnLayout {
                     }
                 }
 
-                // Calendar grid with optional week number column.
-                RowLayout {
+                // Clipped 6-row day grid viewport: only the day rows slide vertically below the stationary weekday row.
+                Item {
+                    id: monthGridClipViewport
                     Layout.fillWidth: true
-                    spacing: 0
+                    Layout.preferredHeight: calendarGrid.cellHeight * 6 + calendarGrid.spacing * 5
+                    clip: true
 
-                    ColumnLayout {
-                        visible: calendarView.showWeekNumbers
-                        spacing: calendarGrid.spacing
-                        Layout.preferredWidth: Kirigami.Units.gridUnit * 1.5
+                    RowLayout {
+                        width: parent.width
+                        spacing: 0
+                        transform: Translate { y: calendarView.pageSlideOffsetY }
 
-                        Repeater {
-                            model: 6
-                            delegate: PlasmaComponents.Label {
-                                required property int index
-                                Layout.preferredHeight: calendarGrid.cellHeight
-                                Layout.fillWidth: true
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                                textFormat: Text.PlainText
-                                text: Calendar.isoWeekNumber(Calendar.dateAfterDays(calendarView.gridStartDate,
-                                    index * 7 + (11 - (calendarView.firstDayOfWeek % 7)) % 7))
-                                color: wmColors.textSecondary
-                                font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                        ColumnLayout {
+                            visible: calendarView.showWeekNumbers
+                            spacing: calendarGrid.spacing
+                            Layout.preferredWidth: Kirigami.Units.gridUnit * 1.5
+
+                            Repeater {
+                                model: 6
+                                delegate: PlasmaComponents.Label {
+                                    required property int index
+                                    Layout.preferredHeight: calendarGrid.cellHeight
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                    textFormat: Text.PlainText
+                                    text: Calendar.isoWeekNumber(Calendar.dateAfterDays(calendarView.gridStartDate,
+                                        index * 7 + (11 - (calendarView.firstDayOfWeek % 7)) % 7))
+                                    color: wmColors.textSecondary
+                                    font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                                }
                             }
                         }
-                    }
 
-                    CalendarGrid {
-                        id: calendarGrid
-                        calendarController: calendarView
-                        rowHeight: zoomHost.dayCellHeight
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: calendarGrid.cellHeight * 6 + calendarGrid.spacing * 5
+                        CalendarGrid {
+                            id: calendarGrid
+                            calendarController: calendarView
+                            rowHeight: zoomHost.dayCellHeight
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: calendarGrid.cellHeight * 6 + calendarGrid.spacing * 5
+                        }
                     }
                 }
             }
@@ -660,10 +654,11 @@ ColumnLayout {
             CalendarZoomGrid {
                 id: yearGrid
                 anchors.fill: parent
+                transform: Translate { y: calendarView.pageSlideOffsetY }
                 tiles: Calendar.generateYearGrid(calendarView.displayedYear, calendarView.today,
                     [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(m => calendarView.calendarLocale.standaloneMonthName(m, Locale.ShortFormat)))
                 onPicked: index => {
-                    if (calendarView.inputBlocked) return;
+                    if (calendarView.isPointerSelectionBlocked()) return;
                     const tile = tiles[index];
                     calendarView.showMonth(tile.year, tile.month);
                     calendarView.zoom = CalendarView.Zoom.Month;
@@ -678,14 +673,14 @@ ColumnLayout {
             CalendarZoomGrid {
                 id: decadeGrid
                 anchors.fill: parent
+                transform: Translate { y: calendarView.pageSlideOffsetY }
                 tiles: Calendar.generateDecadeGrid(calendarView.displayedYear, calendarView.today)
                 onPicked: index => {
-                    if (calendarView.inputBlocked) return;
+                    if (calendarView.isPointerSelectionBlocked()) return;
                     calendarView.showMonth(tiles[index].year, calendarView.displayedMonth);
                     calendarView.zoom = CalendarView.Zoom.Year;
                 }
             }
-        }
         }
 
         // Scroll wheel over the grid pages at the current zoom level.
@@ -703,13 +698,13 @@ ColumnLayout {
         }
 
         // Absorb all pointer and wheel events across the grid while the flyout
-        // window is resizing or repositioning after a Focus / DND state transition.
+        // window is resizing or guarded after a Focus / DND state transition.
         MouseArea {
             z: 100
             anchors.fill: parent
-            visible: calendarView.inputBlocked
+            visible: calendarView.isPointerSelectionBlocked()
             enabled: visible
-            hoverEnabled: true
+            hoverEnabled: false
             acceptedButtons: Qt.AllButtons
             onPressed: mouse => { mouse.accepted = true; }
             onWheel: wheel => { wheel.accepted = true; }

@@ -14,6 +14,7 @@ import org.kde.plasma.plasma5support as Plasma5Support
 import "js/colorType.js" as ColorType
 import "js/controlMetrics.js" as ControlMetrics
 
+// qmllint disable unqualified
 KCMUtils.SimpleKCM {
     id: colorsPage
     objectName: "wmConfigColorsPage"
@@ -155,258 +156,371 @@ KCMUtils.SimpleKCM {
     }
 
     ColumnLayout {
-        spacing: Kirigami.Units.largeSpacing
-
-        Kirigami.InlineMessage {
-            Layout.fillWidth: true
-            visible: !colorsPage.scriptAvailable || !colorsPage.activePackage
-            type: Kirigami.MessageType.Warning
-            text: i18n("Apply the Windows 11 global theme first to manage Windows 11 appearance modes and accent ramps.")
-        }
-
-        Kirigami.InlineMessage {
-            Layout.fillWidth: true
-            visible: colorsPage.statusError.length > 0
-            type: Kirigami.MessageType.Error
-            text: colorsPage.statusError
-        }
-
-        Kirigami.InlineMessage {
-            Layout.fillWidth: true
-            visible: colorsPage.nativeOverride
-            type: Kirigami.MessageType.Information
-            text: i18n("KDE System Settings Colors currently overrides the color scheme accent. Selecting Automatic or a Windows color below will switch KDE Colors back to 'From current color scheme'.")
-            actions: [
-                Kirigami.Action {
-                    text: i18n("Use Windows accent ramp")
-                    enabled: !colorsPage.busy && colorsPage.scriptAvailable
-                    onTriggered: colorsPage.runScript(["--reset-native-accent"], false)
-                },
-                Kirigami.Action {
-                    text: i18n("Open KDE Colors…")
-                    onTriggered: KCMUtils.KCMLauncher.openSystemSettings("kcm_colors")
-                }
-            ]
-        }
-
-        Kirigami.FormLayout {
-            Layout.fillWidth: true
-            enabled: colorsPage.scriptAvailable && colorsPage.activePackage && !colorsPage.busy
-
-            QQC2.ComboBox {
-                id: modeCombo
-                Kirigami.FormData.label: i18n("Choose your mode:")
-                model: [
-                    { "label": i18n("Light"), "mode": "light" },
-                    { "label": i18n("Dark"), "mode": "dark" }
-                ]
-                textRole: "label"
-                currentIndex: colorsPage.activeMode === "light" ? 0 : 1
-                onActivated: index => colorsPage.applyAppearanceMode(model[index].mode)
-            }
-
-            RowLayout {
-                Kirigami.FormData.label: i18n("Transparency effects:")
-                spacing: Kirigami.Units.smallSpacing
-
-                QQC2.Switch {
-                    id: transparencySwitch
-                    objectName: "wmTransparencySwitch"
-                    checked: colorsPage.transparencyEnabled
-                    text: colorsPage.transparencyEnabled ? i18n("On") : i18n("Off")
-                    Accessible.description: i18n("Enable Windows 11 Acrylic and Mica material effects across taskbar, menus and flyouts")
-                    onToggled: colorsPage.applyTransparency(checked)
-                }
-                QQC2.Button {
-                    text: i18n("Desktop Effects…")
-                    onClicked: KCMUtils.KCMLauncher.openSystemSettings("kcm_kwin_effects")
-                }
-            }
-
-            QQC2.ComboBox {
-                id: accentModeCombo
-                Kirigami.FormData.label: i18n("Accent color:")
-                model: [
-                    { "label": i18n("Automatic"), "source": "automatic" },
-                    { "label": i18n("Manual"), "source": "manual" },
-                    { "label": i18n("KDE System Settings"), "source": "native" }
-                ]
-                textRole: "label"
-                currentIndex: colorsPage.nativeOverride || colorsPage.accentSource === "native" ? 2
-                    : colorsPage.accentSource === "manual" ? 1 : 0
-                onActivated: index => {
-                    const chosen = model[index].source;
-                    if (chosen === "automatic") {
-                        colorsPage.applyAutomaticAccent();
-                    } else if (chosen === "manual") {
-                        colorsPage.applyManualAccent(colorsPage.manualColor || "#0078D4");
-                    } else {
-                        colorsPage.applyNativeAccentMode();
-                    }
-                }
-            }
-        }
+        spacing: 0
 
         ColumnLayout {
+            Layout.alignment: Qt.AlignHCenter
             Layout.fillWidth: true
-            Layout.leftMargin: Kirigami.Units.largeSpacing
-            Layout.rightMargin: Kirigami.Units.largeSpacing
-            spacing: Kirigami.Units.smallSpacing
-            enabled: colorsPage.scriptAvailable && colorsPage.activePackage && !colorsPage.busy
+            Layout.maximumWidth: 680
+            Layout.leftMargin: 16
+            Layout.rightMargin: 16
+            Layout.topMargin: 8
+            Layout.bottomMargin: 16
+            spacing: 12
 
-            QQC2.Label {
-                text: i18n("Windows colors")
-                textFormat: Text.PlainText
-                font.weight: Font.DemiBold
+            Kirigami.InlineMessage {
+                Layout.fillWidth: true
+                visible: !colorsPage.scriptAvailable || !colorsPage.activePackage
+                type: Kirigami.MessageType.Warning
+                text: i18n("Apply the Windows 11 global theme first to manage Windows 11 appearance modes and accent ramps.")
             }
 
-            GridLayout {
-                id: swatchLayout
-                columns: 8
-                rowSpacing: 6
-                columnSpacing: 6
+            Kirigami.InlineMessage {
+                Layout.fillWidth: true
+                visible: colorsPage.statusError.length > 0
+                type: Kirigami.MessageType.Error
+                text: colorsPage.statusError
+            }
 
-                Repeater {
-                    model: {
-                        const flat = [];
-                        for (let r = 0; r < colorsPage.swatchGrid.length; ++r) {
-                            const row = colorsPage.swatchGrid[r] || [];
-                            for (let c = 0; c < row.length; ++c)
-                                flat.push(String(row[c]).toUpperCase());
-                        }
-                        return flat;
+            Kirigami.InlineMessage {
+                Layout.fillWidth: true
+                visible: colorsPage.nativeOverride
+                type: Kirigami.MessageType.Information
+                text: i18n("KDE System Settings Colors currently overrides the color scheme accent. Selecting Automatic or a Windows color below will switch KDE Colors back to 'From current color scheme'.")
+                actions: [
+                    Kirigami.Action {
+                        text: i18n("Use Windows accent ramp")
+                        enabled: !colorsPage.busy && colorsPage.scriptAvailable
+                        onTriggered: colorsPage.runScript(["--reset-native-accent"], false)
+                    },
+                    Kirigami.Action {
+                        text: i18n("Open KDE Colors…")
+                        onTriggered: KCMUtils.KCMLauncher.openSystemSettings("kcm_colors")
                     }
-                    delegate: QQC2.AbstractButton {
-                        id: swatchButton
-                        required property string modelData
-                        readonly property bool isSelected: !colorsPage.nativeOverride
-                            && colorsPage.accentSource === "manual"
-                            && colorsPage.manualColor === modelData
-                        implicitWidth: 36
-                        implicitHeight: 36
-                        hoverEnabled: true
-                        activeFocusOnTab: true
-                        Accessible.role: Accessible.RadioButton
-                        Accessible.name: modelData
-                        Accessible.checked: isSelected
-                        QQC2.ToolTip.visible: hovered
-                        QQC2.ToolTip.text: modelData
-                        onClicked: colorsPage.applyManualAccent(modelData)
+                ]
+            }
 
-                        background: Rectangle {
-                            radius: ControlMetrics.controlCornerRadius
-                            color: swatchButton.modelData
-                            scale: swatchButton.down ? 0.92 : (swatchButton.hovered ? 1.04 : 1.0)
-                            border.width: swatchButton.isSelected || swatchButton.activeFocus ? 2 : 1
-                            border.color: swatchButton.isSelected || swatchButton.activeFocus
-                                ? Kirigami.Theme.textColor
-                                : Qt.rgba(0, 0, 0, 0.22)
-                            Behavior on scale {
-                                NumberAnimation {
-                                    duration: Kirigami.Units.shortDuration > 0 ? ControlMetrics.controlFasterDuration : 0
-                                }
+            SettingsCard {
+                enabled: colorsPage.scriptAvailable && colorsPage.activePackage && !colorsPage.busy
+
+                SettingRow {
+                    label: i18n("Choose your mode:")
+
+                    QQC2.ComboBox {
+                        id: modeCombo
+                        Layout.minimumWidth: 196
+                        model: [
+                            { "label": i18n("Light"), "mode": "light" },
+                            { "label": i18n("Dark"), "mode": "dark" }
+                        ]
+                        textRole: "label"
+                        currentIndex: colorsPage.activeMode === "light" ? 0 : 1
+                        onActivated: index => colorsPage.applyAppearanceMode(model[index].mode)
+                    }
+                }
+
+                CardDivider {}
+
+                SettingRow {
+                    label: i18n("Transparency effects:")
+
+                    QQC2.Switch {
+                        id: transparencySwitch
+                        objectName: "wmTransparencySwitch"
+                        checked: colorsPage.transparencyEnabled
+                        text: colorsPage.transparencyEnabled ? i18n("On") : i18n("Off")
+                        Accessible.description: i18n("Enable Windows 11 Acrylic and Mica material effects across taskbar, menus and flyouts")
+                        onToggled: colorsPage.applyTransparency(checked)
+                    }
+
+                    QQC2.Button {
+                        icon.name: "preferences-desktop-effects-symbolic"
+                        text: i18n("Desktop Effects…")
+                        onClicked: KCMUtils.KCMLauncher.openSystemSettings("kcm_kwin_effects")
+                    }
+                }
+
+                CardDivider {}
+
+                SettingRow {
+                    label: i18n("Accent color:")
+
+                    QQC2.ComboBox {
+                        id: accentModeCombo
+                        Layout.minimumWidth: 196
+                        model: [
+                            { "label": i18n("Automatic"), "source": "automatic" },
+                            { "label": i18n("Manual"), "source": "manual" },
+                            { "label": i18n("KDE System Settings"), "source": "native" }
+                        ]
+                        textRole: "label"
+                        currentIndex: colorsPage.nativeOverride || colorsPage.accentSource === "native" ? 2
+                            : colorsPage.accentSource === "manual" ? 1 : 0
+                        onActivated: index => {
+                            const chosen = model[index].source;
+                            if (chosen === "automatic") {
+                                colorsPage.applyAutomaticAccent();
+                            } else if (chosen === "manual") {
+                                colorsPage.applyManualAccent(colorsPage.manualColor || "#0078D4");
+                            } else {
+                                colorsPage.applyNativeAccentMode();
+                            }
+                        }
+                    }
+                }
+            }
+
+            SettingsCard {
+                enabled: colorsPage.scriptAvailable && colorsPage.activePackage && !colorsPage.busy
+
+                Item {
+                    Layout.fillWidth: true
+                    implicitHeight: paletteSectionCol.implicitHeight + 28
+
+                    ColumnLayout {
+                        id: paletteSectionCol
+                        anchors {
+                            fill: parent
+                            leftMargin: 16
+                            rightMargin: 16
+                            topMargin: 14
+                            bottomMargin: 14
+                        }
+                        spacing: 12
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 12
+
+                            QQC2.Label {
+                                Layout.fillWidth: true
+                                text: i18n("Windows colors")
+                                textFormat: Text.PlainText
+                                font.weight: Font.DemiBold
+                            }
+
+                            QQC2.Button {
+                                icon.name: "preferences-desktop-color-symbolic"
+                                text: i18n("KDE Colors…")
+                                onClicked: KCMUtils.KCMLauncher.openSystemSettings("kcm_colors")
                             }
                         }
 
-                        contentItem: Text {
-                            visible: swatchButton.isSelected
-                            text: "\u2713"
-                            textFormat: Text.PlainText
-                            font.pixelSize: 16
-                            font.bold: true
-                            color: ColorType.contrastingForeground(Qt.color(swatchButton.modelData))
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
+                        GridLayout {
+                            id: swatchLayout
+                            columns: 8
+                            rowSpacing: 8
+                            columnSpacing: 8
+
+                            Repeater {
+                                model: {
+                                    const flat = [];
+                                    for (let r = 0; r < colorsPage.swatchGrid.length; ++r) {
+                                        const row = colorsPage.swatchGrid[r] || [];
+                                        for (let c = 0; c < row.length; ++c)
+                                            flat.push(String(row[c]).toUpperCase());
+                                    }
+                                    return flat;
+                                }
+                                delegate: QQC2.AbstractButton {
+                                    id: swatchButton
+                                    required property string modelData
+                                    readonly property bool isSelected: !colorsPage.nativeOverride
+                                        && colorsPage.accentSource === "manual"
+                                        && colorsPage.manualColor === modelData
+                                    implicitWidth: 38
+                                    implicitHeight: 38
+                                    hoverEnabled: true
+                                    activeFocusOnTab: true
+                                    Accessible.role: Accessible.RadioButton
+                                    Accessible.name: modelData
+                                    Accessible.checked: isSelected
+                                    QQC2.ToolTip.visible: hovered
+                                    QQC2.ToolTip.text: modelData
+                                    onClicked: colorsPage.applyManualAccent(modelData)
+
+                                    background: Rectangle {
+                                        radius: ControlMetrics.controlCornerRadius
+                                        color: swatchButton.modelData
+                                        scale: swatchButton.down ? 0.92 : (swatchButton.hovered ? 1.04 : 1.0)
+                                        border.width: swatchButton.isSelected || swatchButton.activeFocus ? 2 : 1
+                                        border.color: swatchButton.isSelected || swatchButton.activeFocus
+                                            ? Kirigami.Theme.textColor
+                                            : Qt.rgba(0, 0, 0, 0.22)
+                                        Behavior on scale {
+                                            NumberAnimation {
+                                                duration: Kirigami.Units.shortDuration > 0 ? ControlMetrics.controlFasterDuration : 0
+                                            }
+                                        }
+                                    }
+
+                                    contentItem: Text {
+                                        visible: swatchButton.isSelected
+                                        text: "\u2713"
+                                        textFormat: Text.PlainText
+                                        font.pixelSize: 16
+                                        font.bold: true
+                                        color: ColorType.contrastingForeground(Qt.color(swatchButton.modelData))
+                                        horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignVCenter
+                                    }
+                                }
+                            }
                         }
                     }
+                }
+
+                CardDivider {}
+
+                SettingRow {
+                    label: i18n("Custom colors:")
+
+                    KQC.ColorButton {
+                        id: customColorPicker
+                        showAlphaChannel: false
+                        dialogTitle: i18n("Choose custom accent color")
+                        color: colorsPage.normalizeHex(colorsPage.manualColor) || "#0078D4"
+                        onAccepted: color => {
+                            const hex = String(color).toUpperCase();
+                            if (/^#[0-9A-F]{6}$/.test(hex)) {
+                                customHexField.text = hex;
+                                colorsPage.applyManualAccent(hex);
+                            }
+                        }
+                    }
+
+                    QQC2.TextField {
+                        id: customHexField
+                        Layout.preferredWidth: 108
+                        Layout.minimumHeight: ControlMetrics.menuItemMinimumHeight
+                        text: colorsPage.manualColor
+                        placeholderText: "#0078D4"
+                        maximumLength: 7
+                        selectByMouse: true
+                        onAccepted: {
+                            const normalized = colorsPage.normalizeHex(text);
+                            if (normalized) colorsPage.applyManualAccent(normalized);
+                        }
+                    }
+
+                    QQC2.Button {
+                        text: i18n("Apply")
+                        enabled: colorsPage.normalizeHex(customHexField.text).length > 0
+                        onClicked: colorsPage.applyManualAccent(customHexField.text)
+                    }
+                }
+
+                CardDivider {
+                    visible: colorsPage.activePalette !== null
+                }
+
+                SettingRow {
+                    visible: colorsPage.activePalette !== null
+                    label: i18n("Active 7-shade accent ramp:")
+
+                    RowLayout {
+                        spacing: 4
+
+                        Repeater {
+                            model: ["AccentLight3", "AccentLight2", "AccentLight1", "Accent", "AccentDark1", "AccentDark2", "AccentDark3"]
+                            delegate: Rectangle {
+                                required property string modelData
+                                readonly property string shadeHex: colorsPage.activePalette && colorsPage.activePalette[modelData]
+                                    ? String(colorsPage.activePalette[modelData]) : "#0078D4"
+                                width: 34
+                                height: 20
+                                radius: ControlMetrics.controlCornerRadius
+                                color: shadeHex
+                                border.width: 1
+                                border.color: Qt.rgba(0, 0, 0, 0.2)
+                                QQC2.ToolTip.visible: shadeHover.hovered
+                                QQC2.ToolTip.text: modelData + ": " + shadeHex
+                                HoverHandler { id: shadeHover }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    component SettingsCard: Rectangle {
+        readonly property bool darkSurface: ColorType.isDark(Kirigami.Theme.backgroundColor)
+        default property alias cardData: cardColumn.data
+        Layout.fillWidth: true
+        implicitHeight: cardColumn.implicitHeight + 2
+        radius: 6
+        color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, darkSurface ? 0.045 : 0.035)
+        border.width: 1
+        border.color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, darkSurface ? 0.085 : 0.09)
+
+        ColumnLayout {
+            id: cardColumn
+            anchors {
+                left: parent.left
+                right: parent.right
+                top: parent.top
+                margins: 1
+            }
+            spacing: 0
+        }
+    }
+
+    component CardDivider: Rectangle {
+        readonly property bool darkSurface: ColorType.isDark(Kirigami.Theme.backgroundColor)
+        Layout.fillWidth: true
+        implicitHeight: 1
+        color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, darkSurface ? 0.07 : 0.075)
+    }
+
+    component SettingRow: Item {
+        id: rowRoot
+        property string label: ""
+        property string subtitle: ""
+        default property alias controlData: rowControls.data
+        Layout.fillWidth: true
+        implicitHeight: Math.max(50, rowInner.implicitHeight + 20)
+
+        RowLayout {
+            id: rowInner
+            anchors {
+                fill: parent
+                leftMargin: 16
+                rightMargin: 16
+                topMargin: 10
+                bottomMargin: 10
+            }
+            spacing: 16
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.alignment: Qt.AlignVCenter
+                spacing: 2
+
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    text: rowRoot.label.replace(/[:：]\s*$/, "")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WordWrap
+                }
+
+                QQC2.Label {
+                    visible: rowRoot.subtitle.length > 0
+                    Layout.fillWidth: true
+                    text: rowRoot.subtitle
+                    textFormat: Text.PlainText
+                    font: Kirigami.Theme.smallFont
+                    opacity: 0.7
+                    wrapMode: Text.WordWrap
                 }
             }
 
             RowLayout {
-                Layout.topMargin: Kirigami.Units.smallSpacing
-                spacing: Kirigami.Units.smallSpacing
-
-                QQC2.Label {
-                    text: i18n("Custom colors:")
-                    textFormat: Text.PlainText
-                }
-
-                KQC.ColorButton {
-                    id: customColorPicker
-                    showAlphaChannel: false
-                    dialogTitle: i18n("Choose custom accent color")
-                    color: colorsPage.normalizeHex(colorsPage.manualColor) || "#0078D4"
-                    onAccepted: color => {
-                        const hex = String(color).toUpperCase();
-                        if (/^#[0-9A-F]{6}$/.test(hex)) {
-                            customHexField.text = hex;
-                            colorsPage.applyManualAccent(hex);
-                        }
-                    }
-                }
-
-                QQC2.TextField {
-                    id: customHexField
-                    Layout.preferredWidth: 108
-                    Layout.minimumHeight: ControlMetrics.menuItemMinimumHeight
-                    text: colorsPage.manualColor
-                    placeholderText: "#0078D4"
-                    maximumLength: 7
-                    selectByMouse: true
-                    onAccepted: {
-                        const normalized = colorsPage.normalizeHex(text);
-                        if (normalized) colorsPage.applyManualAccent(normalized);
-                    }
-                }
-
-                QQC2.Button {
-                    text: i18n("Apply")
-                    enabled: colorsPage.normalizeHex(customHexField.text).length > 0
-                    onClicked: colorsPage.applyManualAccent(customHexField.text)
-                }
-            }
-
-            ColumnLayout {
-                Layout.topMargin: Kirigami.Units.smallSpacing
-                visible: colorsPage.activePalette !== null
-                spacing: 4
-
-                QQC2.Label {
-                    text: i18n("Active 7-shade accent ramp:")
-                    font: Kirigami.Theme.smallFont
-                    opacity: 0.75
-                    textFormat: Text.PlainText
-                }
-
-                RowLayout {
-                    spacing: 4
-
-                    Repeater {
-                        model: ["AccentLight3", "AccentLight2", "AccentLight1", "Accent", "AccentDark1", "AccentDark2", "AccentDark3"]
-                        delegate: Rectangle {
-                            required property string modelData
-                            readonly property string shadeHex: colorsPage.activePalette && colorsPage.activePalette[modelData]
-                                ? String(colorsPage.activePalette[modelData]) : "#0078D4"
-                            width: 36
-                            height: 18
-                            radius: ControlMetrics.controlCornerRadius
-                            color: shadeHex
-                            border.width: 1
-                            border.color: Qt.rgba(0, 0, 0, 0.2)
-                            QQC2.ToolTip.visible: shadeHover.hovered
-                            QQC2.ToolTip.text: modelData + ": " + shadeHex
-                            HoverHandler { id: shadeHover }
-                        }
-                    }
-                }
-            }
-
-            QQC2.Button {
-                Layout.topMargin: Kirigami.Units.smallSpacing
-                icon.name: "preferences-desktop-color"
-                text: i18n("KDE Colors…")
-                onClicked: KCMUtils.KCMLauncher.openSystemSettings("kcm_colors")
+                id: rowControls
+                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                spacing: 8
             }
         }
     }
 }
+// qmllint enable unqualified

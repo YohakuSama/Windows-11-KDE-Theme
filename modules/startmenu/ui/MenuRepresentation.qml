@@ -66,6 +66,16 @@ Item {
             main.panelContainment ? main.panelContainment.applets : [],
             ["setSplitPopupBlur"]);
     }
+    readonly property bool hasPanelSearchApplet: {
+        const revision = main.panelCapabilityRevision;
+        void revision;
+        const applets = main.panelContainment ? main.panelContainment.applets : [];
+        for (const applet of applets) {
+            if (applet && !applet.destroyed && applet.pluginName === "org.kde.windowsmodern.search")
+                return true;
+        }
+        return false;
+    }
     Connections {
         target: main.splitBlurProvider
         ignoreUnknownSignals: true
@@ -100,9 +110,10 @@ Item {
     }
     readonly property bool popupVisible: root.visible || quickLinksDialog.visible
     readonly property bool quickLinksShown: quickLinksDialog.visible
-    readonly property bool menuShown: root.visible && root.taskbarSearchAnchor === null
+    readonly property bool searchOwnedByTaskbar: root.taskbarSearchAnchor !== null || main.hasPanelSearchApplet
+    readonly property bool menuShown: root.visible && !(root.searching && searchOwnedByTaskbar)
     readonly property bool searchShown: root.visible && root.searching
-    readonly property bool taskbarSearchActive: searchShown && root.taskbarSearchAnchor !== null
+    readonly property bool taskbarSearchActive: searchShown && searchOwnedByTaskbar
     readonly property string taskbarQuery: taskbarSearchActive ? startSearch.searchText : ""
     readonly property int taskbarCursor: startSearch.cursorPosition
     readonly property bool taskbarEditorFocused: taskbarSearchActive && startSearch.editorFocused
@@ -146,7 +157,7 @@ Item {
             quickLinksDialog.visible = false;
         }
         if (root.visible) {
-            if (!searchMode && root.taskbarSearchAnchor !== null) {
+            if (!searchMode && root.searching && main.searchOwnedByTaskbar) {
                 root.refreshApplicationModels();
                 root.reset(false, null, false);
                 updatePopupAnchor();
@@ -487,15 +498,19 @@ Item {
         sharedContextMenu.close();
         powerMenu.close();
         if (root.searching) {
-            if (taskbarBox && root.taskbarSearchBox) {
+            if (taskbarBox) {
+                if (!root.taskbarSearchBox) {
+                    root.taskbarSearchAnchor = searchAnchor || null;
+                    root.taskbarSearchBox = true;
+                    main.updatePopupAnchor();
+                    root.applyDialogBlur();
+                }
                 root.requestActivate();
                 Qt.callLater(startSearch.focusSearch);
                 return;
             }
-            if (!taskbarBox && (root.taskbarSearchAnchor !== null || !searchAnchor)) {
-                root.dismissFromUser();
-                return;
-            }
+            root.dismissFromUser();
+            return;
         }
         root.taskbarSearchAnchor = searchAnchor || null;
         root.taskbarSearchBox = !!taskbarBox;
