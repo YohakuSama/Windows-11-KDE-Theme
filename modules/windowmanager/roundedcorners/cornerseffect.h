@@ -44,6 +44,8 @@ class GLTexture;
 namespace WindowsModern
 {
 
+struct AcrylicBackdropSnapshot;
+
 struct TrackedWindowState {
     QVector4D targetRadiiDip{8.0f, 8.0f, 8.0f, 8.0f};   // (TL, TR, BL, BR) in logical DIPs
     QVector4D currentRadiiDip{8.0f, 8.0f, 8.0f, 8.0f};  // smoothly animated on tile/maximize transitions
@@ -176,7 +178,6 @@ private:
     bool shouldManageWindow(const KWin::EffectWindow *w) const;
     bool shouldManageFramelessPopup(const KWin::EffectWindow *w) const;
     bool shouldApplyAcrylicPass(const KWin::EffectWindow *w) const;
-    bool usesUnifiedFlyoutAcrylic(const KWin::EffectWindow *w) const;
     void applyPopupForceBlurRole(KWin::EffectWindow *w) const;
 
     QVector4D computeTargetRadiiDip(const KWin::EffectWindow *w) const;
@@ -215,6 +216,7 @@ private:
     QHash<KWin::EffectWindow *, TrackedPopupState> m_popups;
     QHash<KWin::EffectWindow *, TrackedSlidePopupState> m_slidePopups;
     mutable QHash<const KWin::EffectWindow *, std::vector<KWin::RectF>> m_popupCardsCache;
+    QHash<const KWin::EffectWindow *, std::shared_ptr<AcrylicBackdropSnapshot>> m_flyoutBackdrops;
     mutable QHash<const KWin::EffectWindow *, int8_t> m_clientPopupCache;
     QHash<KWin::EffectWindow *, OverviewDockAttachment> m_overviewDocks;
     QHash<KWin::EffectWindow *, QList<QMetaObject::Connection>> m_windowConnections;

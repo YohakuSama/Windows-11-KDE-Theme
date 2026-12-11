@@ -55,6 +55,21 @@ using namespace Qt::StringLiterals;
 namespace WindowsModern
 {
 
+// The last complete live blur sample belongs to the EffectWindow, not the
+// Wayland surface (which is destroyed before the close animation finishes).
+// Keeping it in local card coordinates avoids sampling previously composited
+// Acrylic pixels or switching blur kernels during retraction.
+struct AcrylicBackdropSnapshot {
+    std::unique_ptr<KWin::GLTexture> texture;
+    std::unique_ptr<KWin::GLFramebuffer> fbo;
+    KWin::RectF frame;
+    KWin::RectF viewport;
+    KWin::Rect bounds;
+    std::vector<KWin::RectF> cards;
+    std::shared_ptr<KWin::ColorDescription> colorspace;
+    double scale = 0.0;
+};
+
 namespace
 {
 
@@ -696,6 +711,7 @@ WindowsModernCornersEffect::~WindowsModernCornersEffect()
     if (KWin::effects) {
         KWin::effects->makeOpenGLContextCurrent();
     }
+    m_flyoutBackdrops.clear();
     m_blurFallbackFbo.reset();
     m_blurFallbackTex.reset();
     m_backdropFbo.reset();
@@ -1744,20 +1760,6 @@ bool WindowsModernCornersEffect::shouldApplyAcrylicPass(const KWin::EffectWindow
     return !hasClientSideBufferMargin(w) && !isClientSidePopupApp(w);
 }
 
-bool WindowsModernCornersEffect::usesUnifiedFlyoutAcrylic(const KWin::EffectWindow *w) const
-{
-    // Only take ownership of Wayland shell flyouts for which the Acrylic
-    // pass is available and a blur card has actually been requested. Do not
-    // replace solid popups, application menus, IME, X11 or the taskbar.
-    if (!w || w->isX11Client() || !isShellFlyoutPopup(w)
-        || !m_shaders || !m_shaders->isValid() || !shouldApplyAcrylicPass(w)) {
-        return false;
-    }
-    const KWin::SurfaceInterface *surface = w->isDeleted() ? nullptr : w->surface();
-    return (surface && !surface->blurRegion().isEmpty())
-        || m_popupCardsCache.contains(const_cast<KWin::EffectWindow *>(w));
-}
-
 void WindowsModernCornersEffect::applyPopupForceBlurRole(KWin::EffectWindow *w) const
 {
     if (!w || w->isDeleted() || isInputMethodPopup(w) || isInternalQuickWindow(w)) {
@@ -1780,10 +1782,7 @@ void WindowsModernCornersEffect::applyPopupForceBlurRole(KWin::EffectWindow *w) 
             && !w->isCriticalNotification()
             && !hasSlideOnShowHide
             && (hasClientSideBufferMargin(w) || isClientSidePopupApp(w));
-        // The unified shell path supplies its own blur on every mapped and
-        // closing frame. Keep the native force-blur role for all other paths.
-        const bool force = !excluded && m_transparencyEnabled && m_blurEnabled
-            && !usesUnifiedFlyoutAcrylic(w);
+        const bool force = !excluded && m_transparencyEnabled && m_blurEnabled;
         const QVariant role = force ? QVariant(true) : QVariant();
         if (w->data(KWin::WindowForceBlurRole) != role) {
             w->setData(KWin::WindowForceBlurRole, role);
@@ -2374,6 +2373,12 @@ void WindowsModernCornersEffect::handleWindowDeleted(KWin::EffectWindow *w)
         m_slidePopups.erase(sit);
     }
     m_popupCardsCache.remove(w);
+    if (m_flyoutBackdrops.contains(w)) {
+        if (KWin::effects) {
+            KWin::effects->makeOpenGLContextCurrent();
+        }
+        m_flyoutBackdrops.remove(w);
+    }
     m_clientPopupCache.remove(w);
     refreshModalSmokeStates();
 }
@@ -2612,7 +2617,24 @@ void WindowsModernCornersEffect::prePaintScreen(KWin::ScreenPrePaintData &data)
 
     for (auto sit = m_slidePopups.begin(); sit != m_slidePopups.end(); ++sit) {
         KWin::EffectWindow *w = sit.key();
-        if (!w || !w->isVisible() || sit->lastSlideRepaintRect.isEmpty()) {
+        if (!w || !w->isVisible()) {
+            continue;
+        }
+        // On the first live paint, or after a resize/reposition, request a
+        // complete card sample even if only a small part of the popup was
+        // damaged. This extends an existing frame; it does not start a timer
+        // or continuously schedule repaints while the flyout is idle.
+        if (!w->isDeleted() && !w->isX11Client() && m_transparencyEnabled
+            && m_blurEnabled && isShellFlyoutPopup(w) && w->surface()
+            && !w->surface()->blurRegion().isEmpty()) {
+            const auto snapshot = m_flyoutBackdrops.value(w);
+            const auto cards = m_popupCardsCache.constFind(w);
+            if (!snapshot || snapshot->frame != w->frameGeometry()
+                || (cards != m_popupCardsCache.constEnd() && snapshot->cards != *cards)) {
+                data.paint += KWin::Region(w->frameGeometry().toAlignedRect());
+            }
+        }
+        if (sit->lastSlideRepaintRect.isEmpty()) {
             continue;
         }
         if (sit->supersededByNewPopup || sit->slideCompleted) {
@@ -2963,19 +2985,6 @@ bool WindowsModernCornersEffect::paintWindowImpl(
             }
         }
     }
-    if (usesUnifiedFlyoutAcrylic(w)) {
-        // BlurEffect::shouldBlur() skips transformed windows without
-        // WindowForceBlurRole. Apply this mask only to the downstream paint
-        // pass, after slide progress has been calculated. Do not mark a
-        // stationary flyout transformed in prePaintWindow (which would
-        // switch the entire screen to the transformed-window paint path).
-        // The client's native blur region remains registered for damage
-        // tracking; the shared Acrylic renderer alone supplies the blur.
-        if (w->data(KWin::WindowForceBlurRole).toBool()) {
-            w->setData(KWin::WindowForceBlurRole, QVariant());
-        }
-        mask |= PAINT_WINDOW_TRANSFORMED;
-    }
     return callBaseBoolOrVoid([&] {
         return KWin::OffscreenEffect::paintWindow(renderTarget, viewport, w, mask, effectiveDeviceRegion, data);
     });
@@ -3001,11 +3010,10 @@ std::vector<KWin::RectF> WindowsModernCornersEffect::extractAcrylicCardsLocal(
         return cards;
     }
 
-    // A committed blurRegion supplies the exact rounded card geometry while
-    // live. Wayland releases org_kde_kwin_blur before windowClosed, so retain
-    // these cards until windowDeleted. Unified shell flyouts use the same
-    // pyramid pass with either the live region or its cached geometry;
-    // other surfaces retain the native-blur/fallback behavior.
+    // While live, KWin's BlurEffect pre-blurs the committed blur region.
+    // Wayland releases that region before windowClosed. Preserve its exact
+    // card geometry until windowDeleted so the closing Acrylic pass can
+    // reuse the saved live backdrop, or the existing fallback if unavailable.
     if (!w->isDeleted()) {
         if (const KWin::SurfaceInterface *surf = w->surface()) {
             const KWin::RegionF blurReg = surf->blurRegion();
@@ -3092,7 +3100,13 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
     const KWin::Region &deviceRegion,
     const KWin::WindowPaintData &data)
 {
-    if (!shouldApplyAcrylicPass(w)) {
+    // A deleted Wayland popup may lose its live type/blur hints before the
+    // compositor finishes painting it. A previously verified flyout sample
+    // remains eligible until windowDeleted, respecting global transparency.
+    const auto snapshot = w ? m_flyoutBackdrops.value(w) : nullptr;
+    const bool retainedFlyout = w && w->isDeleted() && snapshot
+        && m_transparencyEnabled && m_blurEnabled;
+    if (!shouldApplyAcrylicPass(w) && !retainedFlyout) {
         return;
     }
 
@@ -3153,16 +3167,18 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
         && screenTransformed;
     const bool isMenuOrTip = !w->isDock() && isFramelessMenuOrTipPopup(w);
     const bool isOsd = !w->isDock() && isPlasmaOsd(w);
-    // Do not switch kernels when a Wayland shell flyout loses its live blur
-    // region. The same untinted backdrop, pyramid blur and Acrylic blend are
-    // used throughout opening, stationary painting and retraction.
-    const bool usePyramidBlur = !useTaskbarWallpaper
-        && (usesUnifiedFlyoutAcrylic(w) || usedCachedCards || isMenuOrTip || isOsd);
-    // Include a 96 DIP backdrop halo around pyramid-blurred popups/flyouts (clamped to the
-    // output viewport) so wide low-frequency diffusion matches KWin BlurEffect (BlurStrength = 15)
-    // and Windows 11 26H2 DWM GaussianBlur(sigma = 30 DIP) with zero brightness step on slide-out.
+    const bool useFrozenBackdrop = snapshot && !useTaskbarWallpaper
+        && (w->isDeleted() || usedCachedCards)
+        && snapshot->frame == fg && snapshot->viewport == viewport.renderRect()
+        && snapshot->cards == cardsLocal && qFuzzyCompare(snapshot->scale, scale)
+        && snapshot->colorspace == renderTarget.colorDescription();
+    const bool usePyramidBlur = !useFrozenBackdrop && !useTaskbarWallpaper
+        && (usedCachedCards || isMenuOrTip || isOsd);
+    // The fallback is still needed if a flyout closes before its first
+    // complete live paint or when its output/geometry no longer matches.
     static constexpr double kPyramidHaloDip = 96.0;
-    const KWin::Rect blitLogical = usePyramidBlur
+    const KWin::Rect blitLogical = useFrozenBackdrop ? snapshot->bounds
+        : usePyramidBlur
         ? unionGlobal.adjusted(-kPyramidHaloDip, -kPyramidHaloDip, kPyramidHaloDip, kPyramidHaloDip)
               .toAlignedRect()
               .intersected(viewportLogical)
@@ -3179,10 +3195,14 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
     int dstW = 1;
     int dstH = 1;
 
-    if (useTaskbarWallpaper) {
+    if (useFrozenBackdrop) {
+        sourceTex = snapshot->texture.get();
+        dstW = sourceTex->width();
+        dstH = sourceTex->height();
+    } else if (useTaskbarWallpaper) {
         sourceTex = m_taskbarWallpaperTex.get();
     } else if (usePyramidBlur) {
-        // Diffuse unified shell flyouts, closing popups, frameless menus/tooltips, and Frame-0 pre-commit popups
+        // Diffuse closing flyouts/popups, frameless menus/tooltips, and Frame-0 pre-commit popups
         // through an alias-free 2x-step pyramid downsample + dual low-frequency smoothing + progressive
         // tent upsample pass (1 -> 1/2 -> 1/4 -> 1/8 -> 1/16 -> 1/32 -> 1/64 <-> 1/32 -> 1/16 -> 1/8)
         // ping-ponging strictly between distinct FBOs (m_backdropFbo and m_blurFallbackFbo). This
@@ -3294,6 +3314,58 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
             return;
         }
         sourceTex = m_backdropTex.get();
+    }
+
+    // Save the actual live native-blurred pixels before drawing the Acrylic
+    // veil. Never capture a partial/stale damage rectangle, the flyout's own
+    // pixels, a sliding frame, or the output of the fallback blur. Reuse the
+    // allocation on later complete repaints; windowDeleted frees it.
+    const bool stationary = std::abs(animOffset.x()) < 0.001
+        && std::abs(animOffset.y()) < 0.001
+        && std::abs(data.xScale() - 1.0) < 0.001
+        && std::abs(data.yScale() - 1.0) < 0.001;
+    if (!useFrozenBackdrop && !usePyramidBlur && !useTaskbarWallpaper
+        && !usedCachedCards && !w->isDeleted() && !w->isX11Client()
+        && isShellFlyoutPopup(w) && stationary && winOpacity >= 0.999f
+        && blitLogical == cardUnionLogical
+        && (!clip || deviceRegion.contains(viewport.mapToDeviceCoordinatesAligned(cardUnionLogical)))) {
+        auto capture = snapshot;
+        const QSize size(dstW, dstH);
+        if (!capture || capture->texture->size() != size
+            || capture->texture->internalFormat() != sourceTex->internalFormat()) {
+            capture.reset();
+            auto texture = KWin::GLTexture::allocate(sourceTex->internalFormat(), size, 1);
+            if (texture && !texture->isNull()) {
+                texture->setFilter(GL_LINEAR);
+                texture->setWrapMode(GL_CLAMP_TO_EDGE);
+                auto fbo = std::make_unique<KWin::GLFramebuffer>(texture.get());
+                if (fbo->valid()) {
+                    capture = std::make_shared<AcrylicBackdropSnapshot>();
+                    capture->texture = std::move(texture);
+                    capture->fbo = std::move(fbo);
+                }
+            }
+        }
+        if (capture) {
+            const GLboolean scissorBeforeCopy = glIsEnabled(GL_SCISSOR_TEST);
+            if (scissorBeforeCopy) {
+                glDisable(GL_SCISSOR_TEST);
+            }
+            const KWin::Rect copyRect(0, 0, dstW, dstH);
+            KWin::GLFramebuffer::pushFramebuffer(m_backdropFbo.get());
+            capture->fbo->blitFromFramebuffer(copyRect, copyRect, GL_NEAREST);
+            KWin::GLFramebuffer::popFramebuffer();
+            if (scissorBeforeCopy) {
+                glEnable(GL_SCISSOR_TEST);
+            }
+            capture->frame = fg;
+            capture->viewport = viewport.renderRect();
+            capture->bounds = blitLogical;
+            capture->cards = cardsLocal;
+            capture->colorspace = renderTarget.colorDescription();
+            capture->scale = scale;
+            m_flyoutBackdrops.insert(w, capture);
+        }
     }
 
     // Exact Windows 11 26H2 Build 26300.9974 Direct2D perceptual-sRGB LuminosityBlend + scRGB Tint + Grain:
@@ -3453,7 +3525,10 @@ void WindowsModernCornersEffect::renderAcrylicBackdrop(
         au.cornerRadiusPx = QVector4D(rPx, rPx, rPx, rPx);
 
         QVector4D uvTopLeftBottomRight(0.0f, 0.0f, 1.0f, 1.0f);
-        const KWin::RectF cardGlobal = cardLocal.translated(fg.topLeft() + animOffset);
+        // Move the saved material with the closing card, rather than reading
+        // the changing (and potentially already composited) screen backdrop.
+        const KWin::RectF cardGlobal = cardLocal.translated(
+            fg.topLeft() + (useFrozenBackdrop ? QPointF() : animOffset));
         if (useTaskbarWallpaper && screenGeo.width() > 0 && screenGeo.height() > 0) {
             // QImage uploaded via GLTexture::upload has top row at V_gl = 0.0, bottom row at V_gl = 1.0.
             uvTopLeftBottomRight = QVector4D(

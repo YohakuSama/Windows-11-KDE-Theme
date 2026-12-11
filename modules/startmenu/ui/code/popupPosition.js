@@ -73,21 +73,13 @@ function horizontalAnchorOffset(mode, screen, button, panel, popupWidth, searchA
     } else if (mode === 1 || mode === 2) {
         center = (left + right) / 2;
     } else if (validSearchAnchor) {
-        // twinui.pcshell.dll @0x1802edbb6 & @0x18040d62c:
-        // Non-box Taskbar Search (SearchButton icon-only / SearchPill icon+label) opens
-        // from the 12 DIP leading taskbar edge on leading-aligned taskbars (matching Start
-        // and StartSearchBox), or aligns to searchAnchor if placed elsewhere on a KDE panel.
+        // Restore the stable release's separate Taskbar Search anchor.
+        // On a leading-aligned panel the flyout starts at Search's own leading
+        // edge, even when Search is immediately adjacent to Start. A Start-origin
+        // search has no searchAnchor and retains Start's placement.
         const rtlLeading = !!mirrored && right - (button.x + button.width) <= button.width + Geometry.popupGap();
         const ltrLeading = !mirrored && (mode === 3 || button.x - left <= button.width + Geometry.popupGap());
-        const rtlLeadingCluster = rtlLeading
-            && Math.abs(button.x - (searchAnchor.x + searchAnchor.width)) <= button.width * 1.5;
-        const ltrLeadingCluster = ltrLeading
-            && Math.abs(searchAnchor.x - (button.x + button.width)) <= button.width * 1.5;
-        center = rtlLeadingCluster && hasPopupWidth
-            ? right - Geometry.popupGap() - popupWidth / 2
-            : ltrLeadingCluster && hasPopupWidth
-            ? left + Geometry.popupGap() + popupWidth / 2
-            : rtlLeading && hasPopupWidth
+        center = rtlLeading && hasPopupWidth
             ? searchAnchor.x + searchAnchor.width - popupWidth / 2
             : ltrLeading && hasPopupWidth
             ? searchAnchor.x + popupWidth / 2
