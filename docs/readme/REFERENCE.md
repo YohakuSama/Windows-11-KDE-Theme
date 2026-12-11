@@ -5,7 +5,7 @@
 - **Desktop:** KDE Plasma 6.8 on Wayland (KWin 6.6–6.8 native compatibility paths; use a matching Plasma/Qt/KWin stack)
 - **Package name:** `windows-11-kde-theme` (includes both **Light** and **Dark** modes and the bundled runtime assets)
 - **Packaging targets (desktop validation varies):**
-  - **NixOS** (`26.11` / `nixos-unstable`): Nix Flake (`flake.nix`) & generic installer
+  - **NixOS** (`26.11` / `nixos-unstable`): Nix Profile & declarative flake (`flake.nix`)
   - **Arch Linux**: AUR `PKGBUILD` & `.SRCINFO` (`distro/arch/`)
   - **Fedora** (`44`, `45`): Native RPM (`distro/rpm/windows-11-kde-theme.spec`)
   - **openSUSE** (`Tumbleweed`): Native RPM (`distro/rpm/windows-11-kde-theme.spec`)
@@ -22,13 +22,15 @@
 
 ---
 
+The localized README pages contain the complete end-user installation, troubleshooting and recovery steps. This guide adds distribution-specific local builds and advanced lifecycle details. Standard native packages require the matching desktop ABI; ordinary DNF instructions do not cover Fedora Kinoite or other immutable/atomic systems. NixOS must use its own Nix installation path.
+
 ## Transparency effects
 
 Run `windows-11-kde-theme transparency off` to use solid theme-managed backgrounds, including shell popups and tooltips. Run `windows-11-kde-theme transparency on` to restore materials. Use your desktop user, not root. For declarative NixOS installations, set `windowsModern.transparency.enable = false` in your configuration instead.
 
 ## 1. Native Package Installation, Upgrade & Removal
 
-The versioned examples below use 2.0.0. Select the file that matches your distribution and architecture from the release assets. Prebuilt assets are usable only once published; verify the corresponding digest in SHA256SUMS. Never install multiple distribution variants using a wildcard. Log out and back in after activating or updating native desktop plugins.
+The versioned examples below use 2.0.0. Download the matching package and `SHA256SUMS` from the [release page](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest) and run `sha256sum --ignore-missing -c SHA256SUMS` in that download directory. Confirm that the selected file is marked OK. Use its exact filename and do not mix distribution variants. Prebuilt packages are usable only once published. For local builds start in a complete checkout of the matching release tag. Native packages must be activated as a normal desktop user after installation. Log out/in after activating or updating the native plugins.
 
 ### NixOS
 
@@ -48,7 +50,7 @@ Log out and back in after activation to load the matching KWin and Qt plugins. A
 
 #### Option B — Declarative Nix Flake (`flake.nix`)
 
-Add `github:YohakuSama/Windows-11-KDE-Theme` to your `flake.nix` inputs and import `nixosModules.windows-modern` (or `homeModules.windows-modern`):
+Add `github:YohakuSama/Windows-11-KDE-Theme/v2.0.0` to your `flake.nix` inputs, make its nixpkgs follow your system's nixpkgs, and import `nixosModules.windows-modern` (or `homeModules.windows-modern`):
 
 ```nix
 {
@@ -68,22 +70,21 @@ Standalone package build:
 nix build .#windows-11-kde-theme
 ```
 
-#### Option C — Generic installer
-
-```bash
-# Interactive component installer
-bash install.sh
-
-# Install both theme modes, activate dark mode, or uninstall
-bash install.sh all --dark
-bash uninstall.sh all
-```
+NixOS and Home Manager must not use the generic installer; `install.sh` explicitly rejects NixOS. Rebuild with the existing declarative configuration. The NixOS module installs the system package, which requires user activation; Home Manager manages its own configuration. On removal, restore imperative settings before removing the package, then disable/remove the module and rebuild. Change Home Manager-managed settings in its configuration.
 
 ### Arch Linux (AUR / `makepkg`)
 
+Install the matching release package directly if available:
+
+```bash
+sudo pacman -U ./windows-11-kde-theme-2.0.0-1-x86_64.pkg.tar.zst
+```
+
+Or build from the tagged checkout as a regular user (use the recipe in this repository; an externally published AUR entry is not required):
+
 ```bash
 # Build and install native package via standard makepkg workflow
-python3 packaging/build-source-tarball.py --sync-distro
+python3 packaging/build-source-tarball.py --check
 python3 packaging/build-source-tarball.py --output distro/arch/windows-11-kde-theme-2.0.0.tar
 (cd distro/arch && makepkg -si)
 
@@ -92,13 +93,15 @@ windows-11-kde-theme upgrade
 
 # Uninstall system package (after restoring user config)
 windows-11-kde-theme restore
-sudo pacman -Rns windows-11-kde-theme
+sudo pacman -R windows-11-kde-theme
 ```
 
 ### Fedora (`dnf` / RPM)
 
 ```bash
-# Install prebuilt release RPM (or build locally via rpmbuild)
+# Fedora 44: run only if you are on Fedora 44
+# sudo dnf install ./windows-11-kde-theme-2.0.0-1.fc44.x86_64.rpm
+# Fedora 45: run only if you are on Fedora 45
 sudo dnf install ./windows-11-kde-theme-2.0.0-1.fc45.x86_64.rpm
 
 # Build locally from repository checkout
@@ -136,8 +139,10 @@ sudo zypper remove windows-11-kde-theme
 
 ```bash
 # Install only the release DEB matching your distribution (Debian example).
-# For Ubuntu or KDE neon select the +ubuntu or +neon asset instead.
+# Choose only one of these three commands for the installed distribution.
 sudo apt install ./windows-11-kde-theme_2.0.0-1+debian_amd64.deb
+# sudo apt install ./windows-11-kde-theme_2.0.0-1+ubuntu_amd64.deb
+# sudo apt install ./windows-11-kde-theme_2.0.0-1+neon_amd64.deb
 
 # Or build native DEB locally from repository checkout
 sudo apt build-dep .
@@ -157,7 +162,7 @@ Install dependencies from repositories appropriate for your current distribution
 
 ### Other Compatible Distributions (Generic Installer)
 
-From a complete release source archive or `git clone` directory, run as your normal desktop user:
+From the corresponding Git release-tag checkout, run as your normal desktop user. Do not use this installer on NixOS or immutable/atomic systems. Do not combine it with native-package installation. Keep the checkout for the matching uninstaller:
 
 ```bash
 # Interactive 1/2/3 menu or full non-interactive install
@@ -210,9 +215,31 @@ windows-11-kde-theme restore
 
 ---
 
-## 3. Keyboard Shortcuts
+## 3. Troubleshooting
 
-Default shortcuts configured when activating the theme:
+- **Package dependency or plugin-loading error:** confirm the package matches the distribution, CPU architecture and Plasma/KWin/Qt ABI. Use matching repositories or rebuild against the installed desktop. Do not disable dependency checks.
+- **Theme not applied:** run `windows-11-kde-theme status`, then activate as your logged-in user and log out/in. Check Wayland and `--no-layout-reset` if the panels differ.
+- **Old appearance after upgrading:** run `windows-11-kde-theme upgrade` and log out/in. On NixOS rebuild against the current nixpkgs revision.
+- **Material or rendering problems:** try `windows-11-kde-theme transparency off`; if necessary use `deactivate` or `restore`. Never delete the entire KDE configuration directory.
+- **Interrupted script install:** keep the checkout and backups. Correct the failing component or use the corresponding `uninstall.sh` to recover.
+
+From the affected desktop session, collect:
+
+```bash
+cat /etc/os-release
+uname -m
+echo "$XDG_SESSION_TYPE"
+plasmashell --version
+kwin_wayland --version
+windows-11-kde-theme status
+journalctl --user -b -n 200 --no-pager
+```
+
+The CLI status command is for native-package installations. Submit the exact failing command and error, theme version, GPU/driver, resolution and scaling, reproduction steps, and screenshots/logs to [GitHub Issues](https://github.com/YohakuSama/Windows-11-KDE-Theme/issues). Remove personal information and credentials. Preserve existing files and backups if recovery fails.
+
+## 4. Keyboard Shortcuts
+
+Shortcuts configured when activating the theme, subject to availability of the corresponding components and existing bindings:
 
 | Shortcut | Action |
 | :--- | :--- |
@@ -224,6 +251,8 @@ Default shortcuts configured when activating the theme:
 | `Win + R` | Open Run dialog |
 | `Win + L` | Lock session (`kscreenlocker` with Network, Accessibility & Power flyouts) |
 | `Win + Tab` / `Alt + Tab` | Task View (`KWin Overview`) / Windows 11 window switcher |
+| `Win + Z` | Snap Layouts |
+| `Win + X` | Quick links menu |
 | `Win + Up / Down` | Snap / maximize / restore / minimize active window |
 | `Win + D` / `Win + M` | Show Desktop / Minimize all windows |
 | `Ctrl + Shift + Esc` | Open Task Manager (`KDE System Monitor`) |
