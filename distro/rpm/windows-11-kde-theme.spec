@@ -140,7 +140,8 @@ python3 -I scripts/stage-install.py stage \
     --build-dir "%{_builddir}/%{name}-%{version}/wm-rpm-build" \
     --destdir "%{buildroot}" \
     --prefix "%{_prefix}" \
-    --qt-plugin-dir "%{_libdir}/qt6/plugins"
+    --qt-plugin-dir "%{_libdir}/qt6/plugins" \
+    --hash-corners-so
 
 # Collect locale .mo files (including regional variants) cleanly for RPM %files
 find "%{buildroot}%{_datadir}/locale" -type f -name '*.mo' \
@@ -174,7 +175,7 @@ fi
 %{_libdir}/qt6/plugins/plasma/applets/org.kde.windowsmodern.icontasks.so
 %{_libdir}/qt6/plugins/plasma/applets/org.kde.windowsmodern.systemtray.so
 %{_libdir}/qt6/plugins/plasma/containmentactions/org.kde.windowsmodern.contextmenu.so
-%{_libdir}/qt6/plugins/kwin/effects/plugins/kwin_effect_windowsmodern_corners.so
+%{_libdir}/qt6/plugins/kwin/effects/plugins/kwin_effect_windowsmodern_corners_*.so
 %{_datadir}/windows-modern
 %{_datadir}/Kvantum/Windows-modern
 %{_datadir}/aurorae/themes/windows-modern-dark-aurorae

@@ -276,32 +276,58 @@ function splitSecondaryWidth(width, scale) {
 }
 
 // The KDE card contains the paginated view without the outer Windows host
-// frame. Overflow and other applet routes retain their existing widths.
-function flyoutWidth(availableWidth, scale, overflow, frameWidth, paginated = true) {
-    const base = overflow ? 216 : paginated ? quickPanelWidth : standardFlyoutWidth;
+// frame. Overflow sizes dynamically to 1..5 columns x ceil(count / columns) rows.
+const overflowMaxColumns = 5;
+const overflowNominalCell = 40;
+const overflowNominalInset = 8;
+
+function flyoutWidth(availableWidth, scale, overflow, frameWidth, paginated = true, overflowCount = overflowMaxColumns) {
+    const safeCols = Math.max(1, Math.min(overflowMaxColumns, Math.max(1, Math.floor(overflowCount || 1))));
+    const base = overflow
+        ? (safeCols * overflowNominalCell + 2 * overflowNominalInset)
+        : (paginated ? quickPanelWidth : standardFlyoutWidth);
     return Math.max(1, Math.min(availableWidth, Math.round(base * scale)) - frameWidth);
 }
-// Overflow content and its native popup must use the same pitch. Decide
-// rail visibility before deriving the rail-reduced cell width, so a
-// scrollbar cannot create a width/height/visibility feedback loop.
-function overflowGeometry(width, availableHeight, scale, count) {
-    const w = Math.max(1, Math.floor(width));
+// Overflow content and its native popup must use the same pitch. Size columns
+// (1..5) and rows (ceil(count / columns)) dynamically to the live hidden-icon
+// count like Windows 11 26H2 SystemTray OverflowFlyout UniformGrid, scrolling
+// only when the grid exceeds the available screen work-area height.
+function overflowGeometry(availableWidth, availableHeight, scale, count) {
+    const safeCount = Math.max(1, Math.floor(count || 0));
+    const columns = Math.max(1, Math.min(overflowMaxColumns, safeCount));
+    const maxW = Math.max(1, Math.floor(availableWidth));
     const budget = Math.max(1, Math.floor(availableHeight));
-    const inset = Math.max(0, Math.min(Math.round(8 * scale),
+    const nominalCell = Math.max(24, Math.round(overflowNominalCell * scale));
+    const targetInset = Math.round(overflowNominalInset * scale);
+    const rows = Math.max(1, Math.ceil(safeCount / columns));
+    const prelimInnerBudget = Math.max(1, budget - 2 * targetInset);
+    const maximumRows = Math.max(1, Math.floor(prelimInnerBudget / nominalCell));
+    const scrolls = rows > maximumRows || rows * nominalCell > prelimInnerBudget;
+    const desiredRail = scrolls ? scrollRailWidth : 0;
+    const desiredWidth = columns * nominalCell + desiredRail + 2 * targetInset;
+    const w = Math.max(1, Math.min(maxW, desiredWidth));
+    const inset = Math.max(0, Math.min(targetInset,
         Math.floor((w - 1) / 2), Math.floor((budget - 1) / 2)));
-    const innerWidth = w - 2 * inset;
-    const innerBudget = budget - 2 * inset;
-    const columns = 5;
-    const rows = Math.ceil(Math.max(0, count) / columns);
-    const nominalPitch = Math.max(1, Math.round(innerWidth / columns));
-    const maximumRows = Math.max(1, Math.min(3, Math.floor(innerBudget / nominalPitch)));
-    const scrolls = rows > maximumRows || rows * nominalPitch > innerBudget;
+    const innerWidth = Math.max(1, w - 2 * inset);
+    const innerBudget = Math.max(1, budget - 2 * inset);
     const railWidth = scrolls ? Math.min(scrollRailWidth, Math.max(0, innerWidth - columns)) : 0;
     const cellWidth = (innerWidth - railWidth) / columns;
     const cellHeight = Math.max(1, Math.round(cellWidth));
-    const contentHeight = Math.min(innerBudget, Math.max(1, Math.min(Math.max(1, rows), maximumRows) * cellHeight));
-    return {inset, rows, maximumRows, scrolls, railWidth, cellWidth, cellHeight,
-        contentHeight, height: contentHeight + 2 * inset};
+    const visibleRows = Math.max(1, Math.min(rows, maximumRows));
+    const contentHeight = Math.min(innerBudget, Math.max(1, visibleRows * cellHeight));
+    return {
+        columns,
+        inset,
+        rows,
+        maximumRows,
+        scrolls,
+        railWidth,
+        cellWidth,
+        cellHeight,
+        contentHeight,
+        width: w,
+        height: contentHeight + 2 * inset
+    };
 }
 
 // Keep a real media session reachable whenever one complete tile row and

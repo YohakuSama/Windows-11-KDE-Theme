@@ -347,9 +347,12 @@ Item {
             applyQuickLinksEffects();
         }
         onVisibleChanged: {
-            if (visible)
+            if (visible) {
                 applyQuickLinksSlide();
-            applyQuickLinksEffects();
+                applyQuickLinksEffects();
+            } else if (!root.menuTranslucent) {
+                applyQuickLinksEffects();
+            }
         }
         function closeCoordinatedPopup() {
             applyQuickLinksSlide();
@@ -682,7 +685,7 @@ Item {
                 leftColumnState = 2;
                 // Reset scroll position when entering search mode.
                 if (searchPage) {
-                    searchPage.resultsView.contentY = 0;
+                    searchPage.resultsView.positionViewAtBeginning();
                     searchPage.resultsView.currentIndex = 0;
                 }
             } else {
@@ -744,7 +747,7 @@ Item {
                 if (wantSearch) {
                     searchPrewarmed = true;
                     if (searchPage) {
-                        searchPage.resultsView.contentY = 0;
+                        searchPage.resultsView.positionViewAtBeginning();
                         searchPage.resultsView.currentIndex = 0;
                     }
                     leftColumnState = 2;
@@ -931,7 +934,7 @@ Item {
                         // the search page is active to avoid warnings
                         // from setting properties on a non-visible view.
                         if (root.leftColumnState === 2) {
-                            root.searchPage.resultsView.contentY = 0;
+                            root.searchPage.resultsView.positionViewAtBeginning();
                             root.searchPage.resultsView.currentIndex = 0;
                         }
                     }
@@ -984,7 +987,7 @@ Item {
                 AllAppsPage {
                     id: allAppsPage
                     anchors.fill: parent
-                    visible: root.leftColumnState < 2
+                    visible: !root.searching && root.leftColumnState < 2
                     property real drillOffsetX: 0
                     transform: Translate { x: allAppsPage.drillOffsetX }
                     ParallelAnimation {
@@ -1195,7 +1198,7 @@ Item {
                 RecommendedPage {
                     id: recommendedPage
                     anchors.fill: parent
-                    visible: root.leftColumnState === 3
+                    visible: !root.searching && root.leftColumnState === 3
                     property real drillOffsetX: 0
                     transform: Translate { x: recommendedPage.drillOffsetX }
                     ParallelAnimation {
@@ -1237,7 +1240,7 @@ Item {
                     objectName: "wmStartEmptyHomeLabel"
                     anchors.centerIn: parent
                     width: Math.max(0, parent.width - 32)
-                    visible: root.leftColumnState < 2
+                    visible: !root.searching && root.leftColumnState < 2
                         && !rootItem.hasPinnedApps()
                         && !(rootItem.showRecentSection && recentUsage.count > 0)
                         && !(Plasmoid.configuration.showAllSection && sortedAppsModel.count > 0)
@@ -1281,7 +1284,7 @@ Item {
                         item.resultsView.singleRunner = root.pendingSingleRunner;
                         item.resultsView.queryString = startSearch.searchText;
                         if (root.searching) {
-                            item.resultsView.contentY = 0;
+                            item.resultsView.positionViewAtBeginning();
                             item.resultsView.currentIndex = 0;
                         }
                     }

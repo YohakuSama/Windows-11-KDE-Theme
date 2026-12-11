@@ -742,7 +742,14 @@ ContainmentItem {
             hideOnWindowDeactivate: !coordinatedPopup && !Plasmoid.configuration.pin
             property bool wmKeepOnDeactivate: Plasmoid.configuration.pin
             visible: false
+            width: overflowContent.popupWidth
+            height: overflowContent.popupHeight
+            minimumWidth: overflowContent.popupWidth
+            maximumWidth: overflowContent.popupWidth
+            minimumHeight: overflowContent.popupHeight
+            maximumHeight: overflowContent.popupHeight
             function closeCoordinatedPopup() {
+                overflowDialog.applyPanelSlide();
                 if (systemTrayState.overflowOpen)
                     systemTrayState.expanded = false;
                 else if (overflowDialog.visible)
@@ -772,6 +779,8 @@ ContainmentItem {
                     overflowContent.applyOverflowBlur(true, true);
                     overflowDialog.visible = true;
                 } else {
+                    if (overflowDialog.visible)
+                        overflowDialog.applyPanelSlide();
                     overflowDialog.visible = false;
                 }
             }
@@ -792,8 +801,14 @@ ContainmentItem {
                     overflowItemsView.layout.forceActiveFocus();
                 });
             }
-            onWidthChanged: if (overflowDialog.visible) overflowDialog.applyPanelSlide()
-            onHeightChanged: if (overflowDialog.visible) overflowDialog.applyPanelSlide()
+            onWidthChanged: if (overflowDialog.visible) {
+                overflowPopupAnchor.sync();
+                overflowDialog.applyPanelSlide();
+            }
+            onHeightChanged: if (overflowDialog.visible) {
+                overflowPopupAnchor.sync();
+                overflowDialog.applyPanelSlide();
+            }
             onVisibleChanged: {
                 if (!overflowDialog.visible) {
                     if (!overflowContent.allowSplitAcrylic)
@@ -821,9 +836,12 @@ ContainmentItem {
                 readonly property real uiScale: Math.max(0.35, Math.min(Plasmoid.configuration.scale / 100,
                     availableWidth / TrayMetrics.standardFlyoutWidth,
                     availableHeight / TrayMetrics.quickDetailMinimumHeight))
-                readonly property int popupWidth: TrayMetrics.flyoutWidth(availableWidth, uiScale, true, 0, false)
+                readonly property int hiddenItemCount: overflowItemsView.layout.count > 0
+                    ? overflowItemsView.layout.count
+                    : Math.max(0, root.hiddenModel ? (root.hiddenModel.count ?? 0) : 0)
                 readonly property var overflowMetrics: TrayMetrics.overflowGeometry(
-                    popupWidth, availableHeight, uiScale, root.hiddenModel ? root.hiddenModel.count : 0)
+                    availableWidth, availableHeight, uiScale, hiddenItemCount)
+                readonly property int popupWidth: Math.max(1, Math.min(availableWidth, overflowMetrics.width))
                 readonly property int popupHeight: Math.max(1, Math.min(availableHeight, overflowMetrics.height))
                 readonly property bool allowSplitAcrylic: (Plasmoid.containmentDisplayHints
                     & PlasmaCore.Types.ContainmentPrefersOpaqueBackground) === 0
@@ -925,6 +943,7 @@ ContainmentItem {
             property bool wmKeepOnDeactivate: Plasmoid.configuration.pin
             visible: false
             function closeCoordinatedPopup() {
+                dialog.applyPanelSlide();
                 if (!systemTrayState.overflowOpen)
                     systemTrayState.expanded = false;
                 else if (dialog.visible)
@@ -964,6 +983,8 @@ ContainmentItem {
                     geometryProbe.attempts = 0;
                     geometryProbe.restart();
                 } else {
+                    if (dialog.visible)
+                        dialog.applyPanelSlide();
                     dialog.visible = false;
                 }
             }

@@ -761,7 +761,12 @@ def cmd_verify(args: argparse.Namespace) -> int:
 
     if not args.skip_plugins:
         for comp, spec in PLUGIN_SPECS.items():
-            so_file = qt_plug / spec["subdir"] / spec["so_name"]
+            so_dir = qt_plug / spec["subdir"]
+            so_file = so_dir / spec["so_name"]
+            if comp == "roundedcorners" and not so_file.is_file() and so_dir.is_dir():
+                hashed = sorted(so_dir.glob("kwin_effect_windowsmodern_corners_*.so"))
+                if len(hashed) == 1:
+                    so_file = hashed[0]
             req_file(so_file, f"C++ plugin {comp}")
             if args.check_links and so_file.is_file():
                 try:

@@ -7,6 +7,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Window
 import QtCore
 
 import org.kde.kirigami as Kirigami
@@ -96,7 +97,8 @@ AbstractItem {
         return "";
     }
 
-    readonly property real panelBaselineOffsetY: taskIcon.inVisibleLayout && !taskIcon.trayRoot.vertical ? 0.5 : 0
+    readonly property real panelDpr: Math.max(1, Window.window ? Window.window.devicePixelRatio : Screen.devicePixelRatio)
+    readonly property real panelBaselineOffsetY: taskIcon.inVisibleLayout && !taskIcon.trayRoot.vertical ? (1 / panelDpr) : 0
 
     Kirigami.Icon {
         parent: taskIcon.iconContainer
@@ -105,11 +107,12 @@ AbstractItem {
             ? TrayMetrics.overflowStatusGlyphExtent(taskIcon.iconContainer.height, maxSlotExtent)
             : TrayMetrics.panelStatusGlyphExtent(taskIcon.iconContainer.height, maxSlotExtent)
         readonly property var optical: NativeAssets.glyphOpticalMetrics(taskIcon.nativeSniGlyphSource || taskIcon.nativeSniGlyphRole)
-        anchors.centerIn: parent
-        anchors.horizontalCenterOffset: Math.round(optical.dx * width * 2) * 0.5
-        anchors.verticalCenterOffset: Math.round(optical.dy * height * 2) * 0.5 + taskIcon.panelBaselineOffsetY
-        width: glyphExtent * optical.scale
-        height: width
+        readonly property real effScale: taskIcon.inHiddenLayout ? optical.scale : 1.0
+        readonly property real snappedSide: Math.max(1, Math.round(glyphExtent * effScale * taskIcon.panelDpr)) / taskIcon.panelDpr
+        x: Math.round(((parent.width - snappedSide) * 0.5 + optical.dx * snappedSide) * taskIcon.panelDpr) / taskIcon.panelDpr
+        y: Math.round(((parent.height - snappedSide) * 0.5 + optical.dy * snappedSide + taskIcon.panelBaselineOffsetY) * taskIcon.panelDpr) / taskIcon.panelDpr
+        width: snappedSide
+        height: snappedSide
         visible: taskIcon.languageLabel.length === 0 && taskIcon.nativeSniGlyphSource.length > 0
         source: taskIcon.nativeSniGlyphSource
         fallback: ""
@@ -122,11 +125,11 @@ AbstractItem {
     Kirigami.Icon {
         parent: taskIcon.iconContainer
         readonly property var optical: NativeAssets.glyphOpticalMetrics(taskIcon.languageGlyphSource || taskIcon.languageGlyphRole)
-        anchors.centerIn: parent
-        anchors.horizontalCenterOffset: Math.round(optical.dx * width * 2) * 0.5
-        anchors.verticalCenterOffset: Math.round(optical.dy * height * 2) * 0.5 + taskIcon.panelBaselineOffsetY
-        width: taskIcon.languageBoxExtent * optical.scale
-        height: width
+        readonly property real snappedSide: Math.max(1, Math.round(taskIcon.languageBoxExtent * taskIcon.panelDpr)) / taskIcon.panelDpr
+        x: Math.round(((parent.width - snappedSide) * 0.5 + optical.dx * snappedSide) * taskIcon.panelDpr) / taskIcon.panelDpr
+        y: Math.round(((parent.height - snappedSide) * 0.5 + optical.dy * snappedSide + taskIcon.panelBaselineOffsetY) * taskIcon.panelDpr) / taskIcon.panelDpr
+        width: snappedSide
+        height: snappedSide
         visible: taskIcon.languageLabel.length > 0 && taskIcon.languageGlyphSource.length > 0
         source: taskIcon.languageGlyphSource
         fallback: ""
@@ -171,10 +174,12 @@ AbstractItem {
             ? Plasmoid.panelPixmapGlyphBounds(taskIcon.model.Icon) : Qt.rect(0, 0, 1, 1)
         readonly property var placement: textPixmap ? TrayMetrics.opticalPlacement(glyphBounds, sniExtent, sniExtent)
             : ({x: 0, y: 0, width: sniExtent, height: sniExtent})
-        x: (parent.width - sniExtent) / 2 + placement.x
-        y: (parent.height - sniExtent) / 2 + placement.y
-        width: placement.width
-        height: placement.height
+        readonly property real snappedW: Math.max(1, Math.round(placement.width * taskIcon.panelDpr)) / taskIcon.panelDpr
+        readonly property real snappedH: Math.max(1, Math.round(placement.height * taskIcon.panelDpr)) / taskIcon.panelDpr
+        x: Math.round(((parent.width - sniExtent) * 0.5 + placement.x) * taskIcon.panelDpr) / taskIcon.panelDpr
+        y: Math.round(((parent.height - sniExtent) * 0.5 + placement.y) * taskIcon.panelDpr) / taskIcon.panelDpr
+        width: snappedW
+        height: snappedH
         roundToIconSize: false
         visible: taskIcon.languageLabel.length === 0 && taskIcon.nativeSniGlyphSource.length === 0
 

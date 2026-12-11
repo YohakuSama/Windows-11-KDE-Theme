@@ -53,23 +53,43 @@ Item {
     readonly property color dividerColor: ColorType.divider(isDark)
 
     property int previewRevision: 0
+    property bool layoutFlushPending: false
+
+    Timer {
+        id: previewRefreshTimer
+        interval: 0
+        repeat: false
+        onTriggered: {
+            if (searchPage.layoutFlushPending) {
+                searchPage.layoutFlushPending = false;
+                resultsView.forceLayout();
+            }
+            ++searchPage.previewRevision;
+        }
+    }
+
+    function schedulePreviewRefresh(flushLayout = false) {
+        if (flushLayout)
+            searchPage.layoutFlushPending = true;
+        previewRefreshTimer.restart();
+    }
 
     Connections {
         target: resultsView.model
         ignoreUnknownSignals: true
-        function onModelReset() { ++searchPage.previewRevision; }
-        function onRowsInserted() { ++searchPage.previewRevision; }
-        function onRowsRemoved() { ++searchPage.previewRevision; }
-        function onRowsMoved() { ++searchPage.previewRevision; }
-        function onLayoutChanged() { ++searchPage.previewRevision; }
-        function onDataChanged() { ++searchPage.previewRevision; }
+        function onModelReset() { searchPage.schedulePreviewRefresh(true); }
+        function onRowsInserted() { searchPage.schedulePreviewRefresh(false); }
+        function onRowsRemoved() { searchPage.schedulePreviewRefresh(true); }
+        function onRowsMoved() { searchPage.schedulePreviewRefresh(true); }
+        function onLayoutChanged() { searchPage.schedulePreviewRefresh(true); }
+        function onDataChanged() { searchPage.schedulePreviewRefresh(false); }
     }
 
     Connections {
         target: searchPage.favoritesModel
         ignoreUnknownSignals: true
-        function onFavoritesChanged() { ++searchPage.previewRevision; }
-        function onCountChanged() { ++searchPage.previewRevision; }
+        function onFavoritesChanged() { searchPage.schedulePreviewRefresh(false); }
+        function onCountChanged() { searchPage.schedulePreviewRefresh(false); }
     }
 
     function readResultRole(row, roleName, fallbackRole) {
@@ -147,14 +167,16 @@ Item {
         const row = effectivePreviewIndex;
         if (row < 0 || row >= resultsView.count)
             return null;
-        const curItem = resultsView.currentIndex === row ? resultsView.currentItem : null;
-        const itemModel = curItem && curItem.model ? curItem.model : null;
-        const display = String((itemModel ? itemModel.display : readResultRole(row, "display", Qt.DisplayRole)) || "");
-        const subtext = String((itemModel ? itemModel.subtext : readResultRole(row, "subtext")) || "");
-        const category = String((curItem ? curItem.ListView.section : readResultRole(row, "category", Milou.ResultsModel.CategoryRole)) || "");
-        const decoration = itemModel ? itemModel.decoration : readResultRole(row, "decoration", Qt.DecorationRole);
-        const urls = (itemModel ? itemModel.urls : readResultRole(row, "urls")) || [];
-        const rawActions = (itemModel ? itemModel.actions : readResultRole(row, "actions")) || [];
+        // Read strictly via QAbstractItemModel::data() in C++ (readResultRole) rather than
+        // dereferencing resultsView.currentItem.model: holding an external QV4 JS reference to
+        // QQmlDMAbstractItemModelData pins QQmlDelegateModelItem::scriptRef during rowsRemoved /
+        // rowsMoved (QTBUG-107588) and leaves zombie delegates overlapping live search results.
+        const display = String(readResultRole(row, "display", Qt.DisplayRole) || "");
+        const subtext = String(readResultRole(row, "subtext") || "");
+        const category = String(readResultRole(row, "category", Milou.ResultsModel.CategoryRole) || "");
+        const decoration = readResultRole(row, "decoration", Qt.DecorationRole);
+        const urls = readResultRole(row, "urls") || [];
+        const rawActions = readResultRole(row, "actions") || [];
         const built = buildResultContextActions(row, urls, rawActions);
         const matchedApp = built.entry;
         const iconEntry = matchedApp || ({
@@ -613,8 +635,9 @@ Item {
                     width: resultsView.contentColumnWidth
                     readonly property bool categoryCollapsed: searchPage.isCollapsed(resultDelegate.ListView.section)
                     readonly property bool isBestMatch: index === 0
+                    visible: index >= 0 && index < resultsView.count && !categoryCollapsed
                     height: categoryCollapsed ? 0 : (isBestMatch ? 44 : 38)
-                    enabled: model.enabled !== false
+                    enabled: visible && model.enabled !== false
 
                     required property int index
                     required property var model
@@ -785,9 +808,6 @@ Item {
                         const pos = resultDelegate.mapToItem(searchPage, localX, localY);
                         searchPage.contextMenuRequested(built.actions, pos.x, pos.y, ctx);
                     }
-
-                    // Hide items in collapsed categories
-                    visible: !categoryCollapsed
                 }
 
                 Keys.onReturnPressed: searchPage.activateCurrent()

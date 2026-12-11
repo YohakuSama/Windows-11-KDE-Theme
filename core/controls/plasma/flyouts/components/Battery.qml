@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import QtQuick
+import QtQuick.Window
 import org.kde.plasma.private.battery
 import org.kde.plasma.private.batterymonitor
 import org.kde.kirigami as Kirigami
@@ -21,6 +22,7 @@ Item {
     property real glyphSize: 18
     property real labelPixelSize: 12
     property real percentageWidth: 0
+    readonly property real dpr: Math.max(1, Window.window ? Window.window.devicePixelRatio : Screen.devicePixelRatio)
 
     implicitWidth: row.implicitWidth
     implicitHeight: Math.max(glyphSize, row.implicitHeight)
@@ -39,8 +41,8 @@ Item {
             height: implicitHeight
             anchors.verticalCenter: parent.verticalCenter
             // Sysbatt.ttf already centers the 0.625em battery body at cy=0.498 (y=448..1600);
-            // +0.5 DIP matches panelBaselineOffsetY across Wi-Fi, Volume, IME, and percentage text.
-            anchors.verticalCenterOffset: root.glyphSize >= 15 ? 0.5 : 0
+            // +1 physical pixel (1 / dpr) matches panelBaselineOffsetY across Wi-Fi, Volume, IME, and percentage text.
+            anchors.verticalCenterOffset: root.glyphSize >= 15 ? (1 / root.dpr) : 0
             percent: root.percentKnown ? root.displayPercent : -1
             charging: root.charging
             full: root.full

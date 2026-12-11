@@ -54,11 +54,9 @@ ColumnLayout {
     property bool inputBlocked: false
     property int inputRevision: 0
     property bool pointerShiftGuarded: false
-    property point guardedLocalPoint: Qt.point(-10000, -10000)
-    property bool guardedLocalPointValid: false
     Timer {
         id: focusFooterGuardTimer
-        interval: 360
+        interval: 750
         repeat: false
         onTriggered: {
             if (!calendarView.inputBlocked)
@@ -81,31 +79,11 @@ ColumnLayout {
         ++inputRevision;
         resetWheelInput();
         pointerShiftGuarded = true;
-        guardedLocalPointValid = false;
         focusFooterGuardTimer.restart();
     }
     function clearPointerShiftGuard() {
         focusFooterGuardTimer.stop();
         pointerShiftGuarded = false;
-        guardedLocalPointValid = false;
-        guardedLocalPoint = Qt.point(-10000, -10000);
-    }
-    HoverHandler {
-        id: calendarPointerObserver
-        onPointChanged: {
-            if (!calendarView.pointerShiftGuarded || calendarView.inputBlocked)
-                return;
-            const pos = point.position;
-            if (!calendarView.guardedLocalPointValid) {
-                calendarView.guardedLocalPoint = Qt.point(pos.x, pos.y);
-                calendarView.guardedLocalPointValid = true;
-                return;
-            }
-            const dx = pos.x - calendarView.guardedLocalPoint.x;
-            const dy = pos.y - calendarView.guardedLocalPoint.y;
-            if ((dx * dx + dy * dy) >= 36)
-                calendarView.clearPointerShiftGuard();
-        }
     }
     function showMonth(year, month) {
         displayedMonthIndex = year * 12 + month;
@@ -279,7 +257,7 @@ ColumnLayout {
         const wasMonthZoom = zoom === CalendarView.Zoom.Month;
         resetWheelInput();
         clearPointerShiftGuard();
-        selectDate(today);
+        selectDate(today, true);
         zoom = CalendarView.Zoom.Month;
         if (animateSlide && wasMonthZoom && targetMonthIndex !== prevMonthIndex) {
             triggerPageSlide(targetMonthIndex > prevMonthIndex ? 1 : -1);
@@ -289,7 +267,9 @@ ColumnLayout {
         }
     }
 
-    function selectDate(date) {
+    function selectDate(date, fromKeyboard = false) {
+        if (!fromKeyboard && isPointerSelectionBlocked())
+            return;
         showMonth(date.getFullYear(), date.getMonth());
         if (selectedDate.getTime() !== date.getTime())
             selectedDate = date;
@@ -307,8 +287,8 @@ ColumnLayout {
 
     // The chevrons, Page Up/Down and the wheel page by month, year or
     // decade, depending on the zoom level.
-    function page(step) {
-        if (inputBlocked)
+    function page(step, fromKeyboard = false) {
+        if (fromKeyboard ? inputBlocked : isPointerSelectionBlocked())
             return;
         switch (zoom) {
         case CalendarView.Zoom.Month:
@@ -329,8 +309,9 @@ ColumnLayout {
         }
     }
 
-    function zoomOut() {
-        if (!inputBlocked && zoom < CalendarView.Zoom.Decade) {
+    function zoomOut(fromKeyboard = false) {
+        if (!(fromKeyboard ? inputBlocked : isPointerSelectionBlocked())
+                && zoom < CalendarView.Zoom.Decade) {
             pageSlideAnim.stop();
             pageSlideOffsetY = 0;
             zoom++;
@@ -353,7 +334,7 @@ ColumnLayout {
             return;
         }
         if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
-            calendarView.page(event.key === Qt.Key_PageUp ? -1 : 1);
+            calendarView.page(event.key === Qt.Key_PageUp ? -1 : 1, true);
             event.accepted = true;
             return;
         }
@@ -371,22 +352,22 @@ ColumnLayout {
         switch (event.key) {
         case Qt.Key_Left:
             d.setDate(d.getDate() - horizontalStep);
-            calendarView.selectDate(d);
+            calendarView.selectDate(d, true);
             event.accepted = true;
             break;
         case Qt.Key_Right:
             d.setDate(d.getDate() + horizontalStep);
-            calendarView.selectDate(d);
+            calendarView.selectDate(d, true);
             event.accepted = true;
             break;
         case Qt.Key_Up:
             d.setDate(d.getDate() - 7);
-            calendarView.selectDate(d);
+            calendarView.selectDate(d, true);
             event.accepted = true;
             break;
         case Qt.Key_Down:
             d.setDate(d.getDate() + 7);
-            calendarView.selectDate(d);
+            calendarView.selectDate(d, true);
             event.accepted = true;
             break;
         case Qt.Key_Home:
@@ -468,10 +449,10 @@ ColumnLayout {
 
             activeFocusOnTab: headerButton.enabled
             Accessible.role: headerButton.enabled ? Accessible.Button : Accessible.StaticText
-            Accessible.onPressAction: if (headerButton.enabled) calendarView.zoomOut()
-            Keys.onReturnPressed: event => { if (headerButton.enabled && !event.isAutoRepeat) calendarView.zoomOut(); }
-            Keys.onEnterPressed: event => { if (headerButton.enabled && !event.isAutoRepeat) calendarView.zoomOut(); }
-            Keys.onSpacePressed: event => { if (headerButton.enabled && !event.isAutoRepeat) calendarView.zoomOut(); }
+            Accessible.onPressAction: if (headerButton.enabled) calendarView.zoomOut(true)
+            Keys.onReturnPressed: event => { if (headerButton.enabled && !event.isAutoRepeat) calendarView.zoomOut(true); }
+            Keys.onEnterPressed: event => { if (headerButton.enabled && !event.isAutoRepeat) calendarView.zoomOut(true); }
+            Keys.onSpacePressed: event => { if (headerButton.enabled && !event.isAutoRepeat) calendarView.zoomOut(true); }
 
             // Hover/press background around the title text, behind it; the
             // decade level is the last one, so there it is plain text.

@@ -92,12 +92,12 @@ function taskbarRunningIndicatorColor(dark, active, attention, accentColor) {
 // - Overflow chevron ("^", 0.750x0.408em): 1.000x (16 DIP -> 18x10px at 150%).
 // - Status pictograms (Wi-Fi 0.704em, Volume 0.842em, Battery 0.625em body): 1.0625x (17 DIP ->
 //   Wi-Fi 25x18px, Volume 25x21px, Battery 32x21px at 150%), while full-bleed 1.000em vertical
-//   glyphs (Bluetooth, USB, etc.) are normalized to ~21px tall by glyphOpticalMetrics (0.85x).
-// - Full-em CJK IME indicators ("中"/"英") and Notification Bell: 1.125x (18 DIP -> ~23-24px ink
-//   at 150%), preserving Windows 11's native hierarchy where IME and Bell read slightly fuller
-//   than Wi-Fi/Volume/USB/Bluetooth.
-// - Third-party freedesktop panel SNI icons: 1.0625x (17 DIP -> ~21-22px ink).
-// - Overflow ("^") 5-column hidden icons grid: uniform 16 DIP status slot + 18 DIP padded-app
+//   glyphs (Bluetooth, USB, etc.) render at their genuine 1.000em SegoeIcons proportion (~26px @ 150%)
+//   on the panel while normalizing to ~22px inside the compact 5-column "^" overflow grid.
+// - Full-em CJK IME indicators ("中"/"英") and Notification Bell: 1.0625x (17 DIP -> 26px physical
+//   canvas @ 150%, ~24-25px ink), matching Windows 11 26H2's uniform tray FontIcon em-square.
+// - Third-party freedesktop panel SNI icons: 1.0625x (17 DIP -> ~22px ink).
+// - Overflow ("^") hidden icons grid: uniform 16 DIP status slot + 18 DIP padded-app
 //   canvas so every cell in the grid shares a uniform ~21-22px optical size without big/small jumps.
 function clampPanelExtent(base, minVal, maxExtent) {
     if (maxExtent === undefined || !Number.isFinite(maxExtent))
@@ -126,11 +126,11 @@ function overflowAppIconExtent(slotSize, maxExtent) {
 }
 
 function panelImeGlyphExtent(slotSize, maxExtent) {
-    return clampPanelExtent(Math.round(slotSize * 1.125), 11, maxExtent);
+    return clampPanelExtent(Math.round(slotSize * 1.0625), 11, maxExtent);
 }
 
 function panelProminentGlyphExtent(slotSize, maxExtent) {
-    return clampPanelExtent(Math.round(slotSize * 1.125), 1, maxExtent);
+    return clampPanelExtent(Math.round(slotSize * 1.0625), 1, maxExtent);
 }
 
 function panelImeFontPixelSize(slotSize, maxExtent) {

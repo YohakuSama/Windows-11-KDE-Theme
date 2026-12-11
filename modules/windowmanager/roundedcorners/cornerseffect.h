@@ -74,6 +74,7 @@ struct TrackedPopupState {
 struct TrackedSlidePopupState {
     int location = 3;
     int offset = 0;
+    bool hasExplicitSlide = false;
     bool supersededByNewPopup = false;
     bool slideCompleted = false;
     KWin::RectF lastSlideRepaintRect;

@@ -1573,6 +1573,77 @@ bool isInternalQuickWindow(const KWin::EffectWindow *w)
     const QWindow *iw = w ? w->internalWindow() : nullptr;
     return qobject_cast<const QQuickWindow *>(iw) != nullptr;
 }
+
+bool isShellFlyoutPopup(const KWin::EffectWindow *w)
+{
+    return w && w->isAppletPopup()
+        && !w->isDock()
+        && !w->isDesktop()
+        && !w->isNotification()
+        && !w->isCriticalNotification()
+        && !isPlasmaOsd(w)
+        && !w->isTooltip()
+        && !isInputMethodPopup(w)
+        && !isInternalQuickWindow(w);
+}
+
+void inferShellFlyoutSlide(const KWin::EffectWindow *w, int *outLocation, int *outOffset)
+{
+    int bestLoc = static_cast<int>(KWin::SlideInterface::Bottom);
+    int bestOffset = 48;
+    if (!w || !KWin::effects) {
+        *outLocation = bestLoc;
+        *outOffset = bestOffset;
+        return;
+    }
+    const KWin::RectF screenGeo = KWin::effects->clientArea(KWin::FullScreenArea, w);
+    const KWin::RectF fg = w->frameGeometry();
+    double bestDist = 1e9;
+    bool foundDock = false;
+    const auto stack = KWin::effects->stackingOrder();
+    for (const KWin::EffectWindow *cand : stack) {
+        if (!cand || cand->isDeleted() || !cand->isVisible() || !cand->isDock()) {
+            continue;
+        }
+        const KWin::RectF dg = cand->frameGeometry();
+        if (dg.isEmpty() || !dg.intersects(screenGeo.adjusted(-2.0, -2.0, 2.0, 2.0))) {
+            continue;
+        }
+        const bool horizontal = dg.width() >= dg.height();
+        int loc = static_cast<int>(KWin::SlideInterface::Bottom);
+        int off = 0;
+        double dist = 0.0;
+        if (horizontal) {
+            if (dg.center().y() <= screenGeo.center().y()) {
+                loc = static_cast<int>(KWin::SlideInterface::Top);
+                off = std::max(0, int(std::round(dg.bottom() - screenGeo.top())));
+                dist = std::abs(fg.top() - dg.bottom());
+            } else {
+                loc = static_cast<int>(KWin::SlideInterface::Bottom);
+                off = std::max(0, int(std::round(screenGeo.bottom() - dg.top())));
+                dist = std::abs(dg.top() - fg.bottom());
+            }
+        } else {
+            if (dg.center().x() <= screenGeo.center().x()) {
+                loc = static_cast<int>(KWin::SlideInterface::Left);
+                off = std::max(0, int(std::round(dg.right() - screenGeo.left())));
+                dist = std::abs(fg.left() - dg.right());
+            } else {
+                loc = static_cast<int>(KWin::SlideInterface::Right);
+                off = std::max(0, int(std::round(screenGeo.right() - dg.left())));
+                dist = std::abs(dg.left() - fg.right());
+            }
+        }
+        if (!foundDock || dist < bestDist) {
+            foundDock = true;
+            bestDist = dist;
+            bestLoc = loc;
+            bestOffset = off;
+        }
+    }
+    *outLocation = bestLoc;
+    *outOffset = bestOffset;
+}
 } // namespace
 
 bool WindowsModernCornersEffect::isFramelessMenuOrTipPopup(const KWin::EffectWindow *w) const
@@ -1979,34 +2050,62 @@ void WindowsModernCornersEffect::syncSlidePopupState(KWin::EffectWindow *w)
         m_slidePopups.remove(w);
         return;
     }
+    const auto supersedeClosingFlyouts = [this, w]() {
+        if (w->isNotification() || w->isCriticalNotification()
+            || isPlasmaOsd(w) || w->isTooltip()) {
+            return;
+        }
+        for (auto sit = m_slidePopups.begin(); sit != m_slidePopups.end(); ++sit) {
+            KWin::EffectWindow *oldW = sit.key();
+            if (oldW && oldW != w && oldW->isDeleted()
+                && !oldW->isNotification() && !oldW->isCriticalNotification()
+                && !isPlasmaOsd(oldW) && !oldW->isTooltip()
+                && !sit->supersededByNewPopup) {
+                sit->supersededByNewPopup = true;
+                oldW->addRepaintFull();
+                if (KWin::effects) {
+                    KWin::effects->addRepaint(oldW->expandedGeometry());
+                    if (!sit->lastSlideRepaintRect.isEmpty()) {
+                        KWin::effects->addRepaint(sit->lastSlideRepaintRect);
+                    }
+                }
+            }
+        }
+    };
+
     if (const KWin::SurfaceInterface *surf = w->surface()) {
         if (const KWin::SlideInterface *slide = surf->slideOnShowHide()) {
             const bool wasTracked = m_slidePopups.contains(w);
             TrackedSlidePopupState &state = m_slidePopups[w];
             state.location = static_cast<int>(slide->location());
             state.offset = slide->offset();
+            state.hasExplicitSlide = true;
             state.supersededByNewPopup = false;
             state.slideCompleted = false;
-            if (!wasTracked && !w->isNotification() && !w->isCriticalNotification()
-                && !isPlasmaOsd(w) && !w->isTooltip()) {
-                for (auto sit = m_slidePopups.begin(); sit != m_slidePopups.end(); ++sit) {
-                    KWin::EffectWindow *oldW = sit.key();
-                    if (oldW && oldW != w && oldW->isDeleted()
-                        && !oldW->isNotification() && !oldW->isCriticalNotification()
-                        && !isPlasmaOsd(oldW) && !oldW->isTooltip()
-                        && !sit->supersededByNewPopup) {
-                        sit->supersededByNewPopup = true;
-                        oldW->addRepaintFull();
-                        if (KWin::effects) {
-                            KWin::effects->addRepaint(oldW->expandedGeometry());
-                            if (!sit->lastSlideRepaintRect.isEmpty()) {
-                                KWin::effects->addRepaint(sit->lastSlideRepaintRect);
-                            }
-                        }
-                    }
-                }
+            if (!wasTracked) {
+                supersedeClosingFlyouts();
             }
             return;
+        }
+    }
+
+    // Auto-enroll shell AppletPopups (Start, Search, Quick Settings, Bluetooth/Wi-Fi/Volume,
+    // Notification Center, Overflow) on Frame 0 even if Wayland committed the initial buffer
+    // before org_kde_kwin_slide arrived, preventing fadingpopups from fading them translucent.
+    if (isShellFlyoutPopup(w)) {
+        const bool wasTracked = m_slidePopups.contains(w);
+        TrackedSlidePopupState &state = m_slidePopups[w];
+        if (!wasTracked || !state.hasExplicitSlide) {
+            int inferredLoc = state.location;
+            int inferredOff = state.offset;
+            inferShellFlyoutSlide(w, &inferredLoc, &inferredOff);
+            state.location = inferredLoc;
+            state.offset = inferredOff;
+        }
+        if (!wasTracked) {
+            state.supersededByNewPopup = false;
+            state.slideCompleted = false;
+            supersedeClosingFlyouts();
         }
     }
     // Never erase w from m_slidePopups when slideOnShowHide() clears to nullptr:
@@ -2499,7 +2598,7 @@ void WindowsModernCornersEffect::prePaintScreen(KWin::ScreenPrePaintData &data)
         if (sit->supersededByNewPopup || sit->slideCompleted) {
             data.paint += KWin::Region(sit->lastSlideRepaintRect.toAlignedRect());
             sit->lastSlideRepaintRect = KWin::RectF();
-        } else if (w->isDeleted()) {
+        } else {
             data.paint += KWin::Region(sit->lastSlideRepaintRect.toAlignedRect());
         }
     }
@@ -2542,9 +2641,7 @@ void WindowsModernCornersEffect::postPaintScreen()
             || sit->supersededByNewPopup || sit->slideCompleted) {
             continue;
         }
-        if (w->isDeleted()) {
-            KWin::effects->addRepaint(sit->lastSlideRepaintRect);
-        }
+        KWin::effects->addRepaint(sit->lastSlideRepaintRect);
     }
 }
 
@@ -2572,11 +2669,12 @@ void WindowsModernCornersEffect::prePaintWindow(KWin::RenderView *view,
                 || w->opacity() < 0.999 || pit->lastPaintedOpacity < 0.999f) {
                 data.setTransformed();
             }
-        } else if (w && m_slidePopups.contains(w)) {
+        } else if (w && (m_slidePopups.contains(w) || isShellFlyoutPopup(w))) {
+            // Always mark shell slide popups transformed: KWin's AnimationEffect (fadingpopups)
+            // mutates WindowPaintData::opacity() in paintWindow without lowering w->opacity(), so
+            // checking w->opacity() < 0.999 here misses fadingpopups' 150 ms open fade-in.
             data.setTranslucent();
-            if (w->isDeleted() || w->opacity() < 0.999) {
-                data.setTransformed();
-            }
+            data.setTransformed();
         } else if (w && w->isDeleted() && (w->isAppletPopup() || w->isPopupWindow())) {
             data.setTranslucent();
             data.setTransformed();
@@ -2627,6 +2725,7 @@ bool WindowsModernCornersEffect::paintWindowImpl(
     const KWin::Region &deviceRegion,
     KWin::WindowPaintData &data)
 {
+    KWin::Region effectiveDeviceRegion = deviceRegion;
     if (w && (!KWin::effects || !KWin::effects->hasActiveFullScreenEffect())) {
         if (!w->isDeleted() && !w->hasDecoration() && !w->isDock() && !w->isDesktop()) {
             syncSlidePopupState(w);
@@ -2642,7 +2741,7 @@ bool WindowsModernCornersEffect::paintWindowImpl(
             const double op = data.opacity();
             const bool hasSlideTranslation = std::abs(dx) > 0.001 || std::abs(dy) > 0.001;
             if ((mask & PAINT_WINDOW_TRANSFORMED) != 0
-                && (hasSlideTranslation || (w->isDeleted() && op < 0.999999))) {
+                && (hasSlideTranslation || op < 0.999999)) {
                 const KWin::RectF eg = w->expandedGeometry();
                 const KWin::RectF screenGeo = KWin::effects
                     ? KWin::effects->clientArea(KWin::FullScreenArea, w)
@@ -2653,27 +2752,32 @@ bool WindowsModernCornersEffect::paintWindowImpl(
                 double fullTravel = 0.0;
                 double signX = 0.0;
                 double signY = 0.0;
+                KWin::RectF panelClipLogical = screenGeo;
                 switch (static_cast<KWin::SlideInterface::Location>(sit->location)) {
                 case KWin::SlideInterface::Left:
                     origSpan = eg.width();
                     fullTravel = std::max(eg.width(), eg.right() - (screenGeo.left() + offset));
                     signX = -1.0;
+                    panelClipLogical.setLeft(screenGeo.left() + offset);
                     break;
                 case KWin::SlideInterface::Top:
                     origSpan = eg.height();
                     fullTravel = std::max(eg.height(), eg.bottom() - (screenGeo.top() + offset));
                     signY = -1.0;
+                    panelClipLogical.setTop(screenGeo.top() + offset);
                     break;
                 case KWin::SlideInterface::Right:
                     origSpan = eg.width();
                     fullTravel = std::max(eg.width(), (screenGeo.right() - offset) - eg.left());
                     signX = 1.0;
+                    panelClipLogical.setRight(screenGeo.right() - offset);
                     break;
                 case KWin::SlideInterface::Bottom:
                 default:
                     origSpan = eg.height();
                     fullTravel = std::max(eg.height(), (screenGeo.bottom() - offset) - eg.top());
                     signY = 1.0;
+                    panelClipLogical.setBottom(screenGeo.bottom() - offset);
                     break;
                 }
 
@@ -2681,11 +2785,12 @@ bool WindowsModernCornersEffect::paintWindowImpl(
                     // KWin 6.8's builtin SlidingPopupsEffect (chain position 40, before us at 75)
                     // caps slide travel at fontHeight * 8 (~144 DIP) and multiplies data.opacity()
                     // by timeline.value() whenever expandedGeometry exceeds that cap, turning Start,
-                    // Search, Quick Settings, and Notification Center transparent before retracting.
-                    // In addition, if PlasmaQuick::Dialog cleared slideWindow on QEvent::Hide right
-                    // before windowClosed(), scripted fadingpopups (600 ms OutQuart, dx == dy == 0)
-                    // drives data.opacity() instead. In both cases, restore 100% opacity and slide
-                    // across fullTravel on the exact 167 ms 26H2 OpenKeySpline / CloseKeySpline.
+                    // Search, Quick Settings, and Notification Center transparent on open and close.
+                    // And whenever scripted fadingpopups (chain 60: 150 ms Linear open, 600 ms OutQuart
+                    // close, dx == dy == 0) grabs the window instead, it fades data.opacity() without
+                    // sliding or clipping at the panel edge. In ALL cases, enforce 100% Acrylic opacity
+                    // (data.setOpacity(1.0)), slide across fullTravel on 26H2 OpenKeySpline / CloseKeySpline,
+                    // and scissor at panelClipLogical so flyouts emerge cleanly from behind the taskbar.
                     double oneMinusT = 0.0;
                     if (!hasSlideTranslation && w->isDeleted() && op < 0.999999) {
                         const double p600 = std::clamp(
@@ -2698,6 +2803,16 @@ bool WindowsModernCornersEffect::paintWindowImpl(
                         }
                         const double u = 1.0 - std::cbrt(std::max(0.0, 1.0 - p));
                         oneMinusT = std::clamp(3.0 * u * u - 2.0 * u * u * u, 0.0, 1.0);
+                        data.setOpacity(1.0);
+                    } else if (!hasSlideTranslation && !w->isDeleted() && op < 0.999999) {
+                        const double p = std::clamp(op, 0.0, 1.0);
+                        if (p <= 0.001) {
+                            data.setOpacity(0.0);
+                            return true;
+                        }
+                        const double u = std::cbrt(p);
+                        const double y = 3.0 * u * u - 2.0 * u * u * u;
+                        oneMinusT = std::clamp(1.0 - y, 0.0, 1.0);
                         data.setOpacity(1.0);
                     } else {
                         if (op < 0.999999) {
@@ -2750,6 +2865,16 @@ bool WindowsModernCornersEffect::paintWindowImpl(
                     sit->lastSlideRepaintRect = prevSlideRect.isEmpty() ? curSlideRect : (prevSlideRect | curSlideRect);
                     if (KWin::effects && !prevSlideRect.isEmpty() && prevSlideRect != curSlideRect) {
                         KWin::effects->addRepaint(prevSlideRect);
+                    }
+                    if (!hasSlideTranslation && !panelClipLogical.isEmpty()) {
+                        const KWin::Region panelDeviceClip =
+                            viewport.mapToDeviceCoordinatesAligned(panelClipLogical.toAlignedRect());
+                        effectiveDeviceRegion = (effectiveDeviceRegion == KWin::Region::infinite())
+                            ? panelDeviceClip
+                            : (effectiveDeviceRegion & panelDeviceClip);
+                        if (effectiveDeviceRegion.isEmpty()) {
+                            return true;
+                        }
                     }
                     data.translate(desiredDx - dx, desiredDy - dy);
                 }
@@ -2808,7 +2933,7 @@ bool WindowsModernCornersEffect::paintWindowImpl(
         }
     }
     return callBaseBoolOrVoid([&] {
-        return KWin::OffscreenEffect::paintWindow(renderTarget, viewport, w, mask, deviceRegion, data);
+        return KWin::OffscreenEffect::paintWindow(renderTarget, viewport, w, mask, effectiveDeviceRegion, data);
     });
 }
 
@@ -2894,18 +3019,20 @@ std::vector<KWin::RectF> WindowsModernCornersEffect::extractAcrylicCardsLocal(
         }
     }
 
-    // Fallback for XWayland menus/tooltips (where the blur hint lives on X11 atoms) and
+    // Fallback for XWayland menus/tooltips (where the blur hint lives on X11 atoms),
     // Frame-0 managed Wayland QMenu/PlasmaExtras.Menu popups during Kvantum BlurHelper's
-    // 10 ms QBasicTimer pre-commit window. Self-drawn CSD popups are already excluded above.
+    // 10 ms QBasicTimer pre-commit window, and Frame-0 pre-commit shell flyout popups.
     const bool managedWaylandPopup = !w->isX11Client()
         && m_popups.contains(const_cast<KWin::EffectWindow *>(w));
-    if ((w->isX11Client() && isFramelessMenuOrTipPopup(w)) || managedWaylandPopup) {
+    const bool preCommitShellFlyout = !w->isX11Client()
+        && (isShellFlyoutPopup(w) || m_slidePopups.contains(const_cast<KWin::EffectWindow *>(w)));
+    if ((w->isX11Client() && isFramelessMenuOrTipPopup(w)) || managedWaylandPopup || preCommitShellFlyout) {
         const KWin::RectF insetBounds =
             (localBounds.width() > 2.0 && localBounds.height() > 2.0)
             ? localBounds.adjusted(0.5, 0.5, -0.5, -0.5)
             : localBounds;
         cards.push_back(insetBounds);
-        if ((managedWaylandPopup || w->isDeleted()) && usedCachedCards) {
+        if ((managedWaylandPopup || preCommitShellFlyout || w->isDeleted()) && usedCachedCards) {
             *usedCachedCards = true;
         }
     }

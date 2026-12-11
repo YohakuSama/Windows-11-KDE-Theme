@@ -120,7 +120,16 @@ FocusScope {
     }
     Connections {
         target: expandedRoot.clockApplet
+        ignoreUnknownSignals: true
+        function onNotificationsInhibitedChanged() {
+            if (focusDndSettleTimer.running)
+                focusDndSettleTimer.restart();
+            else
+                expandedRoot.layoutDndSettled = Boolean(expandedRoot.clockApplet.notificationsInhibited);
+        }
         function onFlyoutOpenChanged() {
+            focusDndSettleTimer.stop();
+            expandedRoot.layoutDndSettled = Boolean(expandedRoot.clockApplet.notificationsInhibited);
             if (expandedRoot.clockApplet.flyoutOpen || !expandedRoot.allowSplitAcrylic)
                 expandedRoot.scheduleSplitBlur();
             if (expandedRoot.clockApplet.flyoutOpen) {
@@ -153,6 +162,16 @@ FocusScope {
     readonly property int focusFooterHeight: 44
     readonly property int bodyInset: 10
     readonly property var focusSession: clockApplet.focusSession
+    property bool layoutDndSettled: Boolean(clockApplet.notificationsInhibited)
+    Timer {
+        id: focusDndSettleTimer
+        interval: 450
+        repeat: false
+        onTriggered: {
+            calendarView.armFocusFooterGuard();
+            expandedRoot.layoutDndSettled = Boolean(expandedRoot.clockApplet.notificationsInhibited);
+        }
+    }
     property real previousCalendarPanelY: -1
     property real previousPopupWindowY: -1
     property real previousPopupWindowHeight: -1
@@ -180,10 +199,12 @@ FocusScope {
     function toggleFocusSession() {
         if (!focusSession)
             return;
-        // Guard the calendar grid against async Wayland xdg_popup resize commits without
-        // ever throttling or delaying consecutive Focus / End session button clicks.
+        // Coalesce upper DND banner height changes while rapidly clicking Focus / End session
+        // so the Wayland popup never oscillates ±88 DIP under the stationary cursor, without
+        // ever restricting or delaying consecutive Focus button clicks.
         calendarView.resetWheelInput();
         calendarView.armFocusFooterGuard();
+        focusDndSettleTimer.restart();
         if (focusSession.running)
             focusSession.stop();
         else
@@ -304,7 +325,7 @@ FocusScope {
                 anchors.margins: expandedRoot.sectionInset
                 currentTime: expandedRoot.clockApplet.currentTime
                 notificationsAvailable: expandedRoot.clockApplet.notificationsAvailable
-                effectiveDnd: expandedRoot.clockApplet.notificationsInhibited
+                effectiveDnd: expandedRoot.layoutDndSettled
                 manualDnd: expandedRoot.clockApplet.manualDndActive
                 notificationModel: expandedRoot.clockApplet.notificationModel
                 settings: expandedRoot.clockApplet.notificationSettings
@@ -698,7 +719,10 @@ FocusScope {
                             visible: focusButton.hovered && focusButton.textTruncated
                             text: focusButton.text
                         }
-                        onPressed: calendarView.armFocusFooterGuard()
+                        onPressed: {
+                            calendarView.armFocusFooterGuard();
+                            focusDndSettleTimer.restart();
+                        }
                         onClicked: expandedRoot.toggleFocusSession()
                     }
                 }

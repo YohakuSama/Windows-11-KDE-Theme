@@ -947,6 +947,13 @@ apply_kde_core_config() {
     if [ "$is_upgrade" = 1 ]; then
         local prev_corners
         prev_corners="$(kreadconfig6 --file kwinrc --group Plugins --key kwin_effect_windowsmodern_cornersEnabled 2>/dev/null || true)"
+        if [ -z "$prev_corners" ] && [ -f "$CONFIG_HOME/kwinrc" ]; then
+            local prev_hashed_key
+            prev_hashed_key="$(grep -oE '^kwin_effect_windowsmodern_corners[_0-9a-f]+Enabled' "$CONFIG_HOME/kwinrc" 2>/dev/null | head -n 1 || true)"
+            if [ -n "$prev_hashed_key" ]; then
+                prev_corners="$(kreadconfig6 --file kwinrc --group Plugins --key "$prev_hashed_key" 2>/dev/null || true)"
+            fi
+        fi
         [ "$prev_corners" = "false" ] && corners_target="false"
     fi
     local sys_qt=""

@@ -77,7 +77,7 @@ MouseArea {
         + (dayData.isToday ? i18n(", today") : "")
         + (dayDelegate.isSelected ? i18n(", selected") : "")
     Accessible.onPressAction: if (!calendarController.inputBlocked)
-        dayDelegate.calendarController.selectDate(dayData.date)
+        dayDelegate.calendarController.selectDate(dayData.date, true)
 
     onClicked: mouse => {
         void mouse;

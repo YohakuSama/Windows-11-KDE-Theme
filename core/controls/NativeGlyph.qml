@@ -2,6 +2,7 @@
 // System controls may use only semantically mapped original Windows artwork.
 // No icon-theme lookup: missing resources must not produce Breeze/unknown.
 import QtQuick
+import QtQuick.Window
 import QtCore
 import org.kde.kirigami as Kirigami
 import "nativeAssetCache.js" as NativeAssets
@@ -15,6 +16,7 @@ Kirigami.Icon {
     function locateAsset(rel) {
         return StandardPaths.locate(StandardPaths.GenericDataLocation, rel, StandardPaths.LocateFile);
     }
+    readonly property real dpr: Math.max(1, Window.window ? Window.window.devicePixelRatio : Screen.devicePixelRatio)
     readonly property string nativeSource: NativeAssets.resolveRole(roleName, locateAsset)
         || NativeAssets.resolveRole(fallbackRoleName, locateAsset)
     readonly property var opticalMetrics: NativeAssets.glyphOpticalMetrics(nativeSource || roleName)
@@ -33,8 +35,8 @@ Kirigami.Icon {
             yScale: glyph.opticalMetrics.scale
         },
         Translate {
-            x: Math.round(glyph.opticalMetrics.dx * glyph.width * 2) * 0.5
-            y: Math.round(glyph.opticalMetrics.dy * glyph.height * 2) * 0.5
+            x: Math.round(glyph.opticalMetrics.dx * glyph.width * glyph.dpr) / glyph.dpr
+            y: Math.round(glyph.opticalMetrics.dy * glyph.height * glyph.dpr) / glyph.dpr
         }
     ]
 }

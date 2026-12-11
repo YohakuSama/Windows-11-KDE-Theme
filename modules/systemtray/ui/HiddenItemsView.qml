@@ -55,7 +55,7 @@ PlasmaComponents3.ScrollView {
 
         HoverHandler { id: viewportHover }
 
-        readonly property int columns: 5
+        readonly property int columns: Math.max(1, hiddenTasksView.metrics.columns || 5)
 
         // Compact Windows 11 overflow grid, independent of Quick Settings.
 
@@ -70,7 +70,7 @@ PlasmaComponents3.ScrollView {
 
         pixelAligned: true
 
-        readonly property int itemCount: model.count
+        readonly property int itemCount: hiddenTasks.count
 
         model: hiddenTasksView.overflowModel
         delegate: ItemLoader {

@@ -78,7 +78,7 @@ optdepends=(
 provides=('windows-11-kde-theme')
 conflicts=('windows-modern-kde-theme')
 source=("${pkgname}-${pkgver}.tar::${url}/releases/download/v${pkgver}/${pkgname}-${pkgver}.tar")
-sha256sums=('b680588d1f6951eea187596f3a177468192e2a92dbd1944dd1f1a9483ac879fd')
+sha256sums=('26fc41a6de05d6f4bcbb7bded0a89ab817085bdf847a3182e16b8a36896a28a0')
 
 build() {
   cd "${srcdir}/${pkgname}-${pkgver}"
@@ -99,5 +99,6 @@ package() {
     --build-dir "${srcdir}/wm-build" \
     --destdir "${pkgdir}" \
     --prefix /usr \
-    --qt-plugin-dir /usr/lib/qt6/plugins
+    --qt-plugin-dir /usr/lib/qt6/plugins \
+    --hash-corners-so
 }

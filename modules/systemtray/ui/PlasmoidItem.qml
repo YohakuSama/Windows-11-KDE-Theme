@@ -8,6 +8,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Window
 import QtCore
 
 import org.kde.kirigami as Kirigami
@@ -357,8 +358,9 @@ AbstractItem {
         return name;
     }
 
+    readonly property real panelDpr: Math.max(1, Window.window ? Window.window.devicePixelRatio : Screen.devicePixelRatio)
     readonly property real panelBaselineOffsetY: plasmoidContainer.inVisibleLayout
-        && !plasmoidContainer.trayRoot.vertical ? 0.5 : 0
+        && !plasmoidContainer.trayRoot.vertical ? (1 / panelDpr) : 0
 
     Component {
         id: networkGlyph
@@ -367,6 +369,7 @@ AbstractItem {
             PanelStatusGlyph {
                 anchors.fill: parent
                 baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
+                allowOpticalScale: plasmoidContainer.inHiddenLayout
                 readonly property string iconName: {
                     const icon = liveConnection.connectionIcon || "network-unavailable-symbolic";
                     return icon.endsWith("-symbolic") ? icon : icon + "-symbolic";
@@ -388,6 +391,7 @@ AbstractItem {
         id: bluetoothGlyph
         PanelStatusGlyph {
             baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
+            allowOpticalScale: plasmoidContainer.inHiddenLayout
             source: plasmoidContainer.panelGlyph("network-bluetooth-symbolic")
         }
     }
@@ -396,6 +400,7 @@ AbstractItem {
         id: clipboardGlyph
         PanelStatusGlyph {
             baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
+            allowOpticalScale: plasmoidContainer.inHiddenLayout
             source: plasmoidContainer.panelGlyph("edit-paste-symbolic")
         }
     }
@@ -404,6 +409,7 @@ AbstractItem {
         id: removableGlyph
         PanelStatusGlyph {
             baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
+            allowOpticalScale: plasmoidContainer.inHiddenLayout
             source: plasmoidContainer.panelGlyph("device-notifier-symbolic")
         }
     }
@@ -412,6 +418,7 @@ AbstractItem {
         id: volumeGlyph
         PanelStatusGlyph {
             baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
+            allowOpticalScale: plasmoidContainer.inHiddenLayout
             readonly property var sink: plasmoidContainer.trayRoot.panelAudioSink
             readonly property bool available: !!sink && sink.name !== "auto_null"
             readonly property bool muted: available ? !!sink.muted : true
@@ -436,6 +443,7 @@ AbstractItem {
         id: brightnessGlyph
         PanelStatusGlyph {
             baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
+            allowOpticalScale: plasmoidContainer.inHiddenLayout
             source: plasmoidContainer.panelGlyph("brightness-high-symbolic")
         }
     }
@@ -444,6 +452,7 @@ AbstractItem {
         id: notificationsGlyph
         PanelStatusGlyph {
             baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
+            allowOpticalScale: plasmoidContainer.inHiddenLayout
             source: plasmoidContainer.panelGlyph("notifications-symbolic")
         }
     }
@@ -452,6 +461,7 @@ AbstractItem {
         id: cameraGlyph
         PanelStatusGlyph {
             baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
+            allowOpticalScale: plasmoidContainer.inHiddenLayout
             source: plasmoidContainer.panelGlyph(plasmoidContainer.plasmoidIconOr("camera-web-symbolic"))
         }
     }
@@ -460,6 +470,7 @@ AbstractItem {
         id: printerGlyph
         PanelStatusGlyph {
             baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
+            allowOpticalScale: plasmoidContainer.inHiddenLayout
             source: plasmoidContainer.panelGlyph("document-print-symbolic")
         }
     }
@@ -468,6 +479,7 @@ AbstractItem {
         id: displayGlyph
         PanelStatusGlyph {
             baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
+            allowOpticalScale: plasmoidContainer.inHiddenLayout
             source: plasmoidContainer.panelGlyph("preferences-desktop-display-symbolic")
         }
     }
@@ -476,6 +488,7 @@ AbstractItem {
         id: keyboardGlyph
         PanelStatusGlyph {
             baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
+            allowOpticalScale: plasmoidContainer.inHiddenLayout
             source: plasmoidContainer.panelGlyph(plasmoidContainer.plasmoidIconOr("input-keyboard-symbolic"))
         }
     }
@@ -484,6 +497,7 @@ AbstractItem {
         id: inputMethodGlyph
         PanelStatusGlyph {
             baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
+            allowOpticalScale: plasmoidContainer.inHiddenLayout
             source: plasmoidContainer.panelGlyph(plasmoidContainer.plasmoidIconOr("input-keyboard-virtual-symbolic"))
         }
     }
@@ -492,6 +506,7 @@ AbstractItem {
         id: mediaControllerGlyph
         PanelStatusGlyph {
             baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
+            allowOpticalScale: plasmoidContainer.inHiddenLayout
             source: plasmoidContainer.panelGlyph(plasmoidContainer.plasmoidIconOr("applications-multimedia-symbolic"))
         }
     }
@@ -500,6 +515,7 @@ AbstractItem {
         id: dwellClickerGlyph
         PanelStatusGlyph {
             baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
+            allowOpticalScale: plasmoidContainer.inHiddenLayout
             source: plasmoidContainer.panelGlyph(plasmoidContainer.plasmoidIconOr("input-mouse-click-left-symbolic"))
         }
     }
@@ -508,6 +524,7 @@ AbstractItem {
         id: weatherGlyph
         PanelStatusGlyph {
             baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
+            allowOpticalScale: plasmoidContainer.inHiddenLayout
             source: plasmoidContainer.panelGlyph(plasmoidContainer.plasmoidIconOr("weather-clear-symbolic"))
         }
     }
@@ -516,6 +533,7 @@ AbstractItem {
         id: diskQuotaGlyph
         PanelStatusGlyph {
             baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
+            allowOpticalScale: plasmoidContainer.inHiddenLayout
             source: plasmoidContainer.panelGlyph(plasmoidContainer.plasmoidIconOr("disk-quota-symbolic"))
         }
     }
@@ -524,6 +542,7 @@ AbstractItem {
         id: kdeConnectGlyph
         PanelStatusGlyph {
             baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
+            allowOpticalScale: plasmoidContainer.inHiddenLayout
             source: plasmoidContainer.panelGlyph(plasmoidContainer.plasmoidIconOr("kdeconnect-symbolic"))
         }
     }
@@ -532,6 +551,7 @@ AbstractItem {
         id: vaultGlyph
         PanelStatusGlyph {
             baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
+            allowOpticalScale: plasmoidContainer.inHiddenLayout
             source: plasmoidContainer.panelGlyph(plasmoidContainer.plasmoidIconOr("plasmavault-symbolic"))
         }
     }
@@ -540,6 +560,7 @@ AbstractItem {
         id: kateSessionsGlyph
         PanelStatusGlyph {
             baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
+            allowOpticalScale: plasmoidContainer.inHiddenLayout
             source: plasmoidContainer.panelGlyph("kate-symbolic")
         }
     }
@@ -548,6 +569,7 @@ AbstractItem {
         id: contactsGlyph
         PanelStatusGlyph {
             baselineOffsetY: plasmoidContainer.panelBaselineOffsetY
+            allowOpticalScale: plasmoidContainer.inHiddenLayout
             source: plasmoidContainer.panelGlyph("im-user-symbolic")
         }
     }
