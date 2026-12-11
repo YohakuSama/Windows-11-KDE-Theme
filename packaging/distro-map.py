@@ -97,7 +97,7 @@ DISTRO_PACKAGES: dict[str, dict[str, tuple[str, ...]]] = {
             "python3-fonttools",
             "python3-gobject",
             "hicolor-icon-theme",
-            "libcanberra",
+            "libcanberra0",
             "sound-theme-freedesktop",
         ),
         "build": (

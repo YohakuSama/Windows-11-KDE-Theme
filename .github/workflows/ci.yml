@@ -43,6 +43,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y shellcheck python3-pil python3-fonttools gettext
       - name: Verify source-map, bundled assets, translations & tarball sync
         run: |
+          # Native payloads are generated, not tracked in a fresh checkout.
+          python3 -I scripts/materialize-modules.py --prepare
           python3 -I scripts/materialize-modules.py --check
           python3 -I scripts/check-native-icon-import.py --check-light native-assets/core core/resources/import/native-assets-map.json
           python3 -I scripts/verify-bundled-assets.py --verify-shell native-assets/shell-assets
@@ -105,7 +107,7 @@ jobs:
       - name: Build Fedora RPM and verify staged installation
         run: |
           mkdir -p "$RUNNER_TEMP/rpmbuild/SOURCES" "$RUNNER_TEMP/packages"
-          ver="$(python3 -I -c 'import importlib.util; s=importlib.util.spec_from_file_location("m","packaging/distro-map.py"); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); print(m.PACKAGE_VERSION)')"
+          ver="$(python3 -I packaging/distro-map.py version)"
           python3 -I packaging/build-source-tarball.py --output "$RUNNER_TEMP/rpmbuild/SOURCES/windows-11-kde-theme-${ver}.tar"
           rpmbuild -bb distro/rpm/windows-11-kde-theme.spec --define "_topdir $RUNNER_TEMP/rpmbuild"
           cp "$RUNNER_TEMP"/rpmbuild/RPMS/*/*.rpm "$RUNNER_TEMP/packages/"
@@ -124,6 +126,8 @@ jobs:
     steps:
       - name: Update keyring and install Arch dependencies
         run: |
+          pacman-key --init
+          pacman-key --populate archlinux
           pacman -Sy --noconfirm archlinux-keyring
           pacman -Syu --noconfirm base-devel git sudo shadow util-linux dbus
           git config --global --add safe.directory "$PWD" || true
@@ -138,7 +142,7 @@ jobs:
           useradd -m builder
           mkdir -p /tmp/archpkg "$RUNNER_TEMP/packages"
           cp distro/arch/PKGBUILD distro/arch/.SRCINFO distro/arch/windows-11-kde-theme.install /tmp/archpkg/
-          ver="$(python3 -I -c 'import importlib.util; s=importlib.util.spec_from_file_location("m","packaging/distro-map.py"); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); print(m.PACKAGE_VERSION)')"
+          ver="$(python3 -I packaging/distro-map.py version)"
           python3 -I packaging/build-source-tarball.py --output "/tmp/archpkg/windows-11-kde-theme-${ver}.tar"
           chown -R builder:builder /tmp/archpkg
           su - builder -c "cd /tmp/archpkg && makepkg -f --noconfirm"
@@ -171,7 +175,7 @@ jobs:
       - name: Build openSUSE RPM
         run: |
           mkdir -p "$RUNNER_TEMP/rpmbuild/SOURCES" "$RUNNER_TEMP/packages"
-          ver="$(python3 -I -c 'import importlib.util; s=importlib.util.spec_from_file_location("m","packaging/distro-map.py"); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); print(m.PACKAGE_VERSION)')"
+          ver="$(python3 -I packaging/distro-map.py version)"
           python3 -I packaging/build-source-tarball.py --output "$RUNNER_TEMP/rpmbuild/SOURCES/windows-11-kde-theme-${ver}.tar"
           rpmbuild -bb distro/rpm/windows-11-kde-theme.spec --define "_topdir $RUNNER_TEMP/rpmbuild"
           cp "$RUNNER_TEMP"/rpmbuild/RPMS/*/*.rpm "$RUNNER_TEMP/packages/"
@@ -231,7 +235,13 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/packages"
           dpkg-buildpackage -us -uc -b
-          cp ../*.deb "$RUNNER_TEMP/packages/"
+          # The three DEB jobs use the same package version and architecture.
+          # Distinguish their release filenames before computing checksums.
+          for pkg in ../*.deb; do
+            test -f "$pkg"
+            name="${pkg##*/}"
+            cp "$pkg" "$RUNNER_TEMP/packages/${name%_*}+${{ matrix.target }}_${name##*_}"
+          done
           (cd "$RUNNER_TEMP/packages" && sha256sum ./*.deb > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
@@ -258,12 +268,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir out
-          cat native-pkgs/*/SHA256SUMS > out/SHA256SUMS
-          cp native-pkgs/*/*.rpm native-pkgs/*/*.deb native-pkgs/*/*.pkg.tar.* out/
+          # Preserve the per-job integrity checks and reject filename collisions.
+          for package_dir in native-pkgs/*; do
+            (cd "$package_dir" && sha256sum --check SHA256SUMS)
+            for pkg in "$package_dir"/*; do
+              name="${pkg##*/}"
+              case "$name" in
+                *.rpm|*.deb|*.pkg.tar.*)
+                  test ! -e "out/$name" || { echo "::error::Duplicate release asset: $name"; exit 1; }
+                  cp "$pkg" "out/$name"
+                  ;;
+              esac
+            done
+          done
           python3 -I packaging/build-source-tarball.py --check
           source="windows-11-kde-theme-${GITHUB_REF_NAME#v}.tar"
           python3 -I packaging/build-source-tarball.py --output "out/$source"
-          (cd out && sha256sum "$source" >> SHA256SUMS)
+          (cd out && sha256sum ./* > SHA256SUMS)
           for _ in $(seq 30); do
             gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1 && break
             sleep 20
