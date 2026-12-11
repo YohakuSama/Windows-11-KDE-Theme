@@ -2,6 +2,20 @@
 
 User-facing changes are grouped by release. Download availability and publication status are listed on [GitHub Releases](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases). Earlier entries summarize the available release notes; this is not an exhaustive history of every commit.
 
+## Unreleased
+
+### Removed
+
+- Retire the optional patched Plasma Login Manager and its submodule, Plymouth boot theme and Firefox-specific stylesheet. Keep the distribution's display manager, early-boot appearance and browser configuration under their native ownership.
+- Remove the retired installation commands, Nix outputs/options, generated source mappings and active documentation references.
+
+### Preserved
+
+- Native KDE session locking and authentication, KSplash welcome animation, shared visual controls, KWin window compatibility and the full desktop theme.
+- A separate, explicit recovery procedure for older PLM installations. The published v2.0.0 tag and packages are unchanged.
+
+See the [legacy component recovery guide](docs/readme/REFERENCE.md#legacy-component-recovery) before migrating a system that used an old optional component.
+
 ## 2.0.0 - 2026-12-11
 
 Version 2.0.0 completes the unified packaging transition begun in 1.2.6. The focus is a reproducible release pipeline and consistent installation across distributions. The existing Windows 11-inspired desktop, native KDE integration and theme configuration lifecycle are retained.

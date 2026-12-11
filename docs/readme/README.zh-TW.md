@@ -36,14 +36,10 @@ Windows 11 Theme for KDE Plasma 整合桌面元件、原生外掛程式及視覺
 - **桌面工具：** 剪貼簿歷程記錄、表情符號選擇器、執行對話框及桌面右鍵選單。
 - **視窗管理：** Alt+Tab、貼齊版面配置及快捷鍵、視窗裝飾、圓角、陰影、音量與亮度畫面顯示（OSD）。
 - **統一外觀：** Plasma 與 Qt/Kvantum 樣式、深淺色配色、依桌布變更的輔色、雲母及壓克力風格材質、系統操作圖示、桌布、游標、字型及音效。保留應用程式與 KDE 系統設定的原生圖示，只對受支援的 GTK 標題列按鈕進行有限的外觀調整。
-- **工作階段：** 鎖定畫面、全域主題的登入與啟動畫面資源。登入管理員及開機動畫需要各自的安裝方式；NixOS 的 Plymouth 為選用項目。
+- **工作階段：** KDE 原生鎖定畫面，以及登入驗證完成後的 KSplash 歡迎動畫。保留發行版原生登入管理員、開機動畫與瀏覽器設定。
 - **原生整合：** Windows 風格快捷鍵，並保留 KDE 的應用程式啟動、網路、通知、媒體及裝置管理服務。介面支援 11 種語言。
 
 Dolphin 檔案管理員與 Konsole 終端機也有部分外觀及設定調整，應用程式功能仍由 KDE 原生程式提供。
-
-### 選用：Firefox 外觀
-
-Firefox 標題列按鈕為獨立的手動調整項目，不會自動修改瀏覽器。在 `about:support` 開啟 Firefox 設定檔目錄，先備份原有 `chrome/userChrome.css`，將[樣式檔](../../modules/browser/firefox/userChrome.css)放入設定檔的 `chrome/` 目錄。在 `about:config` 將 `toolkit.legacyUserProfileCustomizations.stylesheets` 設為 `true`，重新啟動 Firefox。復原時還原原樣式檔或僅移除本主題新增的規則，再重新啟動。
 
 ## 快捷鍵
 
@@ -222,6 +218,10 @@ bash uninstall.sh --restore
 ```
 
 原生 CLI 也支援列出 `backups` 後執行 `restore BACKUP_ID`。復原後登出再登入，確認原始桌面正常前保留備份。若復原失敗或沒有可用備份，保留現有檔案並回報問題。
+
+### 舊版選用元件遷移
+
+若曾安裝修改過的 PLM，請依[舊版元件復原指南](REFERENCE.md#legacy-component-recovery)復原發行版的原生登入程式。Nix 使用者切換至目前原始碼前，須移除設定中的 `windowsModern.login.enable` 與 `windowsModern.boot.plymouth.enable`，並復原原生 Plymouth 設定。若曾手動套用 Firefox 樣式，請還原自己的 `chrome/userChrome.css` 備份，或僅移除當時加入的規則，再重新啟動瀏覽器。一般主題啟用與解除安裝不會修改這些系統元件或瀏覽器設定。
 
 ## 畫面展示
 

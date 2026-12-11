@@ -239,18 +239,6 @@ let
     '';
   };
 
-  plymouth = pkgs.stdenvNoCC.mkDerivation {
-    pname = "windows-modern-plymouth";
-    version = themeVersion;
-    src = materializedSrc;
-    nativeBuildInputs = [ pythonEnv ];
-    dontBuild = true;
-    installPhase = ''
-      runHook preInstall
-      python3 scripts/theme/boot-frames.py "$out/share/plymouth/themes/windows-modern"
-      runHook postInstall
-    '';
-  };
 
   buildPrivateAssets = { source, installFonts ? true, installCursors ? true, installSounds ? true }:
     assert lib.assertMsg (source != null)
@@ -393,7 +381,6 @@ in
     applets
     kvantum
     translations
-    plymouth
     windows-11-kde-theme
     suite
     mkSuite

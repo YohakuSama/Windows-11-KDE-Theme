@@ -16,8 +16,12 @@ plasma/applets/org.kde.windowsmodern.systemtray/build/
 /plasma/applets/org.kde.windowsmodern.systemtray/CMakeFiles/
 plasma/applets/org.kde.windowsmodern.icontasks/build/
 /plasma/applets/org.kde.windowsmodern.icontasks/CMakeFiles/
-# Plasma Login Manager (PLM) build artifacts
-/third_party/plasma-login-manager/build-user/
+# Retired PLM checkout and generated payloads (local leftovers only)
+/third_party/plasma-login-manager/
+/app-decorations/firefox/
+/boot/plymouth/
+/plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen/
+/plasma/look-and-feel/org.kde.windowsmodern.dark/patches/
 /*.src.rpm
 # Local tooling / personal notes
 /.yolo.json
@@ -62,11 +66,9 @@ __pycache__/
 # Generated native deployment files (canonical source-map.json owners)
 /Kvantum/Windows-modern/
 /app-decorations/dolphin/
-/app-decorations/firefox/
 /app-decorations/konsole/
 /app-decorations/kvantum/
 /aurorae/windows-modern-dark-aurorae/
-/boot/plymouth/
 /color-schemes/WindowsModern.colors.in
 /config/applications/windowsmodern-screenshot.desktop
 /config/konsole/
@@ -187,11 +189,9 @@ __pycache__/
 /plasma/look-and-feel/org.kde.windowsmodern.dark/contents/defaults
 /plasma/look-and-feel/org.kde.windowsmodern.dark/contents/layouts/defaults
 /plasma/look-and-feel/org.kde.windowsmodern.dark/contents/layouts/org.kde.plasma.desktop-layout.js
-/plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen/
 /plasma/look-and-feel/org.kde.windowsmodern.dark/contents/splash/
 /plasma/look-and-feel/org.kde.windowsmodern.dark/metadata.desktop
 /plasma/look-and-feel/org.kde.windowsmodern.dark/metadata.json
-/plasma/look-and-feel/org.kde.windowsmodern.dark/patches/
 /plasma/shells/org.kde.windowsmodern.lockscreen/contents/lockscreen/
 /plasma/shells/org.kde.windowsmodern.lockscreen/metadata.json
 /plasma/windowswitcher/org.kde.windowsmodern.alttab/

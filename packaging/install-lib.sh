@@ -807,7 +807,7 @@ ask_theme_variant() {
 }
 
 # One package ID; the historical suffix preserves compatibility with the
-# greeter and existing Plasma configuration. The mode is applied separately.
+# existing Plasma configuration. The mode is applied separately.
 lookfeel_id() {
     echo "org.kde.windowsmodern.dark"
 }

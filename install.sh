@@ -196,7 +196,7 @@ install_all_applets() {
 
 # ── Interactive menu (grouped + sequential) ───────────────────────
 # User-space preview: no system plugin, package-manager, shell override,
-# shortcut replacement, greeter or layout reset.
+# shortcut replacement, lock-screen overlay or layout reset.
 install_preview() {
     if [ "$UID" -eq 0 ]; then
         err "Run preview as your desktop user, without sudo."
@@ -220,7 +220,7 @@ install_preview() {
     restart_plasmashell
     bash "$SRC_DIR/scripts/set-wallpaper.sh" || FAILED_COMPONENTS+=(wallpaper)
     info "Preview installed. Add Windows 11 Start, Search, Task View and Digital Clock through Add Widgets."
-    warn "Existing tray and task manager remain in place; custom C++ plugins and login/lock overlay are outside preview."
+    warn "Existing tray and task manager remain in place; custom C++ plugins and the lock-screen overlay are outside preview."
 }
 
 menu() {
@@ -247,7 +247,6 @@ menu() {
     echo ""
     echo -e "  ${BOLD}Session${RESET}"
     echo -e "    ${BOLD}13${RESET}) Session lock screen (Meta+L)"
-    echo -e "    ${BOLD}14${RESET}) Boot greeter / login screen (PLM — C++ build + system install)"
     echo -e "    ${BOLD}15${RESET}) Alt+Tab window switcher (Windows 11 style)"
     echo ""
     echo -e "  ${BOLD}Behaviour & setup${RESET}"
@@ -278,12 +277,6 @@ menu() {
         11) install_component digitalclock ;;
         12) install_component taskbarbuttons ;;
         13) install_component sessionlock ;;
-        14) echo "Boot greeter install requires root for the system-wide step."
-            echo "Building patched PLM first (user)..."
-            install_component greeter
-            echo ""
-            echo "Now installing system-wide (needs sudo)..."
-            sudo bash "$SCRIPT_DIR/scripts/install-greeter-live.sh" || err "System greeter install failed or was cancelled." ;;
         15) install_component alttab ;;
         16) install_component shortcuts ;;
         17) install_component apps ;;
@@ -308,6 +301,11 @@ for arg in "$@"; do
     esac
 done
 set -- "${args[@]}"
+
+if [ "${1:-}" = greeter ]; then
+    err "The custom system login manager has been retired; keep the distribution greeter."
+    exit 1
+fi
 
 # Generate native packages and component installers before changing any
 # desktop configuration. Use this driver for components in a fresh checkout.
@@ -360,10 +358,8 @@ case "${1:-menu}" in
         echo "    fonts          Windows 11 26H2 Segoe UI, Segoe UI Variable, Cascadia Mono, and Consolas"
         echo "    sounds         Windows 11 26H2 system sound theme (Dark & Light)"
         echo "    transparency   on|off|refresh — Windows' Transparency effects switch (off: solid windows and popups)"
-        echo "    greeter        Boot greeter / login screen (PLM build, user test)"
         echo ""
-        echo "  Note: 'all' includes the session lock screen, Alt+Tab switcher, shortcuts and apps. The boot greeter is"
-        echo "  opt-in (it replaces the system login manager) — use 'greeter'."
+        echo "  Note: the full theme preserves the system login manager, boot splash and browser profile."
         echo ""
         exit 0
         ;;
@@ -378,9 +374,6 @@ case "${1:-menu}" in
         ;;
     all)
         install_everything "$variant_from_flag"
-        ;;
-    greeter)
-        install_component greeter
         ;;
     transparency)
         bash "$SCRIPT_DIR/scripts/install-transparency.sh" "${2:-}" || FAILED_COMPONENTS+=("transparency")

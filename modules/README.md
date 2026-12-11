@@ -20,11 +20,9 @@ belong to [core](../core/README.md). Native adapters belong to
 | windowmanager/ | Snap layouts/keys, Alt+Tab, OSD, Aurorae decoration and KWin rounded-corners effect (`roundedcorners/`) | KWin scripts, C++ `OffscreenEffect` plugin, switcher and Aurorae |
 | desktopmenu/ | Desktop context-menu layout | Containment-action plugin |
 | lockscreen/ | Session lock UI/config | Lock-screen shell overlay |
-| login/ | Greeter UI | Global theme / login-manager host |
-| boot/ | Session splash, Plymouth and boot appearance | Global theme / Plymouth |
+| boot/ | Post-authentication session welcome animation | Global theme / KSplash |
 | explorer/ | Dolphin configuration and versioned presentation patches | Dolphin / isolated patch adapter |
 | terminal/ | Konsole UI configuration and native menu definitions | Konsole / private ABI adapter in platform/qt/konsole |
-| browser/ | Optional Firefox appearance | Firefox app-decoration |
 
 ## Runtime composition boundaries
 
@@ -58,12 +56,7 @@ Shared controls used by Calendar and Notifications are canonically owned
 under `core/controls/`; their existing Digital Clock package paths are
 materialized by `core/source-map.json`. Do not add feature-local copies.
 
-The greeter and lock-screen shell likewise share `AccountAvatar.qml` and
-`VirtualKeyboardButton.qml` from `core/controls/`. The keyboard control keeps
-the greeter's hidden-when-unavailable behavior and the lock screen's
-visible-but-disabled Accessibility entry through `lockScreenPresentation`.
-Both hosts retain their loaders so a missing optional keyboard module cannot
-break the rest of the shell.
+The lock-screen shell consumes `AccountAvatar.qml` and `VirtualKeyboardButton.qml` from `core/controls/`. KSplash retains the shared avatar and welcome animation. The optional keyboard loader keeps the lock screen usable when the native keyboard module is unavailable.
 
 Source modules are ownership boundaries, not new installed applet IDs.
 No service or system backend is duplicated. Pinned, All Apps, Recommended
@@ -86,7 +79,7 @@ drag, WindowView and tooltip delegate inputs through `tasksRoot` and
 `MouseHandler`, `AudioStream`, `PulseAudio`, `PlayerController` and lazy
 task/thumbnail overlays (`GroupExpanderOverlay`, `TaskBadgeOverlay`,
 `TaskProgressOverlay`, `PipeWireThumbnail`) read those explicit inputs
-without resolving foreign IDs. Lock screen and greeter subviews likewise
+without resolving foreign IDs. Lock-screen subviews likewise
 communicate through explicit host properties, methods and signals. Start, Search, Task
 View and Icon Tasks use core/design/taskbarGeometry.js for their shared
 logical icon canvas. The source map materializes it into each independent
@@ -124,30 +117,24 @@ depend on their native runtime paths.
 All mapped Plasma native sources are generated-only, including the
 seven applets' QML, configurations, metadata and C++ sources, the KWin
 scripts, Alt+Tab, desktop context-menu plugin, both panel layouts and
-global-theme/lockscreen/greeter/splash payloads. Git tracks their canonical
+global-theme/lockscreen/splash payloads. Git tracks their canonical
 editable sources only. Existing developer launchers, test sources,
 unmapped preview assets remain tracked. The shared Plasma visual atlas
 is owned by platform/plasma/appearance/atlas; its native path is generated.
 Standard install and developer entry points prepare generated
 files; full install ZIPs reconstruct them from the archived commit.
-Aurorae, Plymouth, application configuration and Dolphin patches are also
+Aurorae, application configuration and Dolphin patches are also
 generated-only. The terminal module's version-matched Konsole adapter is maintained in
 [platform/qt/konsole](../platform/qt/konsole/); its module entry
 [terminal/plugin](terminal/plugin/README.md) documents the feature boundary.
 The native build input at app-decorations/konsole is generated from that
 platform source and must not be edited directly.
 Nix build expressions likewise retain their native paths as unique sources.
-The 44 script/data entry paths are source-only relative symlinks
+Mapped script/data entry paths are source-only relative symlinks
 to their canonical files. Install ZIPs and appearance packages use real
 files, never these aliases. Keep packages self-contained and prepare before
 direct low-level invocation. See the [quality ledger](../docs/PROJECT_QUALITY_LEDGER.md).
 
 ## Functional module ownership audit
 
-After the shared-control consolidation on testing (2026-11-27), the complete
-Git tree contains 19 feature module roots and 227 module
-source/configuration/resource files. The source map accounts for all of them:
-224 are direct tree/file mappings and the three taskbar layout sources feed
-the two rendered layout recipes. The
-module mappings have no duplicate output destinations. This is a static
-ownership/source-map review, not a build or runtime validation.
+Feature roots and generated outputs are inventoried by `core/source-map.json`. The custom system login manager, early-boot animation and Firefox stylesheet have been retired. The lock-screen shell and KSplash remain independently mapped native components. Source ownership and mapping checks are static reviews, not build or runtime validation.

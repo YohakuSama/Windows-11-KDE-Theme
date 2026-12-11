@@ -24,7 +24,6 @@ in
 {
   options.windowsModern = import ./options.nix {
     inherit lib;
-    isNixOS = true;
   };
 
   config = lib.mkIf cfg.enable {
@@ -58,10 +57,5 @@ in
       QT_NO_SYNTHESIZED_BOLD = lib.mkDefault "1";
     };
 
-    boot.plymouth = lib.mkIf cfg.boot.plymouth.enable {
-      enable = lib.mkDefault true;
-      theme = lib.mkDefault "windows-modern";
-      themePackages = [ wmPkgs.plymouth ];
-    };
   };
 }

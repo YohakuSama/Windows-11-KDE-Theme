@@ -41,7 +41,6 @@ in
 {
   options.windowsModern = import ./options.nix {
     inherit lib;
-    isNixOS = false;
   };
 
   config = lib.mkIf cfg.enable {

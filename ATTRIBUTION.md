@@ -8,7 +8,6 @@ Project maintainer: Yohaku. Project-authored theme code is distributed under [GP
 | --- | --- |
 | [KDE Plasma Workspace](https://invent.kde.org/plasma/plasma-workspace) and [Plasma Desktop](https://invent.kde.org/plasma/plasma-desktop) | Plasma applet backends, calendar, lock screen and shared Kicker code; see individual source headers and [UPSTREAM.md](docs/UPSTREAM.md). |
 | [KDE libplasma / Breeze](https://invent.kde.org/plasma/libplasma) | Shared Plasma theme graphics, including `dragger.svg`, `media-delegate.svg` and `picker.svg`, also present in libplasma v6.0.0. See the source comparison in [UPSTREAM.md](docs/UPSTREAM.md#resource-provenance). |
-| [Plasma Login Manager](https://invent.kde.org/plasma/plasma-login-manager) | Optional greeter submodule and patch; `third_party/plasma-login-manager`, `platform/plasma/login/patches/`. Not required for the standard user-session theme. |
 | [KDE-Rounded-Corners](https://github.com/matinlotfali/KDE-Rounded-Corners), Matin Lotfaliei | Adapted KWin effect in `modules/windowmanager/roundedcorners/`; GPL-3.0-or-later headers retained. |
 | [Win7 Show Desktop](https://github.com/Zren/plasma-applet-win7showdesktop), Chris Holland and KDE contributors | `modules/showdesktop/ui/main.qml` explicitly identifies the fork and copyright holders; GPL-2.0-or-later. |
 | Jeysef / [KDE-Windows-Modern](https://github.com/Jeysef/KDE-Windows-Modern) | Predecessor implementation; source headers remain in `modules/startmenu/ui/`. Other retained theme and component files also match the predecessor. |
@@ -16,6 +15,8 @@ Project maintainer: Yohaku. Project-authored theme code is distributed under [GP
 | [Kvantum](https://github.com/tsujan/Kvantum), Tsu Jan | Engine dependency and version-specific reload patch in `platform/qt/kvantum/patches/`. The engine retains its own license. |
 
 ## Historical provenance
+
+- [Plasma Login Manager](https://invent.kde.org/plasma/plasma-login-manager): the former optional greeter integration used upstream v6.8.2 (`e061af40`) and a local patch. It has been retired; the code and original notices remain in the history of the published versions.
 
 The predecessor's attribution records Win11OS-kde, OnzeMenuKDE and menu-11-next. Those names describe historical provenance, not separately installed themes or dependencies. Existing notices are retained where applicable.
 

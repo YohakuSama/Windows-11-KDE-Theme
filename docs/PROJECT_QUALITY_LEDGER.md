@@ -9,6 +9,7 @@
 - I（已实现）：已实现该行定义的有界源码路径。有参考资料或已有实现记录支持；不表示该功能所有输入、所有原版细节或实机均已验证。仅在该行已知的实现缺口解决后标 I；有新差异时重新打开。
 - P（部分完成）：已有实现，但仍有明确源码缺口、原版参数/行为证据不足，或适配方案未完成。即使界面已经出现，也不能标 I。
 - O（未完成）：已知有一项必要功能/实现缺失。局部诊断、样本或基础设施不等于该项完成。
+- N/A（退出范围）：经维护者明确批准退出维护的任务保留原编号和历史记录，不计入当前适用任务数；不等同已实现或实机通过。
 - U（待盘点）：当前尚无充分的逐项审查，不能推断缺失或完成。REF 表示仍需原版证据；不阻塞其他独立任务。
 - 统计固定编号的任务范围，不统计提交数、代码行数或对话数。表中 I/N 为已实现任务范围占比，不是视觉相似度、全项目工程量百分比或剩余时间估计。P 不折算为 50% 或 99%。任务细化时保留原编号或明确映射，记录统计口径变更，禁止用拆分简单任务提高比例。
 - 源码完成和实机验收独立记录。实机状态只有 Pending / Pass / Fail / Not applicable（须维护者确认范围）。初始基线全部 Pending；最新维护者验收结果见当前总览与实机验收登记。未验收不表示测试失败。只有维护者提供实际环境、提交、场景和结果后才能记 Pass。发现源码差距则同时将对应 I 改回 P/O。
@@ -28,10 +29,12 @@
 | [06 开始菜单与搜索](#block-06) | P1 | 4 | 3 | 0 | 0 | 7 | 57.1% |
 | [07 快捷中心与通知中心](#block-07) | P1 | 9 | 6 | 0 | 0 | 15 | 60.0% |
 | [08 窗口管理与动画](#block-08) | P1 | 1 | 8 | 0 | 0 | 9 | 11.1% |
-| [09 锁屏、登录及启动外观](#block-09) | P1 | 1 | 3 | 0 | 0 | 4 | 25.0% |
+| [09 锁屏及会话欢迎外观](#block-09) | P1 | 1 | 2 | 0 | 0 | 3 | 33.3% |
 | [10 文件管理器与终端](#block-10) | P2 | 0 | 5 | 0 | 0 | 5 | 0.0% |
 | [11 安装、兼容性与性能](#block-11) | P2（稳定性问题即时处理） | 2 | 6 | 0 | 0 | 8 | 25.0% |
-| 总计 | | 36 | 58 | 0 | 0 | 94 | 38.3% |
+| 总计 | | 36 | 57 | 0 | 0 | 93 | 38.7% |
+
+范围变更：L02 已获维护者批准退出范围（N/A），当前适用任务 93 项。历史 94 项验收记录保持原样，未新增任何通过结果。
 
 实机验收：维护者于 2026-11-30 确认 94 项均已验收，未发现特别影响使用的问题（94 Pass / 0 Fail，验收基准为正式版整理前的 `91d00cb`）。此结果为维护者整体确认，不代表逐项原版像素完全一致或其他发行版已实机验证。正式版整理涉及的打包、依赖及替换图标尚未重新安装验证。新增 4 项架构任务，Q11/V04 从 U 更新为 P；未因文档整理增加 I。任务范围仍可随有证据的遗漏补充，不宣称已列尽全部目标差距。已有功能和源码优势见各行现状，不将 P 项解释为从零开发。
 
@@ -233,8 +236,8 @@
 | ID | 状态 | 任务范围 | 现有实现 / 已知能力 | 剩余工作 / 验收边界 |
 | --- | --- | --- | --- | --- |
 | L01 | P | Win+L 锁屏及凭据页 | 保持 `kscreenlocker` 真实 PAM 认证、指纹/智能卡提示、`ScreenMonitor` 6.8 多屏指针跟随、`NoPasswordUnlock`；将锁屏 `MediaControls` 重构为 26H2 `340×68` 深色圆角媒体卡片（`44×44` 圆角封面与 `NativeGlyph` 传输键），并将锁屏唤醒过渡升级为 26H2 标准动效（时钟上滑 `-120 DIP` + `167ms` 渐隐、壁纸模糊/压暗与凭据框 `+24 -> 0 DIP` 上浮 `250ms` `OpenKeySpline`）；在待机页与凭据页底栏均接入实时彩色 `BatteryStatusIcon` 及网络/辅助功能/电源三组互斥二级面板 | 默认头像仍为 Fluent 兼容轮廓（见 A05），`kscreenlocker` 安全沙箱不允许未解锁添加新加密 Wi-Fi 配置，PAM 解锁与三组二级面板待维护者实机验收 |
-| L02 | P | 系统登录管理器 | 独立可选 Plasma Login Manager greeter 具备受校验的私有素材与深色方案同步、`SignInWelcome` 欢迎过渡、按需加载无重复实例的会话/键盘/网络/彩色 `BatteryStatusIcon`/电源底栏（`WinPowerMenu` 补齐 `#F2242424`、`-8` DIP 间距与条件休眠项，`SessionButton` 对齐 Win11 圆角菜单），并与锁屏统一 `167ms/250ms` 时钟上滑 + 凭据上浮唤醒动画及 `WinClock` 文字投影 | NixOS 常规安装默认不替换系统登录管理器，可选构建部署与多用户/多会话切换待维护者单独确认并实机验收 |
-| L03 | P | 启动、注销、休眠恢复和 Splash | 对齐 26H2 `segoen_slboot.ttf`（`U+E100..U+E176`）：KSplash（`Splash.qml`，`38%` 高度处圆角外廓四窗格 `#0078D4` 徽标 + `72%` 高度处 `42px` 无级伸缩圆弧）与登录欢迎页共用 `SignInProgress.qml` 单轮廓伸缩圆弧（`2000ms` 周期，仅在可见时运行且不阻塞会话就绪），Plymouth 可选主题（`windows-modern.script` + `boot-frames.py`）共用相同 `120px` 圆角外廓徽标与单轮廓圆弧帧序列并在关机态隐藏启动徽标仅展示真实系统状态文本 | Plymouth 不通过 `GetMode` 区分独立重启标识，LUKS 解锁提示与真实冷启动/注销/休眠恢复帧过渡待维护者实机验收 |
+| L02 | N/A | 系统登录管理器 | 维护者确认退出维护范围：移除修改版 PLM、子模块、登录 QML 和安装入口；保留发行版原生登录程序。历史版本只保留显式恢复流程 | 不再作为主题实现或实机验收项目；旧安装的恢复仍需实际环境确认 |
+| L03 | P | KSplash 登录欢迎动画 | 保留登录认证完成后的 `modules/boot/splash/Splash.qml`、共享 `SignInProgress.qml`、头像、壁纸及会话欢迎过渡；移除已批准退出维护范围的独立 Plymouth 开机动画 | 真实登录后的欢迎过渡、注销与休眠恢复仍按原生会话生命周期实机验收；开机动画和 LUKS 解锁界面由发行版负责 |
 | L04 | I | 壁纸、声音及其模式适配 | `Windows-modern` 同时封装浅色 `img0.jpg` 与深色 `img19.jpg`（含校准强调色元数据），锁屏独立配置 `img100.jpg`；从 26H2 `Media/*.wav`、`Media/dm/*.wav` 与 `imageres.dll.mun` `WAVE:5080` 生成 `windows-modern` 与 `windows-modern-light` 双声音主题（补齐 `Example=theme-demo` 支持系统设置试听，含 `36` 个 `.disabled` 静音屏蔽标记），在全部激活入口显式写入 `[Sounds] Enable=true` 与 `--notify` D-Bus 广播，在 `plasma_workspace.notifyrc` 对齐开机音效、通用通知及 USB 插拔仅播硬件音效不弹横幅（`Event/deviceAdded`、`Event/deviceRemoved` `Action=Sound`），并在 `deactivate`/`uninstall`/`hm-module` 对称清理还原 | `Proximity*`、`sapisvr\*`、`Alarm2..10`/`Call2..10` 及 `ksmserver` 解锁音效在 KDE/Freedesktop 存在宿主事件边界；深浅色切换音效与桌面登录单次播放待维护者实机验收 |
 
 <a name="block-10"></a>
@@ -251,7 +254,7 @@
 | E02 | P | Konsole 原生布局保护 | 完全移除 `app-appearance.py` 的 `kxmlgui5/konsole/{konsoleui,sessionui}.rc` 生成注入逻辑及仓库 `modules/terminal/kxmlgui/stock-26.08-*.rc` 模板文件，仅保留旧版遗留配置自动清理（`restore`）、`systemsettingsrc` 应用级 Breeze 图标隔离，以及对 `konsolerc`（及 `dolphinrc`/`katerc`/`kwriterc`/`gwenviewrc`/`arkrc`/`okularrc`）非 `WindowsModern*` 单应用 `[UiSettings] ColorScheme` 覆盖的可逆备份清理与卸载还原（完全不改动终端 `[Desktop Entry] DefaultProfile` 与画布配色）；Konsole 100% 使用 KDE 原生右键菜单（不向原版无图标的“拆分视图”强加图标，不引发 `KIO` `Open Folder With` 顶置错位）；同步移除 `install-components.sh` 与 `windows-11-kde-theme.sh` 对 `haruna`/`kwrite` 软件包、`mimeapps.list` 默认关联、`spectaclerc` 及 `kxkbrc` 键盘标签的越界修改 | 旧版/发行版预设迁移、深浅色菜单图标对比度及新建标签页/拆分/复制粘贴/查找待实机验收 |
 | E03 | P | Dolphin 原生布局保护 | 保留原生导航栏、工具栏、侧栏、标签页与状态栏；通过共享窗口装饰、Kvantum、配色与图标统一视觉；升级回滚已记录的主题专用布局 | 旧版迁移与 150% 缩放待维护者实机验收 |
 | E04 | P | Dolphin 原生菜单与功能保护 | 不在标准安装启用 Explorer 专用布局、精简菜单或隔离启动器；历史实验源码保留供追溯，不作为主题的默认功能 | 原版 Dolphin 与任务栏文件入口联动待实机验收 |
-| E05 | P | 其他 KDE/Qt 应用窗口的一致性 | 完成全仓通用 Qt/KIO 控件与日常应用消费者清单盘点并记录于 `APP_WINDOW_CHROME.md`：覆盖 Kvantum + `WindowsModern{Light,Dark}.colors` + `windows-modern` 图标下的通用对话框（`KFileWidget`/`KIO::RenameDialog`/`KPropertiesDialog`/`QMenu`）、`Dolphin`、`Konsole`、`KWrite`/`Kate`、`Haruna`、`Spectacle`；同步将可选 `Firefox` `userChrome.css` 最大化/还原图标升级为 Windows 11 `rx=1.5` 圆角几何并补齐按压态；明确列出 `System Settings`（内部图标使用 KDE Breeze，保留配色和窗口装饰）、`System Monitor`/`Discover`（仅覆盖图标与配色，不重建内部 Kirigami 页面）及 GTK4 应用边界 | 各日常 Qt 应用在深浅色切换、手动/自动强调色刷新及 150% 分数缩放下的实机表现待维护者验收 |
+| E05 | P | 其他 KDE/Qt 应用窗口的一致性 | 完成全仓通用 Qt/KIO 控件与日常应用消费者清单盘点并记录于 `APP_WINDOW_CHROME.md`：覆盖 Kvantum + `WindowsModern{Light,Dark}.colors` + `windows-modern` 图标下的通用对话框（`KFileWidget`/`KIO::RenameDialog`/`KPropertiesDialog`/`QMenu`）、`Dolphin`、`Konsole`、`KWrite`/`Kate`、`Haruna`、`Spectacle`；移除浏览器专属 CSS，保留原有 KWin 窗口及弹层兼容行为；明确列出 `System Settings`（内部图标使用 KDE Breeze，保留配色和窗口装饰）、`System Monitor`/`Discover`（仅覆盖图标与配色，不重建内部 Kirigami 页面）及 GTK4 应用边界 | 各日常 Qt 应用在深浅色切换、手动/自动强调色刷新及 150% 分数缩放下的实机表现待维护者验收 |
 
 <a name="block-11"></a>
 
@@ -772,3 +775,5 @@ Windows 取色/色阶算术、ICC 查表重放、`WALLPAPER_ANALYSIS_REVISION=11
 - 2026-12-11 2.0.0 发布准备：维护者已确认正式版版本号为 2.0.0，并授权合并 main 与发布。testing 基线 `1242e826` 的 [CI 48790357036](https://github.com/YohakuSama/Windows-11-KDE-Theme/actions/runs/48790357036) 已通过仓库健康检查及 Fedora 44/45、Arch、openSUSE、Debian、Ubuntu、KDE neon 全部七个原生软件包构建；发布步骤因 testing 手动运行而跳过。仅统一项目组件版本与发布文档，不改动运行态代码。保留 1.2.6 历史条目。Arch 的 PKGBUILD 与 .SRCINFO 由现有 --sync-distro 从完整 Git 工作区一次生成真实的 2.0.0 版本和 SHA-256，未同步前不得创建正式版标签；2.0.0 标签需独立完成发布构建。此次未运行构建、CI 或实机测试，既有实机验收状态保持不变。
 
 - 2026-12-11 2.0.0 多语言用户文档补全：按实际 `install.sh`、`uninstall.sh`、原生生命周期 CLI、Flake 模块、打包工作流及组件源码核对，重写英文和十种本地化 README，统一但不省略各语言的功能、系统要求、包选择、校验、激活、升级、故障排查、卸载与恢复、快捷键及可选 Firefox 适配。修正 NixOS 通用脚本误导，补齐 Arch 预编译包安装入口，并区分普通发行版与未验证的原子化环境。同步修订英文进阶安装指南。未改动运行代码、版本标签或发布资产；未执行构建、CI、实机操作或母语人工审校。11 种语言均在页首添加醒目的 Telegram 群组徽章，并说明调试符号包用途与 Dolphin/Konsole 外观适配。已核对正式版七个主软件包文件名，正式版 CI 48803713513 全部通过。文档纳入源码归档；已发布 v2.0.0 的 PKGBUILD、源码归档及标签保持不变，后续版本发布时同步新源码归档校验和。当前开发分支的归档校验与已发布标签的校验须区分，不重新生成同版本发布资产。
+
+- 2026-12-11 维护者批准清理历史可选功能（L02/L03/E05）：移除 PLM 安装、补丁、子模块、独立登录界面、Plymouth 源码与 Nix 导出/选项及 Firefox 私有 CSS；清理生成映射与 11 种语言文档。保留 KDE 原生 Win+L 锁屏、认证、KSplash、共享视觉组件及 KWin 对浏览器窗口的兼容。旧 PLM 恢复入口仅在显式请求且检测到历史备份时，根据已安装包归属恢复发行版二进制；保留旧备份，不自动删除共享主题数据。历史本地生成目录不自动删除，但外观生成器明确排除已退出范围的 PLM 内容。L02 标记 N/A；其他实现与验收状态保持不变。当前变更仅做静态源码、引用、映射及 Diff 检查，未执行构建、CI、实机或用户配置操作。已发布 v2.0.0 标签、软件包及对应源码校验和保持不变；下次发布前须按新版本同步归档校验和。

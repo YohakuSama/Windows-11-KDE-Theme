@@ -36,14 +36,10 @@ Windows 11 Theme for KDE Plasma is a complete desktop theme and shell integratio
 - **Desktop tools:** clipboard history, emoji picker, Run dialog and desktop context menu.
 - **Window management:** Alt+Tab, Snap Layouts, snap shortcuts, window decorations, rounded corners, shadows and volume/brightness OSDs.
 - **Appearance:** coordinated Plasma and Qt/Kvantum styles, light/dark color schemes, wallpaper-based accent colors, Mica- and Acrylic-inspired materials, shell glyphs, wallpapers, cursors, fonts and sounds. Application and System Settings identities remain native where appropriate; selected GTK title-bar buttons receive a limited appearance treatment.
-- **Session:** lock screen, global-theme login/splash resources, optional greeter/boot customization through separate supported paths (Plymouth is optional on NixOS). No promise to turn every application into its Windows counterpart.
+- **Session:** the native KDE lock screen and KSplash welcome animation after successful login. The distribution's login manager, early-boot splash and browser profiles remain untouched.
 - **Integration:** Windows-style shortcuts, native KDE launching, networking, notifications, media and device operations; 11 interface languages. The theme does not replace KDE's services.
 
 Selected Dolphin and Konsole settings are adapted to the theme; their functionality and application-specific behavior remain native.
-
-### Optional Firefox integration
-
-Firefox window-control styling is a separate, manual option, not an automatic browser modification. Back up any existing `chrome/userChrome.css`, then copy the [stylesheet](modules/browser/firefox/userChrome.css) into the `chrome/` directory of the Firefox profile shown by `about:support`. Set `toolkit.legacyUserProfileCustomizations.stylesheets` to `true` in `about:config` and restart Firefox. To undo, restore your previous stylesheet or remove only the added theme rules, then restart. See the [Firefox instructions](modules/browser/firefox/README.md).
 
 ## Keyboard shortcuts
 
@@ -222,6 +218,10 @@ bash uninstall.sh --restore
 ```
 
 The native CLI also accepts `restore BACKUP_ID` after listing `backups`. Keep backups until you confirm the original desktop is back. Log out and in after restoration. If restoration fails or no backup exists, retain the files and report the failure.
+
+### Migration from older optional components
+
+If you previously installed the optional patched PLM greeter, restore your distribution's original login-manager package using the explicit [legacy recovery procedure](docs/readme/REFERENCE.md#legacy-component-recovery). Remove `windowsModern.login.enable` and `windowsModern.boot.plymouth.enable` from any Nix configuration before switching to this source; choose your distribution's original Plymouth settings. If you manually installed the former Firefox stylesheet, restore your own `chrome/userChrome.css` backup or remove only the rules you added, then restart Firefox. Normal theme activation and removal never modify these system or browser components.
 
 ## Screenshots
 

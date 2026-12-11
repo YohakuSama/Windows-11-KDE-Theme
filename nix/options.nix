@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Shared declarative option definitions for NixOS and Home Manager modules,
 # modeled on catppuccin/nix (https://github.com/catppuccin/nix).
-{ lib, isNixOS ? false }:
+{ lib }:
 let
   inherit (lib) mkEnableOption mkOption types;
 in
@@ -94,24 +94,6 @@ in
       type = types.bool;
       default = true;
       description = "Install mapped Windows 11 26H2 Freedesktop sound theme events when privateAssets.enable is true.";
-    };
-  };
-} // lib.optionalAttrs isNixOS {
-  boot = {
-    plymouth = {
-      enable = mkOption {
-        type = types.bool;
-        default = false;
-        description = "Enable the Windows 11 26H2 Plymouth boot splash theme.";
-      };
-    };
-  };
-
-  login = {
-    enable = mkOption {
-      type = types.bool;
-      default = false;
-      description = "Install look-and-feel login/splash packages system-wide for display managers.";
     };
   };
 }

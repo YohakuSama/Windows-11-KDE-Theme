@@ -36,14 +36,10 @@ Windows 11 Theme for KDE Plasma는 데스크톱 구성 요소와 네이티브 �
 - **데스크톱 도구:** 클립보드 기록, 이모지 선택기, 실행 대화 상자, 바탕 화면 우클릭 메뉴.
 - **창 관리:** Alt+Tab, 스냅 레이아웃 및 단축키, 창 장식, 둥근 모서리, 그림자, 음량 및 밝기 OSD.
 - **모양:** Plasma 및 Qt/Kvantum 스타일, 라이트·다크 색 구성표, 배경 화면 기반 강조색, Mica와 Acrylic 스타일 소재, 시스템 기호, 배경 화면, 커서, 글꼴 및 소리. 앱과 KDE 시스템 설정의 고유 아이콘을 유지하고 일부 GTK 제목 표시줄 버튼만 제한적으로 조정합니다.
-- **세션:** 잠금 화면, 전역 테마의 로그인 및 세션 시작 화면 리소스. 로그인 관리자와 부팅 애니메이션은 별도의 설치 절차를 따르며 NixOS의 Plymouth는 선택 사항입니다.
+- **세션:** KDE 기본 잠금 화면과 인증 후 표시되는 KSplash 환영 애니메이션. 배포판의 로그인 관리자, 부팅 애니메이션 및 브라우저 프로필은 변경하지 않습니다.
 - **통합:** Windows 스타일 단축키, KDE의 기존 앱 실행, 네트워크, 미디어, 알림 및 장치 관리 기능. 인터페이스는 11개 언어를 지원합니다.
 
 Dolphin과 Konsole의 일부 모양 및 설정도 테마에 맞게 조정하며, 앱의 기본 기능은 그대로 유지됩니다.
-
-### 선택 사항: Firefox 외관
-
-Firefox 창 버튼 스타일은 별도로 수동 설정합니다. `about:support`에서 프로필 폴더를 열고 기존 `chrome/userChrome.css`를 백업한 뒤 [스타일시트](../../modules/browser/firefox/userChrome.css)를 프로필의 `chrome/` 폴더에 복사하세요. `about:config`에서 `toolkit.legacyUserProfileCustomizations.stylesheets`를 `true`로 설정하고 Firefox를 다시 시작합니다. 취소하려면 기존 파일을 복원하거나 추가된 규칙만 제거한 후 다시 시작하세요.
 
 ## 키보드 단축키
 
@@ -222,6 +218,10 @@ bash uninstall.sh --restore
 ```
 
 네이티브 CLI는 `backups`에서 확인한 ID로 `restore BACKUP_ID`를 실행할 수도 있습니다. 복구 후 다시 로그인하고 원래 데스크톱이 정상적으로 작동할 때까지 백업을 보관하세요. 복구 실패 또는 백업이 없는 경우 기존 파일을 보존하고 문제를 신고합니다.
+
+### 이전 선택 구성 요소에서 마이그레이션
+
+이전에 수정된 PLM을 설치했다면 [복구 가이드](REFERENCE.md#legacy-component-recovery)에 따라 배포판의 기본 로그인 관리자 패키지를 복원하세요. 현재 소스로 전환하기 전에 Nix 설정에서 `windowsModern.login.enable` 및 `windowsModern.boot.plymouth.enable`을 제거하고 기존 Plymouth 설정으로 돌아갑니다. 예전 Firefox 스타일을 수동으로 추가했다면 `chrome/userChrome.css` 백업을 복원하거나 추가한 규칙만 삭제한 뒤 Firefox를 다시 시작하세요. 일반적인 테마 활성화와 제거는 이러한 시스템 구성 요소나 브라우저 프로필을 변경하지 않습니다.
 
 ## 스크린샷
 

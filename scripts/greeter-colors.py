@@ -1,1 +1,0 @@
-../platform/plasma/login/greeter-colors.py

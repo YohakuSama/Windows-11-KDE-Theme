@@ -12,7 +12,6 @@ and version-specific adapters; do not replace the system backends.
 | plasma/popup/ | Panel-local popup focus, mutual exclusion, dismissal policy and containment-owned capability host |
 | plasma/appearance/atlas/ | Single editable Plasma desktop theme SVG atlas and metadata |
 | plasma/globaltheme/ | Global-theme metadata/defaults |
-| plasma/login/ | Greeter host patch and private asset/color adapter |
 | plasma/shortcuts/ | Shell-session shortcut routing and native shortcut/context-menu integration |
 | plasma/app-appearance.py | Host application configuration adapter |
 | qt/konsole/ | Version-matched Konsole private-plugin adapter |
@@ -26,7 +25,7 @@ rather than tracked. The Konsole adapter is maintained in qt/konsole/ and
 materialized at app-decorations/konsole/ for the version-matched Nix build
 and static compiler check. The existing build and install entry points
 prepare generated outputs before use. Edit global-theme metadata and Store
-dependency overrides here, and review login-manager patches here. Run native
+dependency overrides here. Run native
 tools from their existing output paths; use --prepare before direct
 lower-level commands.
 The Plasma atlas is materialized to its historic native location; both

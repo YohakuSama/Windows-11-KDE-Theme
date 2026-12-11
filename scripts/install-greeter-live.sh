@@ -1,1 +1,0 @@
-../packaging/install-greeter-live.sh

@@ -33,3 +33,5 @@ native files from the same Git commit as the base archive, never from
 untracked working-tree copies. Packaging excludes the canonical
 development trees and keeps modules self-contained. Preserve
 existing ABI, backup/rollback, permission and private-resource boundaries.
+
+The system login manager, early-boot splash and browser profile are outside the maintained theme scope. The retained `scripts/uninstall-greeter-system.sh` entry is exclusively for explicit recovery of an old patched PLM installation. It reinstalls the distribution-owned binary through the package manager, preserves backups and does not remove shared theme files. See [legacy component recovery](../docs/readme/REFERENCE.md#legacy-component-recovery).

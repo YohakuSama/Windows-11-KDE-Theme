@@ -325,28 +325,6 @@ uninstall_component() {
             fi
             info "Alt+Tab switcher uninstalled. KWin's default switcher restored."
             ;;
-        greeter)
-            # Revert any applied PLM patches and remove the user-level theme.
-            PLM_DIR="$SRC_DIR/third_party/plasma-login-manager"
-            PATCH_DIR="$SRC_DIR/plasma/look-and-feel/org.kde.windowsmodern.dark/patches"
-            # Rollback must not require regenerating the source checkout.
-            if [ -f "$SRC_DIR/core/source-map.json" ]; then
-                PATCH_DIR="$SRC_DIR/platform/plasma/login/patches"
-            fi
-            if [ -d "${PLM_DIR}" ]; then
-                # shellcheck disable=SC2043  # one patch today; the list may grow
-                for p in main-cpp.patch; do
-                    if [ -f "${PATCH_DIR}/${p}" ]; then
-                        if patch -d "${PLM_DIR}" -p1 -R --dry-run -s -f < "${PATCH_DIR}/${p}" 2>/dev/null; then
-                            patch -d "${PLM_DIR}" -p1 -R < "${PATCH_DIR}/${p}" 2>/dev/null || true
-                        fi
-                    fi
-                done
-            fi
-            rm_path "$HOME/.local/share/plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen"
-            info "Boot greeter (user) uninstalled. Patches reverted, theme removed."
-            warn "To restore the SYSTEM greeter binary, run:  sudo bash scripts/uninstall-greeter-system.sh"
-            ;;
         greetersystem)
             bash "$SRC_DIR/scripts/uninstall-greeter-system.sh"
             ;;
@@ -452,7 +430,7 @@ uninstall_component() {
             info "remove them with your package manager if you want."
             ;;
         all)
-            for c in shortcuts apps sounds fonts themes icons lookfeel layout showdesk startmenu systray icontasks contextmenu digitalclock taskbarbuttons sessionlock alttab greeter; do
+            for c in shortcuts apps sounds fonts themes icons lookfeel layout showdesk startmenu systray icontasks contextmenu digitalclock taskbarbuttons sessionlock alttab; do
                 uninstall_component "$c"
             done
             rm_path "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-workspace/env/windows-modern-plugins.sh"
@@ -475,7 +453,7 @@ uninstall_component() {
             ;;
         *)
             err "Unknown component: $name"
-            echo "Available: themes, icons, lookfeel, layout, showdesk, startmenu, systray, icontasks, contextmenu, digitalclock, taskbarbuttons, sessionlock, alttab, shortcuts, apps, sounds, fonts, greeter, greetersystem, all"
+            echo "Available: themes, icons, lookfeel, layout, showdesk, startmenu, systray, icontasks, contextmenu, digitalclock, taskbarbuttons, sessionlock, alttab, shortcuts, apps, sounds, fonts, greetersystem, all"
             exit 1
             ;;
     esac
@@ -554,8 +532,7 @@ case "${1:-}" in
     echo "  apps       App defaults (video player, Snipping Tool, Ctrl+Shift+Esc)"
     echo "  fonts      Previous UI and monospace fonts back"
     echo "  sounds     Previous system sound theme back"
-    echo "  greeter    Boot greeter (user theme + revert patches)"
-    echo "  greetersystem Restore system greeter binary (needs sudo)"
+    echo "  greetersystem Legacy PLM recovery only (requires sudo; not part of all)"
     echo "  all        Uninstall everything"
     exit 0
     ;;

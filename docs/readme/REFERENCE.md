@@ -215,6 +215,22 @@ windows-11-kde-theme restore
 
 ---
 
+## Legacy component recovery
+
+The custom PLM greeter, Plymouth boot theme and Firefox stylesheet have been retired from the current source tree. The native session lock screen (Meta+L), KSplash welcome animation and KWin/GTK window compatibility remain supported. Users of the published v2.0.0 package who never enabled these old optional components do not need migration.
+
+- **Old PLM installation:** only if the historical system installer replaced your login-manager binary, use the recovery-only script from the current source checkout:
+
+  ```bash
+  sudo bash scripts/uninstall-greeter-system.sh
+  ```
+
+  It checks for a legacy backup, identifies the installed package owner, asks for explicit confirmation, and reinstalls that distribution package. It never copies an old binary across Plasma versions or deletes shared theme directories. If the package cannot be identified, reinstall the original distribution login-manager package manually. Preserve the greeter account's original configuration backup at `/var/lib/windows-modern/backup/greeter-kdeglobals` (or its `.none` marker) and restore the original settings separately if necessary. Do not overwrite unrelated account settings or remove package-owned files; if a legacy installation overwrote files owned by the native theme package, reinstall that package. Use a TTY if the graphical login is unavailable.
+- **NixOS:** remove the retired `windowsModern.login.enable` and `windowsModern.boot.plymouth.enable` options before updating the input. Restore your normal NixOS Plymouth configuration, then rebuild using your existing system workflow. These retired options are no longer exported.
+- **Firefox:** if you manually applied the former stylesheet, use `about:support` to find your profile. Restore your own backup of `chrome/userChrome.css` or remove only the theme rules you previously added; restart Firefox. Do not delete the entire profile or other custom styles.
+
+These instructions are migration and recovery only, not installation options. Published historical tags and packages remain unchanged.
+
 ## 3. Troubleshooting
 
 - **Package dependency or plugin-loading error:** confirm the package matches the distribution, CPU architecture and Plasma/KWin/Qt ABI. Use matching repositories or rebuild against the installed desktop. Do not disable dependency checks.

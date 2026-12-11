@@ -518,10 +518,18 @@ def aurorae(root, destination, mode):
 def lookfeel(root, destination):
     base = root / "plasma/look-and-feel" / PACKAGE
     target = destination / PACKAGE
-    shutil.copytree(base, target)
-    # Keep the historic package id: existing greeter paths, saved
-    # configurations and upgrades continue to work. Only one unified global
-    # theme ("Windows 11") is materialized and installed.
+    # Old checkouts may still contain ignored, generated PLM files. Do not
+    # deploy them, and do not delete files from the developer's checkout.
+    def ignore_retired(directory, names):
+        directory = Path(directory)
+        if directory == base:
+            return {name for name in names if name == "patches"}
+        if directory == base / "contents":
+            return {name for name in names if name == "lockscreen"}
+        return set()
+
+    shutil.copytree(base, target, ignore=ignore_retired)
+    # Preserve the historic global-theme ID for existing configuration and upgrades.
     meta_path = target / "metadata.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     plugin = meta["KPlugin"]

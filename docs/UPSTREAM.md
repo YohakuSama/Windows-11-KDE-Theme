@@ -15,7 +15,6 @@ is never merged automatically: read the upstream diff, then port by hand.
 | Digital clock (`plasma/applets/org.kde.windowsmodern.digitalclock`) | plasma-workspace `applets/digital-clock` | 6.7 (July 2026) | 6.6 |
 | Show desktop (`modules/showdesktop`) | KDE Show Desktop and `Zren/plasma-applet-win7showdesktop` | June 2026 (6.6/6.7) | any 6 |
 | Lock screen (`modules/lockscreen`) | plasma-workspace `lookandfeel/org.kde.breeze/contents/lockscreen` | 6.8.2 | older than 6.8 still loads (see below) |
-| Login screen, greeter (`third_party/plasma-login-manager` + `platform/plasma/login/patches`) | plasma-login-manager | v6.8.2, commit `e061af40` (git submodule) | 6.6 (Plasma Login Manager first shipped then) |
 | Window rounded corners & compositor materials (`modules/windowmanager/roundedcorners`) | `matinlotfali/KDE-Rounded-Corners` (`GPL-3.0-or-later`) | KWin 6 `OffscreenEffect` architecture | 6.8 |
 
 The Start menu retains Jeysef's credited QML files and KDE-derived Kicker helpers in `modules/startmenu/ui/`. Historical menu ancestry is recorded in [ATTRIBUTION.md](../ATTRIBUTION.md); it is not a list of current runtime dependencies. The Kicker models are private Plasma APIs and may change between versions.
@@ -50,8 +49,6 @@ record the tag or commit in this table whenever a component is synced.
   6.8.2. `ActiveScreenMonitor` (kscreenlocker 6.8+) is loaded through
   `ScreenMonitor.qml`, so on older Plasma the prompt simply stays shown on
   every screen.
-- **Greeter**: `patches/main-cpp.patch` on top of plasma-login-manager;
-  the submodule itself stays clean.
 - **Window rounded corners & compositor materials**: adapted from
   `matinlotfali/KDE-Rounded-Corners` (`GPL-3.0-or-later`, copyright and
   attribution headers preserved in `modules/windowmanager/roundedcorners/`),
@@ -84,6 +81,3 @@ Evidence is evaluated in this order: recorded source paths and import manifests;
    `./verify-all.sh` and the live tests in `tests/` on the desktop.
 4. Update the "Based on" column above.
 
-The greeter has its own tool: `./scripts/update-plm.sh Plasma/6.N` checks
-out the branch, checks the patches still apply and builds; then commit the
-new submodule pointer.

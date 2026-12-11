@@ -36,14 +36,10 @@ Windows 11 Theme for KDE Plasma integra componentes del escritorio, extensiones 
 - **Herramientas:** historial del portapapeles, selector de emojis, cuadro Ejecutar y menú contextual del escritorio.
 - **Ventanas:** Alt+Tab, diseños de ajuste (Snap Layouts), atajos para colocar ventanas, decoraciones, esquinas redondeadas, sombras e indicadores de volumen y brillo (OSD).
 - **Apariencia:** estilos Plasma y Qt/Kvantum coordinados, esquemas claro/oscuro, color de énfasis basado en el fondo, materiales inspirados en Mica y Acrylic, símbolos del sistema, fondos, cursores, fuentes y sonidos. Se conservan las identidades de las aplicaciones y de la configuración de KDE; se adaptan de forma limitada ciertos botones de la barra de título GTK.
-- **Sesión:** pantalla de bloqueo y recursos de inicio de sesión y arranque de sesión del tema global. El gestor de acceso y la animación de arranque tienen procedimientos separados; Plymouth es opcional en NixOS.
+- **Sesión:** pantalla de bloqueo nativa de KDE y animación de bienvenida KSplash después de iniciar sesión correctamente. Se mantienen el gestor de acceso, la animación de arranque y los perfiles del navegador.
 - **Integración:** atajos de estilo Windows, servicios nativos de lanzamiento, red, multimedia, notificaciones y dispositivos de KDE, e interfaz en 11 idiomas.
 
 Se adaptan determinados ajustes de Dolphin y Konsole al tema, sin sustituir las funciones nativas de estas aplicaciones.
-
-### Opcional: integración con Firefox
-
-El estilo de los botones de ventana de Firefox se configura por separado y de forma manual. Abre la carpeta del perfil desde `about:support`, guarda una copia del `chrome/userChrome.css` existente y copia la [hoja de estilos](../../modules/browser/firefox/userChrome.css) a la carpeta `chrome/` del perfil. En `about:config`, establece `toolkit.legacyUserProfileCustomizations.stylesheets` en `true` y reinicia Firefox. Para deshacer el cambio, restaura la hoja anterior o elimina solo las reglas añadidas y reinicia.
 
 ## Atajos de teclado
 
@@ -222,6 +218,10 @@ bash uninstall.sh --restore
 ```
 
 La CLI nativa también admite `restore BACKUP_ID` después de listar `backups`. Cierra sesión y vuelve a entrar tras restaurar. Conserva las copias hasta comprobar el escritorio original. Si la recuperación falla o no hay copia, guarda los archivos existentes e informa del problema.
+
+### Migración desde componentes opcionales antiguos
+
+Si instalaste el antiguo PLM modificado, recupera el paquete original de tu distribución siguiendo la [guía de recuperación](REFERENCE.md#legacy-component-recovery). Antes de cambiar a estas fuentes, elimina `windowsModern.login.enable` y `windowsModern.boot.plymouth.enable` de tu configuración Nix y restablece los ajustes originales de Plymouth. Si añadiste manualmente la antigua hoja de estilos de Firefox, restaura tu copia de `chrome/userChrome.css` o retira solo las reglas añadidas y reinicia Firefox. La activación y la desinstalación normales del tema no modifican estos componentes ni los perfiles del navegador.
 
 ## Capturas de pantalla
 

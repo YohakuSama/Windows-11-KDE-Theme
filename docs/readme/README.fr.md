@@ -36,14 +36,10 @@ Windows 11 Theme for KDE Plasma est un thème de bureau complet qui associe des 
 - **Outils du bureau :** historique du presse-papiers, sélecteur d'émojis, dialogue Exécuter et menu contextuel du bureau.
 - **Gestion des fenêtres :** Alt+Tab, Snap Layouts, raccourcis d'ancrage, décorations, coins arrondis, ombres et affichages du volume et de la luminosité (OSD).
 - **Apparence :** styles Plasma et Qt/Kvantum coordonnés, palettes claires et sombres, couleur d'accentuation issue du fond d'écran, matériaux inspirés de Mica et Acrylic, pictogrammes système, fonds d'écran, curseurs, polices et sons. Les identités des applications et de la configuration du système KDE restent natives ; adaptation limitée de certains boutons de barre de titre GTK.
-- **Session :** écran de verrouillage et ressources de connexion/démarrage de session. Le gestionnaire de connexion et l'animation de démarrage suivent des procédures distinctes ; Plymouth est facultatif sous NixOS.
+- **Session :** écran de verrouillage natif de KDE et animation d'accueil KSplash après authentification. Le gestionnaire de connexion, l'animation de démarrage et les profils du navigateur restent inchangés.
 - **Intégration :** raccourcis de type Windows, lancement d'applications et services KDE de réseau, médias, notifications et périphériques ; interface en 11 langues.
 
 Certains réglages de Dolphin et Konsole sont adaptés au thème ; leurs fonctionnalités restent celles des applications KDE.
-
-### Facultatif : intégration de Firefox
-
-La personnalisation des boutons de fenêtre Firefox est manuelle et distincte. Ouvrez le dossier du profil depuis `about:support`, sauvegardez tout `chrome/userChrome.css` existant et copiez la [feuille de style](../../modules/browser/firefox/userChrome.css) dans le dossier `chrome/` du profil. Dans `about:config`, réglez `toolkit.legacyUserProfileCustomizations.stylesheets` sur `true`, puis redémarrez Firefox. Pour annuler, restaurez la feuille précédente ou retirez uniquement les règles ajoutées, puis redémarrez.
 
 ## Raccourcis clavier
 
@@ -222,6 +218,10 @@ bash uninstall.sh --restore
 ```
 
 La CLI native accepte aussi `restore BACKUP_ID` après `backups`. Déconnectez-vous puis reconnectez-vous après restauration. Conservez les sauvegardes jusqu'à confirmation que le bureau d'origine fonctionne. En cas d'échec ou d'absence de sauvegarde, gardez les fichiers et signalez le problème.
+
+### Migration depuis les anciens composants facultatifs
+
+Si vous avez installé l'ancien greeter PLM modifié, rétablissez le paquet de votre distribution en suivant la [procédure de récupération](REFERENCE.md#legacy-component-recovery). Avant de passer à ces sources, retirez `windowsModern.login.enable` et `windowsModern.boot.plymouth.enable` de votre configuration Nix et rétablissez les réglages Plymouth d'origine. Si vous aviez ajouté manuellement la feuille de style Firefox, restaurez votre sauvegarde de `chrome/userChrome.css` ou retirez uniquement les règles ajoutées, puis redémarrez Firefox. L'activation et la désinstallation normales du thème ne modifient ni ces composants système ni les profils du navigateur.
 
 ## Captures d'écran
 

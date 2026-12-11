@@ -38,8 +38,7 @@
             contextmenu
             roundedcorners
             kvantum
-            translations
-            plymouth;
+            translations;
         }
       );
 

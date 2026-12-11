@@ -36,14 +36,10 @@ Windows 11 Theme for KDE Plasma riunisce componenti del desktop, estensioni nati
 - **Strumenti del desktop:** cronologia degli appunti, selettore di emoji, finestra Esegui e menu contestuale del desktop.
 - **Gestione delle finestre:** Alt+Tab, layout di affiancamento (Snap Layouts), scorciatoie per le finestre, decorazioni, angoli arrotondati, ombre e indicatori di volume e luminosità (OSD).
 - **Aspetto:** stili coordinati Plasma e Qt/Kvantum, schemi chiari e scuri, colore d'accento basato sullo sfondo, materiali ispirati a Mica e Acrylic, simboli di sistema, sfondi, cursori, caratteri e suoni. Vengono mantenute le icone proprie delle applicazioni e delle impostazioni KDE; alcuni pulsanti della barra del titolo GTK ricevono ritocchi circoscritti.
-- **Sessione:** schermata di blocco e risorse di accesso e avvio della sessione del tema globale. Il gestore di accesso e l'animazione di avvio richiedono procedure distinte; Plymouth è facoltativo su NixOS.
+- **Sessione:** schermata di blocco nativa di KDE e animazione di benvenuto KSplash dopo l'autenticazione. Il gestore di accesso, l'animazione di avvio e i profili del browser restano invariati.
 - **Integrazione:** scorciatoie in stile Windows, avvio delle app e servizi KDE di rete, media, notifiche e dispositivi. Interfaccia in 11 lingue.
 
 Alcune impostazioni di Dolphin e Konsole sono adattate al tema, mentre le funzionalità native delle applicazioni restano invariate.
-
-### Facoltativo: integrazione Firefox
-
-Lo stile dei pulsanti di finestra di Firefox è un'opzione manuale separata. Apri la cartella del profilo da `about:support`, salva una copia dell'eventuale `chrome/userChrome.css` e copia il [foglio di stile](../../modules/browser/firefox/userChrome.css) nella cartella `chrome/` del profilo. In `about:config` imposta `toolkit.legacyUserProfileCustomizations.stylesheets` su `true` e riavvia Firefox. Per annullare, ripristina il file precedente o rimuovi solo le regole aggiunte e riavvia.
 
 ## Scorciatoie da tastiera
 
@@ -222,6 +218,10 @@ bash uninstall.sh --restore
 ```
 
 La CLI nativa accetta anche `restore BACKUP_ID` dopo `backups`. Esci dalla sessione e accedi di nuovo dopo il ripristino. Conserva i backup finché il desktop originale non funziona correttamente. Se il ripristino fallisce o non c'è alcuna copia, conserva i file e segnala il problema.
+
+### Migrazione dai vecchi componenti facoltativi
+
+Se avevi installato il vecchio greeter PLM modificato, ripristina il pacchetto originale della distribuzione seguendo la [procedura di recupero](REFERENCE.md#legacy-component-recovery). Prima di passare a questi sorgenti, rimuovi `windowsModern.login.enable` e `windowsModern.boot.plymouth.enable` dalla configurazione Nix e ripristina le impostazioni Plymouth originali. Se avevi aggiunto manualmente il vecchio foglio di stile Firefox, ripristina il backup di `chrome/userChrome.css` o rimuovi solo le regole aggiunte, quindi riavvia Firefox. L'attivazione e la disinstallazione normali del tema non modificano questi componenti né i profili del browser.
 
 ## Schermate
 

@@ -1,15 +1,12 @@
 {
   "schema_version": 4,
   "trees": {
-    "modules/boot/plymouth": "boot/plymouth",
     "modules/boot/splash": "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/splash",
-    "modules/browser/firefox": "app-decorations/firefox",
     "modules/calendar/config": "plasma/applets/org.kde.windowsmodern.digitalclock/contents/config",
     "modules/calendar/ui": "plasma/applets/org.kde.windowsmodern.digitalclock/contents/ui",
     "modules/clipboard/ui": "plasma/applets/org.kde.windowsmodern.systemtray/contents/ui",
     "modules/lockscreen/native": "plasma/lockscreen-native",
     "modules/lockscreen/ui": "plasma/shells/org.kde.windowsmodern.lockscreen/contents/lockscreen",
-    "modules/login/ui": "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen",
     "modules/notifications/ui": "plasma/applets/org.kde.windowsmodern.digitalclock/contents/ui",
     "modules/quicksettings/ui": "plasma/applets/org.kde.windowsmodern.systemtray/contents/ui",
     "modules/run/ui": "plasma/applets/org.kde.windowsmodern.systemtray/contents/ui",
@@ -32,37 +29,30 @@
     "modules/windowmanager/snapkeys": "plasma/kwinscripts/org.kde.windowsmodern.snapkeys",
     "modules/windowmanager/snaplayouts": "plasma/kwinscripts/org.kde.windowsmodern.snaplayouts",
     "platform/plasma/appearance/atlas/Windows-modern-dark": "plasma/desktoptheme/Windows-modern-dark",
-    "platform/plasma/login/patches": "plasma/look-and-feel/org.kde.windowsmodern.dark/patches",
     "platform/qt/kvantum/patches": "app-decorations/kvantum",
     "platform/qt/kvantum/style": "Kvantum/Windows-modern"
   },
   "files": {
     "core/animations/SignInProgress.qml": [
-      "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen/SignInProgress.qml",
       "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/splash/SignInProgress.qml"
     ],
     "core/controls/AccountAvatar.qml": [
-      "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen/WinAvatar.qml",
       "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/splash/WinAvatar.qml",
       "plasma/shells/org.kde.windowsmodern.lockscreen/contents/lockscreen/AccountAvatar.qml"
     ],
     "core/controls/BatteryGlyph.qml": [
       "plasma/applets/org.kde.windowsmodern.systemtray/contents/ui/components/BatteryGlyph.qml",
-      "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen/BatteryGlyph.qml",
       "plasma/shells/org.kde.windowsmodern.lockscreen/contents/lockscreen/BatteryGlyph.qml"
     ],
     "core/controls/BatteryStatusIcon.qml": [
-      "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen/BatteryStatusIcon.qml",
       "plasma/shells/org.kde.windowsmodern.lockscreen/contents/lockscreen/BatteryStatusIcon.qml"
     ],
     "core/controls/DefaultAccountPortrait.qml": [
       "plasma/applets/org.kde.windowsmodern.startmenu/contents/ui/components/DefaultAccountPortrait.qml",
-      "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen/DefaultAccountPortrait.qml",
       "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/splash/DefaultAccountPortrait.qml",
       "plasma/shells/org.kde.windowsmodern.lockscreen/contents/lockscreen/DefaultAccountPortrait.qml"
     ],
     "core/controls/FluentPowerMenuItem.qml": [
-      "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen/FluentPowerMenuItem.qml",
       "plasma/shells/org.kde.windowsmodern.lockscreen/contents/lockscreen/FluentPowerMenuItem.qml"
     ],
     "core/controls/FluentScrollBar.qml": [
@@ -76,7 +66,6 @@
     "core/controls/NativeGlyph.qml": [
       "plasma/applets/org.kde.windowsmodern.startmenu/contents/ui/components/NativeGlyph.qml",
       "plasma/applets/org.kde.windowsmodern.systemtray/contents/ui/components/NativeGlyph.qml",
-      "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen/NativeGlyph.qml",
       "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/splash/NativeGlyph.qml",
       "plasma/shells/org.kde.windowsmodern.lockscreen/contents/lockscreen/NativeGlyph.qml"
     ],
@@ -85,12 +74,10 @@
       "plasma/applets/org.kde.windowsmodern.search/contents/ui/nativeAssetCache.js",
       "plasma/applets/org.kde.windowsmodern.startmenu/contents/ui/components/nativeAssetCache.js",
       "plasma/applets/org.kde.windowsmodern.systemtray/contents/ui/components/nativeAssetCache.js",
-      "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen/nativeAssetCache.js",
       "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/splash/nativeAssetCache.js",
       "plasma/shells/org.kde.windowsmodern.lockscreen/contents/lockscreen/nativeAssetCache.js"
     ],
     "core/controls/NetworkStatusIcon.qml": [
-      "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen/NetworkStatusIcon.qml",
       "plasma/shells/org.kde.windowsmodern.lockscreen/contents/lockscreen/NetworkStatusIcon.qml"
     ],
     "core/controls/SearchGlyph.qml": [
@@ -98,7 +85,6 @@
       "plasma/applets/org.kde.windowsmodern.startmenu/contents/ui/components/SearchGlyph.qml"
     ],
     "core/controls/StatusIconButton.qml": [
-      "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen/StatusIconButton.qml",
       "plasma/shells/org.kde.windowsmodern.lockscreen/contents/lockscreen/StatusIconButton.qml"
     ],
     "core/controls/TaskbarButton.qml": [
@@ -110,7 +96,6 @@
       "plasma/applets/org.kde.windowsmodern.taskview/contents/ui/Glyph.qml"
     ],
     "core/controls/VirtualKeyboardButton.qml": [
-      "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen/VirtualKeyboardButton.qml",
       "plasma/shells/org.kde.windowsmodern.lockscreen/contents/lockscreen/VirtualKeyboardButton.qml"
     ],
     "core/controls/Win11Palette.qml": [
@@ -168,7 +153,6 @@
       "plasma/applets/org.kde.windowsmodern.digitalclock/contents/ui/code/controlMetrics.js",
       "plasma/applets/org.kde.windowsmodern.startmenu/contents/ui/code/controlMetrics.js",
       "plasma/applets/org.kde.windowsmodern.systemtray/contents/ui/js/controlMetrics.js",
-      "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen/controlMetrics.js",
       "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/splash/controlMetrics.js",
       "plasma/shells/org.kde.windowsmodern.lockscreen/contents/lockscreen/controlMetrics.js",
       "plasma/applets/org.kde.windowsmodern.icontasks/contents/ui/controlMetrics.js",
@@ -176,7 +160,6 @@
       "plasma/applets/org.kde.windowsmodern.search/contents/ui/controlMetrics.js"
     ],
     "core/design/lockMetrics.js": [
-      "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen/lockMetrics.js",
       "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/splash/lockMetrics.js",
       "plasma/shells/org.kde.windowsmodern.lockscreen/contents/lockscreen/lockMetrics.js"
     ],
@@ -196,16 +179,13 @@
     ],
     "core/logic/batteryState.js": [
       "plasma/applets/org.kde.windowsmodern.systemtray/contents/ui/components/batteryState.js",
-      "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen/batteryState.js",
       "plasma/shells/org.kde.windowsmodern.lockscreen/contents/lockscreen/batteryState.js"
     ],
     "core/logic/dateformat.js": [
       "plasma/applets/org.kde.windowsmodern.digitalclock/contents/ui/code/dateformat.js",
-      "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen/dateformat.js",
       "plasma/shells/org.kde.windowsmodern.lockscreen/contents/lockscreen/dateformat.js"
     ],
     "core/logic/lockText.js": [
-      "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen/lockText.js",
       "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/splash/lockText.js",
       "plasma/shells/org.kde.windowsmodern.lockscreen/contents/lockscreen/lockText.js"
     ],
@@ -253,9 +233,6 @@
     ],
     "core/transactions/theme-files.py": [
       "scripts/theme/theme-files.py"
-    ],
-    "modules/boot/design/boot-frames.py": [
-      "scripts/theme/boot-frames.py"
     ],
     "modules/calendar/metadata.json": [
       "plasma/applets/org.kde.windowsmodern.digitalclock/metadata.json"
@@ -313,12 +290,6 @@
     ],
     "packaging/install-components.sh": [
       "scripts/install-components.sh"
-    ],
-    "packaging/install-greeter-live.sh": [
-      "scripts/install-greeter-live.sh"
-    ],
-    "packaging/install-greeter.sh": [
-      "scripts/install-greeter.sh"
     ],
     "packaging/install-lib.sh": [
       "scripts/install-lib.sh"
@@ -399,12 +370,6 @@
     ],
     "platform/plasma/globaltheme/metadata.json": [
       "plasma/look-and-feel/org.kde.windowsmodern.dark/metadata.json"
-    ],
-    "platform/plasma/login/greeter-colors.py": [
-      "scripts/greeter-colors.py"
-    ],
-    "platform/plasma/login/greeter-native-assets.py": [
-      "scripts/greeter-native-assets.py"
     ],
     "platform/plasma/popup/panelpopupcontroller.cpp": [
       "plasma/applets/org.kde.windowsmodern.icontasks/panelpopupcontroller.cpp",
@@ -610,10 +575,8 @@
   },
   "generated_roots": [
     "Kvantum/Windows-modern",
-    "app-decorations/firefox",
     "app-decorations/kvantum",
     "aurorae/windows-modern-dark-aurorae",
-    "boot/plymouth",
     "color-schemes/WindowsModern.colors.in",
     "config/applications/windowsmodern-screenshot.desktop",
     "plasma/applets/org.kde.windowsmodern.digitalclock/contents/config",
@@ -731,11 +694,9 @@
     "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/defaults",
     "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/layouts/defaults",
     "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/layouts/org.kde.plasma.desktop-layout.js",
-    "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/lockscreen",
     "plasma/look-and-feel/org.kde.windowsmodern.dark/contents/splash",
     "plasma/look-and-feel/org.kde.windowsmodern.dark/metadata.desktop",
     "plasma/look-and-feel/org.kde.windowsmodern.dark/metadata.json",
-    "plasma/look-and-feel/org.kde.windowsmodern.dark/patches",
     "plasma/shells/org.kde.windowsmodern.lockscreen/contents/lockscreen",
     "plasma/shells/org.kde.windowsmodern.lockscreen/metadata.json",
     "plasma/windowswitcher/org.kde.windowsmodern.alttab",
@@ -753,11 +714,7 @@
     "scripts/config-backup.sh",
     "scripts/desktop-contextmenu.py",
     "scripts/distro-map.py",
-    "scripts/greeter-colors.py",
-    "scripts/greeter-native-assets.py",
     "scripts/install-components.sh",
-    "scripts/install-greeter-live.sh",
-    "scripts/install-greeter.sh",
     "scripts/install-lib.sh",
     "scripts/install-transparency.sh",
     "scripts/keyboard-labels.py",
@@ -771,7 +728,6 @@
     "scripts/theme/accent-renderers.py",
     "scripts/theme/appearance-host.py",
     "scripts/theme/appearance-packages.py",
-    "scripts/theme/boot-frames.py",
     "scripts/theme/palette.json",
     "scripts/theme/switch-mode.sh",
     "scripts/theme/sync-accent.py",
