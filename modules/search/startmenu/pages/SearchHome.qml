@@ -20,6 +20,7 @@ Item {
     property bool showQuickSearches: true
     signal searchRequested(string query)
     signal applicationActivated()
+    signal contextRequested(var entry, var sourceModel, int row, real x, real y)
     readonly property color ink: Kirigami.Theme.textColor
     readonly property bool twoColumns: width >= 480 && suggestions.count > 0
         && (showQuickSearches || topApps.count > 0)
@@ -48,11 +49,33 @@ Item {
     component EntryButton: QQC2.Button {
         id: entry
         property var iconEntry: null
+        property var actionModel: null
+        property int actionRow: -1
         property bool tile: false
         padding: 0
         hoverEnabled: true
         focusPolicy: Qt.StrongFocus
         Accessible.name: text
+
+        function requestContext(localX, localY) {
+            if (!enabled || !iconEntry || !actionModel || actionRow < 0)
+                return;
+            const pos = entry.mapToItem(home, localX, localY);
+            home.contextRequested(iconEntry, actionModel, actionRow, pos.x, pos.y);
+        }
+
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            onTapped: (eventPoint, button) => entry.requestContext(eventPoint.position.x, eventPoint.position.y)
+        }
+        Keys.onPressed: event => {
+            if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
+                event.accepted = true;
+                if (!event.isAutoRepeat)
+                    entry.requestContext(entry.width / 2, entry.height / 2);
+            }
+        }
+
         background: Rectangle {
             radius: ControlMetrics.controlCornerRadius
             color: Qt.rgba(home.ink.r, home.ink.g, home.ink.b,
@@ -167,6 +190,8 @@ Item {
                         enabled: visible && !model.disabled
                         text: model.display || ""
                         iconEntry: model
+                        actionModel: home.suggestedModel
+                        actionRow: index
                         onClicked: home.launch(home.suggestedModel, index)
                     }
                 }
@@ -285,6 +310,8 @@ Item {
                             tile: true
                             text: tileDelegate.model.display || ""
                             iconEntry: tileDelegate.model
+                            actionModel: home.topAppsModel
+                            actionRow: tileDelegate.index
                             onClicked: home.launch(home.topAppsModel, tileDelegate.index)
                         }
                     }

@@ -783,7 +783,7 @@ QIcon Backend::resolveJumpListMenuIcon(const QString &iconName,
     return tryBareOrContextualRole(fallbackRole);
 }
 
-QVariantList Backend::jumpListActions(const QUrl &launcherUrl, QObject *parent)
+QVariantList Backend::jumpListActions(const QUrl &launcherUrl, QObject *parent, bool hideQuitActions)
 {
     QVariantList actions;
 
@@ -813,6 +813,16 @@ QVariantList Backend::jumpListActions(const QUrl &launcherUrl, QObject *parent)
 
     for (const KServiceAction &serviceAction : jumpListActions) {
         if (serviceAction.noDisplay()) {
+            continue;
+        }
+
+        // The ordinary taskbar menu already offers the shell's Close
+        // window action. Keep explicit application-wide Quit/Exit verbs
+        // in Shift+right-click and when there is no closable window.
+        // Match the desktop action ID, never a translated display label.
+        if (hideQuitActions && !serviceAction.isSeparator()
+            && (serviceAction.name().compare(QLatin1String("quit"), Qt::CaseInsensitive) == 0
+                || serviceAction.name().compare(QLatin1String("exit"), Qt::CaseInsensitive) == 0)) {
             continue;
         }
 

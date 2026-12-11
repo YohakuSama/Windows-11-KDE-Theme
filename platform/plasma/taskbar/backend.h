@@ -76,7 +76,7 @@ public:
 
     Q_INVOKABLE void requestAppearanceSync();
 
-    Q_INVOKABLE QVariantList jumpListActions(const QUrl &launcherUrl, QObject *parent);
+    Q_INVOKABLE QVariantList jumpListActions(const QUrl &launcherUrl, QObject *parent, bool hideQuitActions = false);
     Q_INVOKABLE QVariantList placesActions(const QUrl &launcherUrl, bool showAllPlaces, QObject *parent);
     Q_INVOKABLE QVariantList recentDocumentActions(const QUrl &launcherUrl, QObject *parent);
     Q_INVOKABLE void setActionGroup(QAction *action) const;

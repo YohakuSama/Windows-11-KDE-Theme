@@ -1511,11 +1511,20 @@ Item {
                     active: root.searching && startSearch.searchText.length === 0
                     visible: active
                     sourceComponent: SearchHome {
+                        id: loadedSearchHome
                         suggestedModel: Plasmoid.configuration.showSearchSuggestions
                             && (Plasmoid.configuration.showRecentApps || Plasmoid.configuration.showRecentDocs) ? recentUsage : null
                         topAppsModel: Plasmoid.configuration.showSearchTopApps
                             && Plasmoid.configuration.showRecentApps ? categoryPopularity : null
                         showQuickSearches: Plasmoid.configuration.showSearchQuickSearches
+                        onContextRequested: function(entry, sourceModel, row, x, y) {
+                            const actions = Tools.buildAppActions(i18n, main.launcherFavorites,
+                                entry.favoriteId || "", entry.url || "", entry.actionList || null);
+                            if (!actions.length)
+                                return;
+                            const pos = loadedSearchHome.mapToItem(sharedContextMenu, x, y);
+                            rootItem.openContextMenu(actions, pos.x, pos.y, {model: sourceModel, index: row});
+                        }
                         onSearchRequested: query => {
                             root.pendingSingleRunner = "krunner_systemsettings";
                             if (root.searchPage)

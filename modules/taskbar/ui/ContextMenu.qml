@@ -91,20 +91,22 @@ PlasmaExtras.Menu {
         openRelative();
     }
 
-    function newMenuItem(parent: QtObject): PlasmaExtras.MenuItem {
-        return Qt.createQmlObject(`
-            import org.kde.plasma.extras as PlasmaExtras
+    // Reuse the compiled component for dynamic Jump List rows and submenus.
+    // Keep their existing QObject parents and menu-owned lifetimes.
+    readonly property Component dynamicMenuItem: Component {
+        PlasmaExtras.MenuItem {}
+    }
+    readonly property TextMetrics actionTextMetrics: TextMetrics {
+        elide: Qt.ElideRight
+        elideWidth: TaskManagerApplet.LayoutMetrics.maximumContextMenuTextWidth()
+    }
 
-            PlasmaExtras.MenuItem {}
-        `, parent) as PlasmaExtras.MenuItem;
+    function newMenuItem(parent: QtObject): PlasmaExtras.MenuItem {
+        return dynamicMenuItem.createObject(parent) as PlasmaExtras.MenuItem;
     }
 
     function newSeparator(parent: QtObject): PlasmaExtras.MenuItem {
-        return Qt.createQmlObject(`
-            import org.kde.plasma.extras as PlasmaExtras
-
-            PlasmaExtras.MenuItem { separator: true }
-            `, parent) as PlasmaExtras.MenuItem;
+        return dynamicMenuItem.createObject(parent, {separator: true}) as PlasmaExtras.MenuItem;
     }
 
     function loadDynamicLaunchActions(launcherUrl: url): void {
@@ -129,7 +131,8 @@ PlasmaExtras.Menu {
         sections.push({
             title: i18nc("@title:group for section of menu items", "Actions"),
             group: "actions",
-            actions: backend.jumpListActions(launcherUrl, menu)
+            actions: backend.jumpListActions(launcherUrl, menu,
+                !menu.showAdvanced && closeWindowItem.visible && closeWindowItem.enabled)
         });
 
         sections = sections.filter(section => section.actions.length > 0);
@@ -143,9 +146,7 @@ PlasmaExtras.Menu {
 
         // QMenu does not limit its width automatically. Even if we set a maximumWidth
         // it would just cut off text rather than eliding. So we do this manually.
-        const textMetrics = Qt.createQmlObject("import QtQuick; TextMetrics {}", menu);
-        textMetrics.elide = Qt.ElideRight;
-        textMetrics.elideWidth = TaskManagerApplet.LayoutMetrics.maximumContextMenuTextWidth();
+        const textMetrics = actionTextMetrics;
 
         sections.forEach(section => {
             if (section["actions"].length > 0 || section["group"] === "actions") {
