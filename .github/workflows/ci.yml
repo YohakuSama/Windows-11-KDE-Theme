@@ -212,36 +212,55 @@ jobs:
       - name: Bootstrap apt & git
         run: |
           export DEBIAN_FRONTEND=noninteractive
-          apt-get update
-          apt-get install -y --no-install-recommends ca-certificates curl git python3 dpkg-dev debhelper devscripts equivs passwd login dbus
+          apt-get -o Acquire::Retries=5 update
+          apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
+            ca-certificates curl gpg git python3 dpkg-dev debhelper devscripts equivs passwd login dbus
           if [ "${{ matrix.target }}" = "neon" ]; then
             install -d -m 0755 /etc/apt/keyrings
-            curl -fsSL http://archive.neon.kde.org/public.key -o /etc/apt/keyrings/neon-bootstrap.asc
-            echo "ee86878b3be00f5c99da50974ee7c5141a163d0e00fccb889398f1a33e112584  /etc/apt/keyrings/neon-bootstrap.asc" | sha256sum -c -
-            chmod 0644 /etc/apt/keyrings/neon-bootstrap.asc
-            echo "deb [signed-by=/etc/apt/keyrings/neon-bootstrap.asc] http://archive.neon.kde.org/user noble main" > /etc/apt/sources.list.d/neon.list
-            apt-get update
-            apt-get install -y --no-install-recommends --allow-downgrades -o Dpkg::Options::="--force-confnew" neon-keyring neon-settings-2
-            echo "deb [signed-by=/etc/apt/keyrings/neon-archive-keyring.asc] http://archive.neon.kde.org/user noble main" > /etc/apt/sources.list.d/neon.list
-            rm -f /etc/apt/keyrings/neon-bootstrap.asc
-            apt-get update
-            apt-get dist-upgrade -y --allow-downgrades -o Dpkg::Options::="--force-confnew"
+            gnupg_tmp="$(mktemp -d)"
+            key_tmp="$(mktemp)"
+            if ! curl -fsSL --max-time 15 "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x444dabcf3667d0283f894edde6d4736255751e5d" -o "$key_tmp"; then
+              curl -fsSL --max-time 15 "http://archive.neon.kde.org/public.key" -o "$key_tmp"
+            fi
+            fpr="$(gpg --homedir "$gnupg_tmp" --batch --with-colons --import-options show-only --import < "$key_tmp" | awk -F: '$1 == "fpr" { print $10; exit }')"
+            test "$fpr" = "444DABCF3667D0283F894EDDE6D4736255751E5D"
+            gpg --homedir "$gnupg_tmp" --batch --dearmor < "$key_tmp" > /etc/apt/keyrings/neon-archive-keyring.gpg
+            chmod 0644 /etc/apt/keyrings/neon-archive-keyring.gpg
+            rm -rf "$gnupg_tmp" "$key_tmp"
+            neon_mirror=""
+            for candidate in \
+              "http://archive.neon.kde.org/user" \
+              "https://mirrors.nju.edu.cn/kde-neon/user" \
+              "https://mirror.iscas.ac.cn/kde-neon/user" \
+              "https://mirrors.tuna.tsinghua.edu.cn/kde-neon/user"; do
+              if curl -fsSL --max-time 8 "$candidate/dists/noble/InRelease" >/dev/null 2>&1 \
+                && curl -fsSL --max-time 8 "$candidate/dists/noble/main/neon/pins" >/dev/null 2>&1; then
+                neon_mirror="$candidate"
+                break
+              fi
+            done
+            test -n "$neon_mirror"
+            echo "==> Selected healthy KDE neon mirror: $neon_mirror"
+            echo "deb [signed-by=/etc/apt/keyrings/neon-archive-keyring.gpg] $neon_mirror noble main" > /etc/apt/sources.list.d/neon.list
+            printf 'Package: *\nPin: release l=KDE neon - User Edition\nPin-Priority: 1100\n' > /etc/apt/preferences.d/99-neon
+            apt-get -o Acquire::Retries=5 update
+            apt-get -o Acquire::Retries=5 dist-upgrade -y --allow-downgrades -o Dpkg::Options::="--force-confnew"
           fi
       - uses: actions/checkout@v4
       - name: Resolve Build-Depends & runtime dependencies via apt
         run: |
           export DEBIAN_FRONTEND=noninteractive
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          apt-get update
+          apt-get -o Acquire::Retries=5 update
           mk-build-deps --install --remove \
-            --tool "apt-get -o Debug::pkgProblemResolver=yes --no-install-recommends -y" \
+            --tool "apt-get -o Acquire::Retries=5 -o Debug::pkgProblemResolver=yes --no-install-recommends -y" \
             debian/control
           if [ "${{ matrix.target }}" = "neon" ]; then
-            apt-get install -y --no-install-recommends \
+            apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
               plasma-desktop plasma-workspace kwin-wayland kf6-kconfig \
               kf6-kirigami qt6-5compat python3-pil python3-fonttools python3-gi hicolor-icon-theme
           else
-            apt-get install -y --no-install-recommends \
+            apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
               plasma-desktop plasma-workspace kwin-wayland libkf6config-bin qt6-style-kvantum \
               qml6-module-org-kde-kirigami qml6-module-qt5compat-graphicaleffects \
               python3-pil python3-fonttools python3-gi hicolor-icon-theme
