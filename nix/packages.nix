@@ -330,6 +330,13 @@ let
         cli theme icontasks systemtray contextmenu kvantum translations
       ] ++ lib.optional includeRoundedCorners roundedcorners;
       postBuild = ''
+        # KPackage requires files to resolve inside the canonical package root.
+        # Keep the theme's package trees intact instead of lndir's per-file links.
+        for tree in plasma kwin; do
+          rm -r "$out/share/$tree"
+          ln -s "${theme}/share/$tree" "$out/share/$tree"
+        done
+
         wm="$out/share/windows-modern"
         # Limit the session search path to our plugins and the matching Kvantum
         # style; never export Qt's platform plugins or its dependency closure.

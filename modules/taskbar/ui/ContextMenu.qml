@@ -22,10 +22,10 @@ PlasmaExtras.Menu {
     id: menu
 
     required property Item tasksRoot
-    required property TaskManagerApplet.Backend backend
     required property Mpris.Mpris2Model mpris2Source
     required property /*QModelIndex*/var modelIndex
 
+    readonly property var backend: tasksRoot.backend
     readonly property var tasksModel: tasksRoot.tasksModel
     readonly property var virtualDesktopInfo: tasksRoot.virtualDesktopInfo
     readonly property var activityInfo: tasksRoot.activityInfo

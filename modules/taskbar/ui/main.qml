@@ -755,7 +755,6 @@ PlasmoidItem {
             tasksRoot: tasks,
             modelIndex,
             mpris2Source,
-            backend,
         });
         return contextMenuComponent.createObject(rootTask, initialArgs);
     }
