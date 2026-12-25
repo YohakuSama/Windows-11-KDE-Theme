@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 pkgname=windows-11-kde-theme
-pkgver=2.0.0
+pkgver=2.0.1
 pkgrel=1
 pkgdesc='Complete Windows 11 26H2 global theme, Plasma 6 applets, KWin compositor effects, and native assets'
 arch=('x86_64' 'aarch64')
@@ -78,7 +78,7 @@ optdepends=(
 provides=('windows-11-kde-theme')
 conflicts=('windows-modern-kde-theme')
 source=("${pkgname}-${pkgver}.tar::${url}/releases/download/v${pkgver}/${pkgname}-${pkgver}.tar")
-sha256sums=('207a1f6375ef58b13f4349d7339aebbf2563f954b1d6a1558f5fbef20e7443ad')
+sha256sums=('4ff19a50a0646a618289284767b29000432426d4af3795edb4f784a45be2d1da')
 
 build() {
   cd "${srcdir}/${pkgname}-${pkgver}"

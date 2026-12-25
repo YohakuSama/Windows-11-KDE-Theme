@@ -2,7 +2,7 @@
 %global __requires_exclude ^qt6qmlimport\\(org\\.kde\\.plasma\\.(login|networkmanagement|private\\.(battery|volume)).*\\)$
 
 Name:           windows-11-kde-theme
-Version:        2.0.0
+Version:        2.0.1
 Release:        1%{?dist}%{?suse_version:%{!?dist:.suse}}
 Summary:        Complete Windows 11 26H2 global theme and shell suite for KDE Plasma 6
 License:        GPL-3.0-or-later AND GPL-2.0-or-later AND MIT AND OFL-1.1 AND LicenseRef-Microsoft-Windows-EULA
@@ -210,6 +210,11 @@ fi
 %{_datadir}/doc/%{name}
 
 %changelog
+* Fri Dec 25 2026 Yohaku <https://github.com/YohakuSama> - 2.0.1-1
+- Eliminate Qt QML private ABI lock-in (Qt_6.*_PRIVATE_API) across minor Qt updates (#7).
+- Preserve Nix KPackage directory trees and bind Icon Tasks menus to tasksRoot.backend (#6).
+- Retire legacy optional PLM, Plymouth and browser integrations while retaining explicit PLM recovery.
+
 * Fri Dec 11 2026 Yohaku <https://github.com/YohakuSama> - 2.0.0-1
 - Complete the multi-distribution release pipeline and align component versions.
 - Fix native source generation, version discovery, dependencies and release asset checksums.

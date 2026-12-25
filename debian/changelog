@@ -1,3 +1,14 @@
+windows-11-kde-theme (2.0.1-1) unstable; urgency=medium
+
+  * Eliminate Qt QML private ABI lock-in (Qt_6.*_PRIVATE_API) in systemtray
+    and icontasks across minor Qt updates (#7).
+  * Preserve Nix KPackage directory structures and bind Icon Tasks context
+    menus directly to tasksRoot.backend (#6).
+  * Retire legacy optional PLM, Plymouth and browser integrations while
+    retaining explicit PLM recovery.
+
+ -- Yohaku <yohaku@users.noreply.github.com>  Fri, 25 Dec 2026 16:10:00 +0800
+
 windows-11-kde-theme (2.0.0-1) unstable; urgency=medium
 
   * Align component and package versions with the 2.0.0 release.

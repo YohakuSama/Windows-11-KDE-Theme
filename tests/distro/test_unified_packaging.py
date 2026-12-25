@@ -282,6 +282,7 @@ class StagingAndLifecycleTests(unittest.TestCase):
             "org.kde.windowsmodern.systemtray.so",
             "org.kde.windowsmodern.contextmenu.so",
             "kwin_effect_windowsmodern_corners.so",
+            "libwindowsmodernlockescape.so",
         ):
             (cls.fake_plugins / so).write_bytes(b"\x7fELF-mock-plugin-payload")
 

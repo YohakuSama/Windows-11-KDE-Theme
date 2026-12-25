@@ -30,7 +30,7 @@ Run `windows-11-kde-theme transparency off` to use solid theme-managed backgroun
 
 ## 1. Native Package Installation, Upgrade & Removal
 
-The versioned examples below use 2.0.0. Download the matching package and `SHA256SUMS` from the [release page](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest) and run `sha256sum --ignore-missing -c SHA256SUMS` in that download directory. Confirm that the selected file is marked OK. Use its exact filename and do not mix distribution variants. Prebuilt packages are usable only once published. For local builds start in a complete checkout of the matching release tag. Native packages must be activated as a normal desktop user after installation. Log out/in after activating or updating the native plugins.
+The versioned examples below use 2.0.1. Download the matching package and `SHA256SUMS` from the [release page](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/latest) and run `sha256sum --ignore-missing -c SHA256SUMS` in that download directory. Confirm that the selected file is marked OK. Use its exact filename and do not mix distribution variants. Prebuilt packages are usable only once published. For local builds start in a complete checkout of the matching release tag. Native packages must be activated as a normal desktop user after installation. Log out/in after activating or updating the native plugins.
 
 ### NixOS
 
@@ -42,7 +42,7 @@ Use the current NixOS nixpkgs revision so that the native Plasma, KWin and Qt pl
 revision="$(nixos-version --json | sed -n 's/.*"nixpkgsRevision"[[:space:]]*:[[:space:]]*"\([0-9a-f]\{40\}\)".*/\1/p')"
 test -n "$revision" &&
   nix profile install --override-input nixpkgs "github:NixOS/nixpkgs/$revision" \
-    'github:YohakuSama/Windows-11-KDE-Theme/v2.0.0#windows-11-kde-theme' &&
+    'github:YohakuSama/Windows-11-KDE-Theme/v2.0.1#windows-11-kde-theme' &&
   windows-11-kde-theme apply
 ```
 
@@ -50,7 +50,7 @@ Log out and back in after activation to load the matching KWin and Qt plugins. A
 
 #### Option B — Declarative Nix Flake (`flake.nix`)
 
-Add `github:YohakuSama/Windows-11-KDE-Theme/v2.0.0` to your `flake.nix` inputs, make its nixpkgs follow your system's nixpkgs, and import `nixosModules.windows-modern` (or `homeModules.windows-modern`):
+Add `github:YohakuSama/Windows-11-KDE-Theme/v2.0.1` to your `flake.nix` inputs, make its nixpkgs follow your system's nixpkgs, and import `nixosModules.windows-modern` (or `homeModules.windows-modern`):
 
 ```nix
 {
@@ -77,7 +77,7 @@ NixOS and Home Manager must not use the generic installer; `install.sh` explicit
 Install the matching release package directly if available:
 
 ```bash
-sudo pacman -U ./windows-11-kde-theme-2.0.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./windows-11-kde-theme-2.0.1-1-x86_64.pkg.tar.zst
 ```
 
 Or build from the tagged checkout as a regular user (use the recipe in this repository; an externally published AUR entry is not required):
@@ -85,7 +85,7 @@ Or build from the tagged checkout as a regular user (use the recipe in this repo
 ```bash
 # Build and install native package via standard makepkg workflow
 python3 packaging/build-source-tarball.py --check
-python3 packaging/build-source-tarball.py --output distro/arch/windows-11-kde-theme-2.0.0.tar
+python3 packaging/build-source-tarball.py --output distro/arch/windows-11-kde-theme-2.0.1.tar
 (cd distro/arch && makepkg -si)
 
 # Upgrade: rebuild new version with makepkg -si (or AUR helper), then refresh user overlays
@@ -100,19 +100,19 @@ sudo pacman -R windows-11-kde-theme
 
 ```bash
 # Fedora 44: run only if you are on Fedora 44
-# sudo dnf install ./windows-11-kde-theme-2.0.0-1.fc44.x86_64.rpm
+# sudo dnf install ./windows-11-kde-theme-2.0.1-1.fc44.x86_64.rpm
 # Fedora 45: run only if you are on Fedora 45
-sudo dnf install ./windows-11-kde-theme-2.0.0-1.fc45.x86_64.rpm
+sudo dnf install ./windows-11-kde-theme-2.0.1-1.fc45.x86_64.rpm
 
 # Build locally from repository checkout
 sudo dnf install rpm-build dnf5-plugins python3
 sudo dnf builddep distro/rpm/windows-11-kde-theme.spec
 mkdir -p ~/rpmbuild/SOURCES
-python3 packaging/build-source-tarball.py --output ~/rpmbuild/SOURCES/windows-11-kde-theme-2.0.0.tar
+python3 packaging/build-source-tarball.py --output ~/rpmbuild/SOURCES/windows-11-kde-theme-2.0.1.tar
 rpmbuild -bb distro/rpm/windows-11-kde-theme.spec
 
 # Upgrade package
-sudo dnf upgrade ./windows-11-kde-theme-2.0.0-1.fc45.x86_64.rpm
+sudo dnf upgrade ./windows-11-kde-theme-2.0.1-1.fc45.x86_64.rpm
 windows-11-kde-theme upgrade
 
 # Restore user desktop & remove package
@@ -124,10 +124,10 @@ sudo dnf remove windows-11-kde-theme
 
 ```bash
 # Install release or locally built RPM
-sudo zypper install ./windows-11-kde-theme-2.0.0-1.suse.x86_64.rpm
+sudo zypper install ./windows-11-kde-theme-2.0.1-1.suse.x86_64.rpm
 
 # Upgrade package
-sudo zypper install ./windows-11-kde-theme-2.0.0-1.suse.x86_64.rpm
+sudo zypper install ./windows-11-kde-theme-2.0.1-1.suse.x86_64.rpm
 windows-11-kde-theme upgrade
 
 # Restore user desktop & remove package
@@ -140,17 +140,17 @@ sudo zypper remove windows-11-kde-theme
 ```bash
 # Install only the release DEB matching your distribution (Debian example).
 # Choose only one of these three commands for the installed distribution.
-sudo apt install ./windows-11-kde-theme_2.0.0-1+debian_amd64.deb
-# sudo apt install ./windows-11-kde-theme_2.0.0-1+ubuntu_amd64.deb
-# sudo apt install ./windows-11-kde-theme_2.0.0-1+neon_amd64.deb
+sudo apt install ./windows-11-kde-theme_2.0.1-1+debian_amd64.deb
+# sudo apt install ./windows-11-kde-theme_2.0.1-1+ubuntu_amd64.deb
+# sudo apt install ./windows-11-kde-theme_2.0.1-1+neon_amd64.deb
 
 # Or build native DEB locally from repository checkout
 sudo apt build-dep .
 dpkg-buildpackage -us -uc -b
-sudo apt install ../windows-11-kde-theme_2.0.0-1_amd64.deb
+sudo apt install ../windows-11-kde-theme_2.0.1-1_amd64.deb
 
 # Upgrade package
-sudo apt install ./windows-11-kde-theme_2.0.0-1+debian_amd64.deb
+sudo apt install ./windows-11-kde-theme_2.0.1-1+debian_amd64.deb
 windows-11-kde-theme upgrade
 
 # Restore user desktop & purge package

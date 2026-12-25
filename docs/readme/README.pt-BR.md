@@ -80,17 +80,17 @@ Na [versão mais recente](https://github.com/YohakuSama/Windows-11-KDE-Theme/rel
 sha256sum --ignore-missing -c SHA256SUMS
 ```
 
-Confirme que o pacote baixado aparece como OK. Se a soma não corresponder, baixe novamente. Os nomes abaixo são exemplos da versão 2.0.0; use o nome real do arquivo publicado caso seja diferente. Execute apenas o comando da sua distribuição.
+Confirme que o pacote baixado aparece como OK. Se a soma não corresponder, baixe novamente. Os nomes abaixo são exemplos da versão 2.0.1; use o nome real do arquivo publicado caso seja diferente. Execute apenas o comando da sua distribuição.
 
 | Distribuição | Comando |
 | --- | --- |
-| Fedora 44 | `sudo dnf install ./windows-11-kde-theme-2.0.0-1.fc44.x86_64.rpm` |
-| Fedora 45 | `sudo dnf install ./windows-11-kde-theme-2.0.0-1.fc45.x86_64.rpm` |
-| Arch Linux | `sudo pacman -U ./windows-11-kde-theme-2.0.0-1-x86_64.pkg.tar.zst` |
-| openSUSE Tumbleweed | `sudo zypper install ./windows-11-kde-theme-2.0.0-1.suse.x86_64.rpm` |
-| Debian (forky / sid) | `sudo apt install ./windows-11-kde-theme_2.0.0-1+debian_amd64.deb` |
-| Ubuntu (rolling) | `sudo apt install ./windows-11-kde-theme_2.0.0-1+ubuntu_amd64.deb` |
-| KDE neon (User Edition) | `sudo apt install ./windows-11-kde-theme_2.0.0-1+neon_amd64.deb` |
+| Fedora 44 | `sudo dnf install ./windows-11-kde-theme-2.0.1-1.fc44.x86_64.rpm` |
+| Fedora 45 | `sudo dnf install ./windows-11-kde-theme-2.0.1-1.fc45.x86_64.rpm` |
+| Arch Linux | `sudo pacman -U ./windows-11-kde-theme-2.0.1-1-x86_64.pkg.tar.zst` |
+| openSUSE Tumbleweed | `sudo zypper install ./windows-11-kde-theme-2.0.1-1.suse.x86_64.rpm` |
+| Debian (forky / sid) | `sudo apt install ./windows-11-kde-theme_2.0.1-1+debian_amd64.deb` |
+| Ubuntu (rolling) | `sudo apt install ./windows-11-kde-theme_2.0.1-1+ubuntu_amd64.deb` |
+| KDE neon (User Edition) | `sudo apt install ./windows-11-kde-theme_2.0.1-1+neon_amd64.deb` |
 
 Para uma instalação comum, escolha o pacote principal `windows-11-kde-theme`. Arquivos `-debug` e `-dbgsym` contêm símbolos de depuração e não substituem o pacote principal.
 
@@ -104,10 +104,10 @@ No NixOS, use Nix Profile ou um módulo declarativo. O script genérico não per
 revision="$(nixos-version --json | sed -n 's/.*"nixpkgsRevision"[[:space:]]*:[[:space:]]*"\([0-9a-f]\{40\}\)".*/\1/p')"
 test -n "$revision" && nix profile install \
   --override-input nixpkgs "github:NixOS/nixpkgs/$revision" \
-  "github:YohakuSama/Windows-11-KDE-Theme/v2.0.0#windows-11-kde-theme"
+  "github:YohakuSama/Windows-11-KDE-Theme/v2.0.1#windows-11-kde-theme"
 ```
 
-Para uma instalação declarativa, adicione `github:YohakuSama/Windows-11-KDE-Theme/v2.0.0` às entradas do seu flake, faça a entrada nixpkgs acompanhar a do sistema e importe `nixosModules.windows-modern` (ou `homeModules.windows-modern` no Home Manager). No módulo apropriado:
+Para uma instalação declarativa, adicione `github:YohakuSama/Windows-11-KDE-Theme/v2.0.1` às entradas do seu flake, faça a entrada nixpkgs acompanhar a do sistema e importe `nixosModules.windows-modern` (ou `homeModules.windows-modern` no Home Manager). No módulo apropriado:
 
 ```nix
 windowsModern = {
@@ -123,7 +123,7 @@ Reconstrua o NixOS ou Home Manager pelo fluxo habitual. O pacote de sistema NixO
 Em uma distribuição convencional compatível sem pacote apropriado, use o código da tag estável. O script compila, instala e aplica o tema. Execute-o com sua conta normal, sem sudo; as operações no sistema pedirão privilégios quando necessário.
 
 ```bash
-git clone --branch v2.0.0 --depth 1 https://github.com/YohakuSama/Windows-11-KDE-Theme.git
+git clone --branch v2.0.1 --depth 1 https://github.com/YohakuSama/Windows-11-KDE-Theme.git
 cd Windows-11-KDE-Theme
 bash install.sh all --dark
 ```

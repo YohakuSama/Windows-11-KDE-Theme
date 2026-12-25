@@ -2,7 +2,16 @@
 
 User-facing changes are grouped by release. Download availability and publication status are listed on [GitHub Releases](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases). Earlier entries summarize the available release notes; this is not an exhaustive history of every commit.
 
-## Unreleased
+## [2.0.1](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/tag/v2.0.1) - 2026-12-25
+
+Version 2.0.1 eliminates Qt QML private ABI lock-in across minor Qt updates, preserves intact Nix KPackage directory layouts, fixes dynamic Icon Tasks context-menu backend resolution, and retires obsolete optional display-manager/boot/browser integrations.
+
+### Fixed
+
+- Disable build-time `qmlcachegen` AOT C++ compilation in `org.kde.windowsmodern.systemtray` and `org.kde.windowsmodern.icontasks` so compiled plugins bind solely to public `Qt_6` / `Qt_6.<minor>` symbols instead of `libQt6Qml.so.6(Qt_6.*_PRIVATE_API)` ([#7](https://github.com/YohakuSama/Windows-11-KDE-Theme/issues/7)).
+- Add an ELF `Qt_*_PRIVATE_API` symbol-version verification gate to `packaging/stage-install.py` and refresh Fedora build containers against `updates` before building native RPMs ([#7](https://github.com/YohakuSama/Windows-11-KDE-Theme/issues/7)).
+- Preserve intact `share/plasma` and `share/kwin` KPackage directory structures in the combined Nix suite and resolve `tasksRoot.backend` directly in Icon Tasks context menus ([#6](https://github.com/YohakuSama/Windows-11-KDE-Theme/pull/6)).
+- Align all component, package and source-tarball metadata with the 2.0.1 release.
 
 ### Removed
 
@@ -15,9 +24,9 @@ User-facing changes are grouped by release. Download availability and publicatio
 - Native KDE session locking and authentication, KSplash welcome animation, shared visual controls, KWin window compatibility and the full desktop theme.
 - A separate, explicit recovery procedure for older PLM installations. The published v2.0.0 tag and packages are unchanged.
 
-See the [legacy component recovery guide](docs/readme/REFERENCE.md#legacy-component-recovery) before migrating a system that used an old optional component.
+See the [legacy component recovery guide](docs/readme/REFERENCE.md#legacy-component-recovery) before migrating a system that used an old optional component. · [Full comparison](https://github.com/YohakuSama/Windows-11-KDE-Theme/compare/v2.0.0...v2.0.1)
 
-## 2.0.0 - 2026-12-11
+## [2.0.0](https://github.com/YohakuSama/Windows-11-KDE-Theme/releases/tag/v2.0.0) - 2026-12-11
 
 Version 2.0.0 completes the unified packaging transition begun in 1.2.6. The focus is a reproducible release pipeline and consistent installation across distributions. The existing Windows 11-inspired desktop, native KDE integration and theme configuration lifecycle are retained.
 

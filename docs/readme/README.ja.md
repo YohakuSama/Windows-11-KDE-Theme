@@ -80,17 +80,17 @@ Dolphin と Konsole の一部の外観設定もテーマに合わせて調整し
 sha256sum --ignore-missing -c SHA256SUMS
 ```
 
-対象パッケージが OK と表示されることを確認してください。チェックサムが異なる場合は再ダウンロードします。以下は 2.0.0 のファイル名の例です。実際に公開されているファイル名が異なる場合は読み替え、該当する環境のコマンドだけを実行します。
+対象パッケージが OK と表示されることを確認してください。チェックサムが異なる場合は再ダウンロードします。以下は 2.0.1 のファイル名の例です。実際に公開されているファイル名が異なる場合は読み替え、該当する環境のコマンドだけを実行します。
 
 | ディストリビューション | コマンド |
 | --- | --- |
-| Fedora 44 | `sudo dnf install ./windows-11-kde-theme-2.0.0-1.fc44.x86_64.rpm` |
-| Fedora 45 | `sudo dnf install ./windows-11-kde-theme-2.0.0-1.fc45.x86_64.rpm` |
-| Arch Linux | `sudo pacman -U ./windows-11-kde-theme-2.0.0-1-x86_64.pkg.tar.zst` |
-| openSUSE Tumbleweed | `sudo zypper install ./windows-11-kde-theme-2.0.0-1.suse.x86_64.rpm` |
-| Debian (forky / sid) | `sudo apt install ./windows-11-kde-theme_2.0.0-1+debian_amd64.deb` |
-| Ubuntu (rolling) | `sudo apt install ./windows-11-kde-theme_2.0.0-1+ubuntu_amd64.deb` |
-| KDE neon (User Edition) | `sudo apt install ./windows-11-kde-theme_2.0.0-1+neon_amd64.deb` |
+| Fedora 44 | `sudo dnf install ./windows-11-kde-theme-2.0.1-1.fc44.x86_64.rpm` |
+| Fedora 45 | `sudo dnf install ./windows-11-kde-theme-2.0.1-1.fc45.x86_64.rpm` |
+| Arch Linux | `sudo pacman -U ./windows-11-kde-theme-2.0.1-1-x86_64.pkg.tar.zst` |
+| openSUSE Tumbleweed | `sudo zypper install ./windows-11-kde-theme-2.0.1-1.suse.x86_64.rpm` |
+| Debian (forky / sid) | `sudo apt install ./windows-11-kde-theme_2.0.1-1+debian_amd64.deb` |
+| Ubuntu (rolling) | `sudo apt install ./windows-11-kde-theme_2.0.1-1+ubuntu_amd64.deb` |
+| KDE neon (User Edition) | `sudo apt install ./windows-11-kde-theme_2.0.1-1+neon_amd64.deb` |
 
 通常の導入ではメインパッケージ `windows-11-kde-theme` を選択してください。`-debug` や `-dbgsym` のファイルはデバッグ用シンボルであり、メインパッケージの代わりにはなりません。
 
@@ -104,10 +104,10 @@ NixOS では Nix Profile または宣言的モジュールを使います。汎�
 revision="$(nixos-version --json | sed -n 's/.*"nixpkgsRevision"[[:space:]]*:[[:space:]]*"\([0-9a-f]\{40\}\)".*/\1/p')"
 test -n "$revision" && nix profile install \
   --override-input nixpkgs "github:NixOS/nixpkgs/$revision" \
-  "github:YohakuSama/Windows-11-KDE-Theme/v2.0.0#windows-11-kde-theme"
+  "github:YohakuSama/Windows-11-KDE-Theme/v2.0.1#windows-11-kde-theme"
 ```
 
-宣言的に導入するには、既存の Flake に `github:YohakuSama/Windows-11-KDE-Theme/v2.0.0` を入力として追加し、その nixpkgs をシステム側の nixpkgs に追従させます。`nixosModules.windows-modern`、Home Manager なら `homeModules.windows-modern` をインポートし、該当モジュールで設定します。
+宣言的に導入するには、既存の Flake に `github:YohakuSama/Windows-11-KDE-Theme/v2.0.1` を入力として追加し、その nixpkgs をシステム側の nixpkgs に追従させます。`nixosModules.windows-modern`、Home Manager なら `homeModules.windows-modern` をインポートし、該当モジュールで設定します。
 
 ```nix
 windowsModern = {
@@ -123,7 +123,7 @@ windowsModern = {
 対応する通常のディストリビューションで適切なパッケージがない場合は、安定版タグのソースを取得します。スクリプトが各コンポーネントのビルド、導入、テーマの適用を行います。普段のデスクトップユーザーで実行し、必要なシステム操作だけ権限を許可します。
 
 ```bash
-git clone --branch v2.0.0 --depth 1 https://github.com/YohakuSama/Windows-11-KDE-Theme.git
+git clone --branch v2.0.1 --depth 1 https://github.com/YohakuSama/Windows-11-KDE-Theme.git
 cd Windows-11-KDE-Theme
 bash install.sh all --dark
 ```

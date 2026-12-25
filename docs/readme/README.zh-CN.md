@@ -80,17 +80,17 @@ Dolphin 文件管理器和 Konsole 终端包含部分外观及配置适配，应
 sha256sum --ignore-missing -c SHA256SUMS
 ```
 
-确认你下载的安装包显示 OK。校验失败就重新下载。下表为 2.0.0 的文件名示例，只执行对应发行版的一条命令。如实际发布文件名不同，以下载的文件名为准。
+确认你下载的安装包显示 OK。校验失败就重新下载。下表为 2.0.1 的文件名示例，只执行对应发行版的一条命令。如实际发布文件名不同，以下载的文件名为准。
 
 | 发行版 | 命令 |
 | --- | --- |
-| Fedora 44 | `sudo dnf install ./windows-11-kde-theme-2.0.0-1.fc44.x86_64.rpm` |
-| Fedora 45 | `sudo dnf install ./windows-11-kde-theme-2.0.0-1.fc45.x86_64.rpm` |
-| Arch Linux | `sudo pacman -U ./windows-11-kde-theme-2.0.0-1-x86_64.pkg.tar.zst` |
-| openSUSE Tumbleweed | `sudo zypper install ./windows-11-kde-theme-2.0.0-1.suse.x86_64.rpm` |
-| Debian (forky / sid) | `sudo apt install ./windows-11-kde-theme_2.0.0-1+debian_amd64.deb` |
-| Ubuntu (rolling) | `sudo apt install ./windows-11-kde-theme_2.0.0-1+ubuntu_amd64.deb` |
-| KDE neon (User Edition) | `sudo apt install ./windows-11-kde-theme_2.0.0-1+neon_amd64.deb` |
+| Fedora 44 | `sudo dnf install ./windows-11-kde-theme-2.0.1-1.fc44.x86_64.rpm` |
+| Fedora 45 | `sudo dnf install ./windows-11-kde-theme-2.0.1-1.fc45.x86_64.rpm` |
+| Arch Linux | `sudo pacman -U ./windows-11-kde-theme-2.0.1-1-x86_64.pkg.tar.zst` |
+| openSUSE Tumbleweed | `sudo zypper install ./windows-11-kde-theme-2.0.1-1.suse.x86_64.rpm` |
+| Debian (forky / sid) | `sudo apt install ./windows-11-kde-theme_2.0.1-1+debian_amd64.deb` |
+| Ubuntu (rolling) | `sudo apt install ./windows-11-kde-theme_2.0.1-1+ubuntu_amd64.deb` |
+| KDE neon (User Edition) | `sudo apt install ./windows-11-kde-theme_2.0.1-1+neon_amd64.deb` |
 
 普通用户下载 `windows-11-kde-theme` 主软件包。带 `-debug` 或 `-dbgsym` 的文件用于调试，不能替代主软件包。
 
@@ -104,10 +104,10 @@ NixOS 使用 Nix Profile 或声明式模块。通用脚本会主动拒绝在 Nix
 revision="$(nixos-version --json | sed -n 's/.*"nixpkgsRevision"[[:space:]]*:[[:space:]]*"\([0-9a-f]\{40\}\)".*/\1/p')"
 test -n "$revision" && nix profile install \
   --override-input nixpkgs "github:NixOS/nixpkgs/$revision" \
-  "github:YohakuSama/Windows-11-KDE-Theme/v2.0.0#windows-11-kde-theme"
+  "github:YohakuSama/Windows-11-KDE-Theme/v2.0.1#windows-11-kde-theme"
 ```
 
-声明式安装时，在现有 Flake 中加入 `github:YohakuSama/Windows-11-KDE-Theme/v2.0.0` 输入，让它的 nixpkgs 跟随系统的 nixpkgs，并导入 `nixosModules.windows-modern`。使用 Home Manager 时导入 `homeModules.windows-modern`。在对应模块内设置：
+声明式安装时，在现有 Flake 中加入 `github:YohakuSama/Windows-11-KDE-Theme/v2.0.1` 输入，让它的 nixpkgs 跟随系统的 nixpkgs，并导入 `nixosModules.windows-modern`。使用 Home Manager 时导入 `homeModules.windows-modern`。在对应模块内设置：
 
 ```nix
 windowsModern = {
@@ -123,7 +123,7 @@ windowsModern = {
 常规兼容发行版没有合适的软件包时，从正式版标签拉取源码并执行安装脚本。脚本会构建和安装相应组件，并应用主题。以普通桌面用户运行，系统组件按需请求权限。
 
 ```bash
-git clone --branch v2.0.0 --depth 1 https://github.com/YohakuSama/Windows-11-KDE-Theme.git
+git clone --branch v2.0.1 --depth 1 https://github.com/YohakuSama/Windows-11-KDE-Theme.git
 cd Windows-11-KDE-Theme
 bash install.sh all --dark
 ```
