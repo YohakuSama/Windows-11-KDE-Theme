@@ -9,7 +9,7 @@ Version 2.0.1 eliminates Qt QML private ABI lock-in across minor Qt updates, pre
 ### Fixed
 
 - Disable build-time `qmlcachegen` AOT C++ compilation in `org.kde.windowsmodern.systemtray` and `org.kde.windowsmodern.icontasks` so compiled plugins bind solely to public `Qt_6` / `Qt_6.<minor>` symbols instead of `libQt6Qml.so.6(Qt_6.*_PRIVATE_API)` ([#7](https://github.com/YohakuSama/Windows-11-KDE-Theme/issues/7)).
-- Add an ELF `Qt_*_PRIVATE_API` symbol-version verification gate to `packaging/stage-install.py` and refresh Fedora build containers against `updates` before building native RPMs ([#7](https://github.com/YohakuSama/Windows-11-KDE-Theme/issues/7)).
+- Add an ELF `Qt_*_PRIVATE_API` symbol-version verification gate to `packaging/stage-install.py`, refresh Fedora build containers against `updates` before building native RPMs ([#7](https://github.com/YohakuSama/Windows-11-KDE-Theme/issues/7)), and bootstrap KDE neon DEB builds directly from `ubuntu:24.04` + verified `archive.neon.kde.org/user` APT metadata to avoid `invent.kde.org` container-registry 403 blocks on GitHub Actions runners.
 - Preserve intact `share/plasma` and `share/kwin` KPackage directory structures in the combined Nix suite and resolve `tasksRoot.backend` directly in Icon Tasks context menus ([#6](https://github.com/YohakuSama/Windows-11-KDE-Theme/pull/6)).
 - Align all component, package and source-tarball metadata with the 2.0.1 release.
 

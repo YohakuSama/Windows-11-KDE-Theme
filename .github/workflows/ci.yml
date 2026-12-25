@@ -204,7 +204,7 @@ jobs:
             image: ubuntu:rolling
           - target: neon
             label: KDE neon (User Edition)
-            image: invent-registry.kde.org/neon/docker-images/plasma:user
+            image: ubuntu:24.04
     container:
       image: ${{ matrix.image }}
       options: --user root
@@ -213,7 +213,20 @@ jobs:
         run: |
           export DEBIAN_FRONTEND=noninteractive
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates git python3 dpkg-dev debhelper devscripts equivs passwd login dbus
+          apt-get install -y --no-install-recommends ca-certificates curl git python3 dpkg-dev debhelper devscripts equivs passwd login dbus
+          if [ "${{ matrix.target }}" = "neon" ]; then
+            install -d -m 0755 /etc/apt/keyrings
+            curl -fsSL http://archive.neon.kde.org/public.key -o /etc/apt/keyrings/neon-bootstrap.asc
+            echo "ee86878b3be00f5c99da50974ee7c5141a163d0e00fccb889398f1a33e112584  /etc/apt/keyrings/neon-bootstrap.asc" | sha256sum -c -
+            chmod 0644 /etc/apt/keyrings/neon-bootstrap.asc
+            echo "deb [signed-by=/etc/apt/keyrings/neon-bootstrap.asc] http://archive.neon.kde.org/user noble main" > /etc/apt/sources.list.d/neon.list
+            apt-get update
+            apt-get install -y --no-install-recommends --allow-downgrades -o Dpkg::Options::="--force-confnew" neon-keyring neon-settings-2
+            echo "deb [signed-by=/etc/apt/keyrings/neon-archive-keyring.asc] http://archive.neon.kde.org/user noble main" > /etc/apt/sources.list.d/neon.list
+            rm -f /etc/apt/keyrings/neon-bootstrap.asc
+            apt-get update
+            apt-get dist-upgrade -y --allow-downgrades -o Dpkg::Options::="--force-confnew"
+          fi
       - uses: actions/checkout@v4
       - name: Resolve Build-Depends & runtime dependencies via apt
         run: |
