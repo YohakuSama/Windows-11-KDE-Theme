@@ -202,6 +202,38 @@ target.write_text("\\n".join(out) + "\\n", encoding="utf-8")
         p.chmod(0o755)
 
 
+class PluginAbiGuardTests(unittest.TestCase):
+    def test_verify_plugin_links_rejects_qt_private_abi_tags(self):
+        fake_so = Path("/tmp/org.kde.windowsmodern.systemtray.so")
+
+        def _make_runner(version_out: str):
+            def _runner(cmd, **kwargs):
+                exe = Path(cmd[0]).name
+                if exe == "ldd":
+                    return subprocess.CompletedProcess(cmd, 0, stdout="\tlibQt6Qml.so.6 => /lib64/libQt6Qml.so.6\n", stderr="")
+                return subprocess.CompletedProcess(cmd, 0, stdout=version_out, stderr="")
+            return _runner
+
+        def _which(name: str):
+            return f"/usr/bin/{name}" if name in ("ldd", "readelf") else None
+
+        with patch.object(stage_tool.shutil, "which", side_effect=_which):
+            with patch.object(
+                stage_tool.subprocess,
+                "run",
+                side_effect=_make_runner("  0x0190:   Name: Qt_6  Flags: none  Version: 4\n  0x01b0:   Name: Qt_6.12  Flags: none  Version: 17\n"),
+            ):
+                stage_tool.verify_plugin_links(fake_so)
+
+            with patch.object(
+                stage_tool.subprocess,
+                "run",
+                side_effect=_make_runner("  0x0190:   Name: Qt_6.11_PRIVATE_API  Flags: none  Version: 17\n"),
+            ):
+                with self.assertRaisesRegex(RuntimeError, r"Forbidden private Qt ABI dependency.*Qt_6\.11_PRIVATE_API"):
+                    stage_tool.verify_plugin_links(fake_so)
+
+
 class DistroMapTests(unittest.TestCase):
     def test_detects_all_target_distro_families(self):
         cases = (

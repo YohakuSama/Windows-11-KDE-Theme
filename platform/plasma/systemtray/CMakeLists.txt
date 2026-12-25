@@ -128,13 +128,18 @@ target_link_libraries(systemtray_static
         Plasma::PlasmaQuick
 )
 
-# Main applet plugin
+# Main applet plugin — embed raw QML/JS sources in QRC without qmlcachegen
+# AOT C++ units so the compiled plugin links only stable public Qt_6 ABI
+# instead of locking to libQt6Qml.so.6(Qt_6.<minor>_PRIVATE_API) across minor
+# Qt updates (GitHub Issue #7).
+set(QT_QML_NO_CACHEGEN TRUE)
 plasma_add_applet(org.kde.windowsmodern.systemtray
     CPP_SOURCES
         systemtray.cpp
     RESOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/contents/config/main.xml
 )
+set_target_properties(org.kde.windowsmodern.systemtray PROPERTIES QT_QML_MODULE_NO_CACHEGEN TRUE)
 
 target_link_libraries(org.kde.windowsmodern.systemtray PRIVATE systemtray_static)
 target_include_directories(org.kde.windowsmodern.systemtray PRIVATE ${CMAKE_CURRENT_BINARY_DIR})

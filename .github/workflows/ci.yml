@@ -87,8 +87,10 @@ jobs:
         fedora: ["44", "45"]
     container: fedora:${{ matrix.fedora }}
     steps:
-      - name: Install git & Python
-        run: dnf install -y --setopt=install_weak_deps=False git-core python3
+      - name: Upgrade base container and install git & Python
+        run: |
+          dnf upgrade -y --refresh --setopt=install_weak_deps=False
+          dnf install -y --setopt=install_weak_deps=False git-core python3
       - uses: actions/checkout@v4
       - name: Trust workspace
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"

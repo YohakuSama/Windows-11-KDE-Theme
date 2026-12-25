@@ -16,6 +16,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import stat
 import subprocess
@@ -204,23 +205,41 @@ def ensure_materialized_root(src_root: Path, build_dir: Path) -> Path:
 
 
 def verify_plugin_links(so_path: Path) -> None:
-    if not shutil.which("ldd"):
-        return
-    proc = subprocess.run(
-        ["ldd", "-r", str(so_path)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    output = (proc.stdout or "") + "\n" + (proc.stderr or "")
-    bad = [
-        line.strip()
-        for line in output.splitlines()
-        if "not found" in line or "undefined symbol:" in line
-    ]
-    if bad:
-        detail = "\n  ".join(bad[:20])
-        raise RuntimeError(f"Unresolved symbols or missing libraries in {so_path}:\n  {detail}")
+    if shutil.which("ldd"):
+        proc = subprocess.run(
+            ["ldd", "-r", str(so_path)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        output = (proc.stdout or "") + "\n" + (proc.stderr or "")
+        bad = [
+            line.strip()
+            for line in output.splitlines()
+            if "not found" in line or "undefined symbol:" in line
+        ]
+        if bad:
+            detail = "\n  ".join(bad[:20])
+            raise RuntimeError(f"Unresolved symbols or missing libraries in {so_path}:\n  {detail}")
+
+    readelf = shutil.which("readelf")
+    objdump = shutil.which("objdump")
+    inspector = [readelf, "-V", str(so_path)] if readelf else ([objdump, "-T", str(so_path)] if objdump else None)
+    if inspector is not None:
+        vproc = subprocess.run(
+            inspector,
+            capture_output=True,
+            text=True,
+            env={**os.environ, "LC_ALL": "C"},
+            check=False,
+        )
+        if vproc.returncode == 0:
+            priv = sorted(set(re.findall(r"\bQt_\d+\.\d+_PRIVATE_API\b", vproc.stdout or "")))
+            if priv:
+                raise RuntimeError(
+                    f"Forbidden private Qt ABI dependency in {so_path}: {', '.join(priv)} "
+                    "(plugins must link public Qt ABI only so minor Qt updates do not break packages)"
+                )
 
 
 def build_single_plugin(

@@ -77,8 +77,12 @@ set(CPP_SRCS
 # Main applet plugin — CPP_SOURCES and RESOURCES only.
 # QML sources are registered separately via ecm_target_qml_sources
 # (matching the systemtray build pattern) to preserve subdirectory layout.
+# Disable qmlcachegen AOT C++ generation so the compiled plugin links only
+# stable public Qt_6 ABI instead of locking to libQt6Qml.so.6(Qt_6.<minor>_PRIVATE_API)
+# across minor Qt updates (GitHub Issue #7).
 # Note: generated sources (KCFG, logging) are added via target_sources after
 # plasma_add_applet creates the target, to avoid empty-variable parsing issues.
+set(QT_QML_NO_CACHEGEN TRUE)
 plasma_add_applet(org.kde.windowsmodern.icontasks
     CPP_SOURCES
         backend.cpp
@@ -105,6 +109,7 @@ plasma_add_applet(org.kde.windowsmodern.icontasks
         ${CMAKE_CURRENT_SOURCE_DIR}/contents/config/main.xml
     GENERATE_APPLET_CLASS
 )
+set_target_properties(org.kde.windowsmodern.icontasks PROPERTIES QT_QML_MODULE_NO_CACHEGEN TRUE)
 
 # Add generated sources to the target
 target_sources(org.kde.windowsmodern.icontasks PRIVATE ${KCFG_SRCS} ${SRC_LOGGING})
